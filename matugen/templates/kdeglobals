@@ -1,0 +1,9 @@
+[General]
+ColorScheme=bitzdots
+Name=bitzdots
+
+[KDE]
+widgetStyle=qt6ct-style
+
+[UiSettings]
+ColorScheme=qt6ct
