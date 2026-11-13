@@ -1,93 +1,220 @@
-# DEVdots
+<div align="center">
+  <h1>bitzdots</h1>
+  <p><strong>Lean Hyprland dotfiles • Automatic matugen M3 theming • Low-end optimized</strong></p>
 
+  <p>
+    <a href="#-features">Features</a> •
+    <a href="#-quick-start">Quick Start</a> •
+    <a href="docs/getting-started.md">Getting Started</a> •
+    <a href="docs/installation.md">Installation</a> •
+    <a href="docs/keybindings.md">Keybindings</a> •
+    <a href="docs/theming.md">Theming</a> •
+    <a href="docs/performance.md">Performance</a> •
+    <a href="docs/faq.md">FAQ</a>
+  </p>
 
+  <p>
+    <img src="https://img.shields.io/badge/hyprland-latest-blue?style=flat-square" alt="Hyprland">
+    <img src="https://img.shields.io/badge/arch-supported-1793D1?style=flat-square&logo=archlinux" alt="Arch">
+    <img src="https://img.shields.io/badge/fedora-supported-294172?style=flat-square&logo=fedora" alt="Fedora">
+    <img src="https://img.shields.io/badge/debian-supported-A81D33?style=flat-square&logo=debian" alt="Debian">
+    <img src="https://img.shields.io/badge/nixos-supported-5277C3?style=flat-square&logo=nixos" alt="NixOS">
+    <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License">
+  </p>
 
-## Getting started
+  <p>
+    <a href="https://github.com/bitzzdev/bitzdots">
+      <img src="ss/ss3.png" alt="Screenshot 1" width="45%">
+    </a>
+    <a href="https://github.com/bitzzdev/bitzdots">
+      <img src="ss/ss2.png" alt="Screenshot 2" width="45%">
+    </a>
+    <a href="https://github.com/bitzzdev/bitzdots">
+      <img src="ss/ss1.png" alt="Screenshot 3" width="45%">
+    </a>
+    <a href="https://github.com/bitzzdev/bitzdots">
+      <img src="ss/ss4.png" alt="Screenshot 4" width="45%">
+    </a>
+  </p>
+</div>
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+> [!WARNING]
+> **Repository Renaming Notice:** This repository will be renamed to **DEVdots** soon.
 
-## Add your files
+bitzdots is a **lean, automated theming system** for Hyprland on Wayland. Change your wallpaper and every component, including the status bar, terminal, launcher, notifications, logout screen, audio visualizer, and Qt/KDE apps, adapts to match.
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Built for **low-end hardware** without sacrificing usability. The full stack (Hyprland + waybar + swaync) idles under **300MB RAM**, with aggressive CPU optimizations to keep fans quiet on older machines.
+
+## Features
+
+- **Full-stack auto-theming:** One wallpaper change propagates to 20+ components via matugen M3 color extraction (waybar, kitty, rofi, swaync, wlogout, cava, Hyprland borders, Qt/KDE, GTK, and browser CSS).
+- **Event-driven cache daemon:** inotify-based background pre-generation keeps wallpaper switching fast.
+- **Live wallpaper support:** Static images with animated transitions (`awww`) and video wallpapers (`mpvpaper`) use automatic palette extraction.
+- **26 templates:** Every themed component, including launcher, power, wallpaper-grid themes, and eight SVG icons, uses a template.
+- **Rofi-powered menus:** The app launcher, clipboard manager (cliphist), power menu, wallpaper picker, WiFi, Bluetooth, audio, system monitor, and Quick Shelf styling are keyboard-navigable.
+- **Waybar with 16 modules:** Workspace display, CPU animation, media, Quick Shelf, recording indicator, brightness, power profiles, notifications, and system TUIs.
+- **Screen recording:** wf-recorder supports full-screen and region recording with audio and organized output directories.
+- **Screenshots with clipboard:** Fullscreen and selection screenshots both save and copy to the clipboard.
+- **Fish shell and fastfetch:** The shell stays quiet and fastfetch shows the custom BITZ logo on startup.
+- **Safe theme switching:** Every matugen run creates a backup and restores the previous theme if generation fails.
+- **Wallpaper cache daemon:** inotify watches wallpaper directories and pre-generates palettes.
+- **Multi-distro installer:** Automated setup supports Arch, Fedora, Debian/Ubuntu, and NixOS with `--with-deps`.
+
+## Quick Start
+
+```bash
+git clone https://github.com/bitzzdev/bitzdots.git ~/.config/bitzdots
+cd ~/.config/bitzdots
+chmod +x install.sh
+
+# Link configs only:
+./install.sh
+
+# Or link configs + install all system packages:
+./install.sh --with-deps
+```
+
+See the **[Getting Started guide](docs/getting-started.md)** for a full walkthrough.
+
+## Keybindings at a Glance
+
+| Key | Action |
+|-----|--------|
+| `SUPER + T` | Open terminal |
+| `SUPER + Q` | Close window |
+| `SUPER + Space` | App launcher (rofi) |
+| `SUPER + V` | Clipboard history |
+| `SUPER + SHIFT + S` | Selection screenshot |
+| `Print` | Fullscreen screenshot |
+| `SUPER + R` | Toggle screen recording |
+| `SUPER + SHIFT + W` | Wallpaper picker |
+| `SUPER + N` | Toggle notifications |
+| `SUPER + P` | Power menu |
+| `SUPER + L` | Lock screen |
+
+Full reference: **[docs/keybindings.md](docs/keybindings.md)**
+
+## Documentation
+
+| Guide | Description |
+|-------|------------|
+| [Getting Started](docs/getting-started.md) | First-time setup, recommended config |
+| [Installation](docs/installation.md) | Detailed install per distro, manual steps |
+| [Features](docs/features.md) | Complete feature breakdown |
+| [Keybindings](docs/keybindings.md) | All keyboard shortcuts |
+| [Waybar Modules](docs/waybar-modules.md) | Every module explained |
+| [Theming](docs/theming.md) | How matugen works, templates |
+| [Scripts](docs/scripts.md) | All utility scripts documented |
+| [Performance](docs/performance.md) | Low-end optimization guide |
+| [Customization](docs/customization.md) | Add new components, modify themes |
+| [DEVos Aliases](docs/devos-aliases.md) | Arch Linux `dev` shortcuts & pacman aliases |
+| [FAQ](docs/faq.md) | Common issues and solutions |
+
+## Directory Structure
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/bitzzdev/devdots.git
-git branch -M main
-git push -uf origin main
+~/.config/
+├── hypr/              # Hyprland (Lua config)
+│   ├── hyprland.lua   # Entry point
+│   ├── keybinds.lua   # 55+ keybinds
+│   ├── appearance.lua # Blur, opacity, borders
+│   ├── animations.lua # Window animations
+│   ├── rules.lua      # 20+ window rules
+│   ├── monitors.lua   # Monitor setup
+│   ├── input.lua      # Keyboard, mouse, touchpad
+│   └── autostart.lua  # Startup applications
+├── waybar/            # Status bar
+│   ├── config.jsonc   # Module layout (themed, 15 modules)
+│   ├── style.css      # Styling (themed)
+│   └── scripts/       # 17 custom scripts
+├── rofi/              # App launcher & menus
+│   ├── themes/        # 27 variants
+│   ├── icons/         # 8 themed SVG icons
+│   ├── scripts/       # Power, clipboard, wallpaper
+│   └── config.rasi    # Main config
+├── swaync/            # Notification center
+├── wlogout/           # Logout screen
+├── kitty/             # Terminal (themed)
+├── cava/              # Audio visualizer (themed)
+├── matugen/           # Theming engine (26 templates)
+├── quick/shelf/        # Generated Quick Shelf palette lives in ~/.config/quick/shelf
+├── fish/              # Fish shell config
+├── fastfetch/         # System fetch (custom logo)
+└── scripts/           # 10 utility scripts
 ```
 
-## Integrate with your tools
+## Performance
 
-* [Set up project integrations](https://gitlab.com/bitzzdev/devdots/-/settings/integrations)
+bitzdots is engineered for **low-resource environments**:
 
-## Collaborate with your team
+| Metric | Value |
+|--------|-------|
+| **Idle RAM (full stack)** | ~250-300MB |
+| **Waybar CPU** | ~3.5% idle |
+| **Compositor** | Hyprland (~170MB) |
+| **Notification daemon** | swaync (~85MB) |
+| **Status bar** | waybar (~60MB) |
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Optimization strategies are documented in **[Performance](docs/performance.md)**.
 
-## Test and Deploy
+## Theming Pipeline
 
-Use the built-in continuous integration in GitLab.
+```
+Wallpaper image
+    ↓ matugen (Material 3 palette extraction)
+Material 3 & base16 color schemes
+    ↓ 26 templates
+Config files for every component (20+ files)
+    ↓ reload-theme.sh
+All apps pick up new colors instantly
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Quick Shelf (qs) Integration
 
-***
+bitzdots integrates [Quick Shelf (`quickShelf`)](https://github.com/bitzzdev/quickShelf), a mouse-enabled terminal shelf and Waybar popup widget by [bitzzdev](https://github.com/bitzzdev):
+- **1:1 Default Aspect Ratio**: Centered square floating geometry (`640x640`) matching bitzdots aesthetics.
+- **Bento & List Views**: Tile card bento box and vertical list formats, toggled with `v` or `dev shelf view`.
+- **Thumbnails & App Logos**: Half-block terminal graphics and Nerd Font badges loaded for both formats.
+- **App Shortcuts**: Quick-launch pinned apps or search and add installed applications with `a`.
+- **External Drag-and-Drop**: Drag images or app shortcuts directly into external apps (Discord, GIMP, browser) with `x` or middle-click.
+- **Waybar Module & Keybinding**: Shows item count with click-to-toggle on the bar or via `SUPER + D`.
+- **Shell Command Alias**: Use `qs` or `dev shelf` directly from the shell.
 
-# Editing this README
+To install or update the precompiled release binary:
+```bash
+dev shelf update
+```
+When updated, any running instance is automatically refreshed with a desktop notification.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Requirements
 
-## Suggestions for a good README
+- **Hyprland** (Wayland compositor)
+- **matugen:** Material 3 color palette generator
+- **inotify-tools:** Required by the cache daemon
+- **Nerd Font:** Provides icons, JetBrainsMono is recommended
+- **GTK 3** and **gdk-pixbuf**: for image metadata and clipboard integration
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## Environment Variables
 
-## Name
-Choose a self-explaining name for your project.
+- `XDG_CONFIG_HOME`: user configuration directory (defaults to `~/.config`)
+- `XDG_DATA_HOME`: user data directory (defaults to `~/.local/share`)
+- `XDG_RUNTIME_DIR`: runtime socket directory (defaults to `/run/user/<UID>` or `/tmp`)
+- `WALLPAPER_DIR`: directory containing wallpaper images (defaults to `~/Pictures/Wallpapers`)
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Supported Distros
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Arch Linux (including Arch-based), Fedora, Debian/Ubuntu, NixOS.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Philosophy
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+1. **Low-end first:** Every watt and megabyte matters. Scripts are optimized for minimal CPU and RAM, not convenience.
+2. **Theme automatically:** One wallpaper change updates everything. No manual color picking.
+3. **Safe by default:** Every theme generation creates a backup. A failure won't leave broken configs.
+4. **Keyboard-driven:** Everything is within reach of the home row. The mouse is optional.
+5. **No bloat:** Every component earns its place. There are no unused default configs or unnecessary dependencies.
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+MIT
