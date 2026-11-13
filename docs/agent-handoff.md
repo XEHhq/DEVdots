@@ -9,7 +9,7 @@ before touching the tree.
 - Visibility: private
 - Namespace: personal account `bitzzdev`
 - Project ID: 88902409
-- Production branch: `matugenExtended` (default branch)
+- Production branch: `matugenExtended` (default branch), fast-forwarded to the dev work
 - Pre-production branch: `dev`
 - `main`: untouched initial commit, unused for now.
 - Source baseline: `bitzzdev/bitzdots`, branch `matugenExtended` @
@@ -38,7 +38,8 @@ the lowercase `devdots` name. See `README.md` for the user-facing overview and
   DEVdots aliases (`bash/devdots.bash`).
 - `tests/run-tests.sh`: bash-based test suite (syntax, JSON/TOML, theme
   selector fixtures, sandboxed install, rebrand and Arch-only guards).
-- `.circleci/config.yml` runs the test suite.
+- `.circleci/config.yml` is staged for a standalone CircleCI pipeline
+  (self-cloning over SSH), or for GitLab-CI-style runners once connected.
 - GitHub metadata (`.github/`) and the wiki exports (`wiki/`, `wiki-content/`)
   removed; the project lives on GitLab.
 - Docs rewritten for DEVdots and Arch-only support.
@@ -46,28 +47,48 @@ the lowercase `devdots` name. See `README.md` for the user-facing overview and
 ## Branch model
 
 `dev` is pre-production. `matugenExtended` is production and the default branch.
-After `dev` is green on CI, promote by fast-forwarding `matugenExtended` to
-`dev` and pushing. Do not force-push production.
+`matugenExtended` was fast-forwarded to `dev` once locally green. Promote by
+fast-forwarding `matugenExtended` to `dev` and pushing. Do not force-push
+production. New work lands on `dev`; promote again only after checks pass.
 
 ## Verification status
 
-- `bash tests/run-tests.sh` passes locally (see CI config).
+- `bash tests/run-tests.sh` passes locally (9/9 groups) at the promoted commit.
 - Installer was verified only in a sandboxed HOME with stubbed commands; no
   Docker or clean-machine verification exists in this environment.
-- CircleCI project for this repo: pending. If CircleCI still has not been
-  connected to GitLab, run the suite locally and say so explicitly.
-- `matugenExtended` has not yet been promoted from `dev`.
+- CircleCI has NOT run against this tree. CircleCI cannot check out a private
+  GitLab repository, and create access to the only visible CircleCI org
+  (`cicds`) was refused, so no pipeline exists yet. The repo ships a
+  self-cloning `.circleci/config.yml` (validated with `circleci config
+  validate`) that needs a project with write permission and a read-only
+  GitLab deploy key stored as `GITLAB_DEPLOY_KEY`.
+- `matugenExtended` was fast-forwarded to the dev work after the local suite
+  passed (2ae1ee1). Promotion was authorized by the user.
+- `main` is untouched.
+
+## Promotion procedure (repeat this after each green dev cycle)
+
+```bash
+git fetch origin
+git merge-base --is-ancestor origin/matugenExtended origin/dev  # must succeed
+bash tests/run-tests.sh
+git push origin dev:matugenExtended
+```
+
+Do not force-push production. If `matugenExtended` ever moves ahead of `dev`,
+merge it back into `dev` first, then fast-forward again.
 
 ## Open items for the user
 
 - Final theme wallpapers for each theme directory (currently the `matugen`
   default is seeded with three placeholder wallpapers: leaves25.png,
   leaves11-dark.png, leaves-dark.png).
-- Whether to delete or repurpose `main`.
 - Whether/when to create the DEVokay org, archive `bitzdots`, and go public.
-- CircleCI <-> GitLab wiring for this project (the CircleCI CLI cannot create
-  VCS-connected GitLab projects; a standalone pipeline or manual local runs
-  are the current options).
+- CircleCI execution: create a CircleCI project with write permission (or
+  grant it on the `cicds` org), register a read-only GitLab deploy key on
+  the project, set `GITLAB_DEPLOY_KEY`, and run the pipeline. Alternative:
+  enable GitLab CI as the actual gate.
+- Whether/when to delete or repurpose `main`.
 
 ## Constraints
 
