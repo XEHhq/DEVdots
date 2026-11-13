@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.swp
+*.bak
+.DS_Store
+
+# Session and context exports
+*context*.md
+*session*.md
+*.session.md
+my-session.md
+.copilot/
