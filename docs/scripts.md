@@ -1,6 +1,6 @@
 # Scripts
 
-Reference for all scripts in bitzdots.
+Reference for all scripts in devdots.
 
 ## Waybar Scripts (`waybar/scripts/`)
 
@@ -27,7 +27,37 @@ Reference for all scripts in bitzdots.
 
 ## Utility Scripts (`scripts/`)
 
-10 core scripts for theming and recording.
+Core scripts for theming, recording and the devdots CLI.
+
+### `theme-selector.sh`
+
+Rofi theme selector bound to `SUPER + SHIFT + T`.
+
+```bash
+~/.config/matugen/theme-selector.sh                    # Open theme picker
+~/.config/matugen/theme-selector.sh --theme <name>       # Wallpaper grid for one theme
+~/.config/matugen/theme-selector.sh --list-themes        # Print theme names
+~/.config/matugen/theme-selector.sh --list-wallpapers <name>
+~/.config/matugen/theme-selector.sh --current            # Print active theme
+```
+
+- Themes are directories under `~/Pictures/Wallpapers/<theme>/`
+- Default theme is `matugen` (seeded by the installer with three wallpapers)
+- Picking a wallpaper reuses `wallpaper-select.sh <file>`, so the matugen pipeline, backups and waybar restart all apply
+- "Custom wallpaper..." entries route to the full wallpaper picker
+- Remembers the active theme in `~/.cache/current_theme.txt`
+
+### `devdots`
+
+DEVdots command line helper. Symlinked into `~/.local/bin/devdots` by the installer.
+
+```bash
+devdots setup            # Re-run the guided Arch setup
+devdots update           # Pull and re-apply the latest config
+devdots doctor           # Check install health (deps, services, links)
+devdots version          # Print the installed version
+devdots theme            # Open the theme selector (same as SUPER + SHIFT + T)
+```
 
 ### `reload-theme.sh`
 
@@ -55,7 +85,7 @@ Rofi-based wallpaper picker with grid thumbnails.
 **Features:**
 - Grid display of all wallpapers with ImageMagick thumbnails
 - Separate sections for static wallpapers and live wallpapers
-- Cached theme switching — uses pre-generated palettes when available
+- Cached theme switching - uses pre-generated palettes when available
 - Backup/restore safety on all theme generations
 - Restarts waybar after theme change
 
@@ -180,7 +210,7 @@ Clipboard history manager.
 ### `spotlight.sh`
 
 Spotlight-style search (`ALT+SPACE`). One rofi prompt that searches installed
-applications, files, folders and the web — live suggestions as you type, each
+applications, files, folders and the web - live suggestions as you type, each
 with its icon (app logo, folder icon, or browser logo). On-demand only: rofi
 exits when the menu closes, no background daemon.
 
@@ -206,11 +236,11 @@ Power management menu.
 ```
 
 Options:
-- **Lock** — `hyprlock`
-- **Logout** — `hyprctl dispatch exit`
-- **Sleep** — `systemctl suspend`
-- **Reboot** — `systemctl reboot`
-- **Shutdown** — `systemctl poweroff`
-- **Cancel** — Close menu
+- **Lock** - `hyprlock`
+- **Logout** - `hyprctl dispatch exit`
+- **Sleep** - `systemctl suspend`
+- **Reboot** - `systemctl reboot`
+- **Shutdown** - `systemctl poweroff`
+- **Cancel** - Close menu
 
 Uses themed SVG icons from rofi icons directory.

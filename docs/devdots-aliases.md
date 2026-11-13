@@ -1,13 +1,13 @@
-# DEVos System Aliases
+# DEVdots Aliases and CLI
 
-Quick reference for **DEVos** system commands and Pacman shortcuts built into `fish` shell on Arch Linux.
+Quick reference for the **DEVdots** system helper and the `devdots` command line. Works in `fish` and, since the DEVdots installer also drops in a `bash` equivalent, in `bash` too.
 
 ## Overview
 
-The `dev` helper command provides concise, intuitive shortcuts for package management, AUR operations, and system administration on Arch Linux.
+The `dev` helper provides concise shortcuts for package management, AUR operations, and system administration on Arch Linux. The `devdots` command handles repository setup, updates, diagnostics, and the theme selector.
 
 > [!NOTE]
-> These aliases are loaded exclusively on Arch Linux systems (checked via `/etc/arch-release`).
+> These aliases are loaded exclusively on Arch Linux and Arch-based systems (checked via `/etc/arch-release` and `/etc/os-release`).
 
 ---
 
@@ -47,8 +47,8 @@ Auto-detects whether `paru` or `yay` is installed on your system.
 | `dev top` | `dev-top` | `btop` | Launch interactive resource monitor |
 | `dev log` | `dev-log` | `journalctl -xe` | View recent system logs with explanation |
 | `dev services` | `dev-services` | `systemctl list-units --type=service` | List active systemd services |
-| `dev reboot` | — | `systemctl reboot` | Restart the computer |
-| `dev poweroff` | — | `systemctl poweroff` | Power off the computer |
+| `dev reboot` | - | `systemctl reboot` | Restart the computer |
+| `dev poweroff` | - | `systemctl poweroff` | Power off the computer |
 
 ---
 
@@ -91,3 +91,44 @@ dev as hyprland
 # View system information
 dev sys
 ```
+
+---
+
+## `devdots` command line
+
+The installer links `devdots` into `~/.local/bin`. It works against the
+repository checkout it was run from.
+
+| Command | Description |
+| :--- | :--- |
+| `devdots setup [--skip-deps]` | Install or re-apply DEVdots (packages included unless `--skip-deps`) |
+| `devdots update` | `git pull --ff-only` on the dev branch, then re-apply with `--skip-deps` |
+| `devdots doctor` | Check tools, symlinks, matugen templates, and the default theme; nonzero exit on failure |
+| `devdots version` | Print the checked-out commit and branch |
+| `devdots theme` | Open the Rofi theme selector (same as `SUPER + SHIFT + T`) |
+
+## Setup and update shortcuts
+
+The `dev` helper exposes the same actions for convenience:
+
+| Command | Description |
+| :--- | :--- |
+| `dev setup` | `devdots setup` |
+| `dev update-dots` | `devdots update` |
+| `dev doctor` | `devdots doctor` |
+
+Standalone aliases in both shells: `devdots-setup`, `devdots-update`, `devdots-doctor`, `devdots-theme`, `devdots-version`.
+
+## Bash
+
+`bash/devdots.bash` mirrors the fish helper for Bash users. `install.sh` installs it to `~/.config/devdots/devdots.bash` and appends a managed block to `~/.bashrc`:
+
+```bash
+[ -f ~/.config/devdots/devdots.bash ] && . ~/.config/devdots/devdots.bash
+```
+
+The Bash helper accepts the same subcommands as the fish one (`dev u`, `dev s`, `dev i`, `dev r`, `dev q`, `dev l`, `dev c`, `dev orphans`, `dev aur`, `dev au`, `dev as`, `dev ai`, `dev sys`, `dev top`, `dev log`, `dev services`, `dev setup`, `dev update-dots`, `dev doctor`, `dev cache clear`, `dev theme regen|reload|precache`).
+
+## During Arch install
+
+The same helper and CLI work during installation. See the "Running During Arch Install" section of [installation.md](installation.md).

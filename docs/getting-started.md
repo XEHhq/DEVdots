@@ -1,6 +1,6 @@
 # Getting Started
 
-Quick start guide for first-time bitzdots users.
+Quick start guide for first-time DEVdots users.
 
 ## Prerequisites
 
@@ -12,14 +12,15 @@ Quick start guide for first-time bitzdots users.
 ## One-Command Install
 
 ```bash
-git clone https://github.com/bitzzdev/bitzdots.git ~/.config/bitzdots
-cd ~/.config/bitzdots
-chmod +x install.sh
-./install.sh --with-deps
+git clone https://gitlab.com/bitzzdev/devdots.git ~/.config/devdots
+cd ~/.config/devdots
+./install.sh
 ```
 
+DEVdots is Arch Linux only. The installer refuses to run on other distros.
+
 This will:
-1. Detect your distro (Arch, Fedora, Debian, NixOS)
+1. Verify you are on Arch Linux (unsupported elsewhere)
 2. Install all required packages
 3. Link all config files to `~/.config/`
 4. Install JetBrainsMono Nerd Font
@@ -41,15 +42,19 @@ After running the installer, log out of your current Hyprland session and log ba
 - Awww daemon (animated wallpapers)
 - Your last wallpaper
 
-### 2. Set Your First Wallpaper
+### 2. Pick a Theme and Wallpaper
 
-Press `SUPER + SHIFT + W` to open the wallpaper picker, or run:
+Press `SUPER + SHIFT + T` to open the theme selector. Themes are directories under
+`~/Pictures/Wallpapers/<theme>/`, with three wallpapers per theme. The installer seeds the
+default `matugen` theme. Picking a wallpaper regenerates the full color scheme automatically.
+
+Press `SUPER + SHIFT + W` to open the wallpaper picker for all wallpapers, or run:
 
 ```bash
 ~/.config/matugen/wallpaper-select.sh
 ```
 
-Select an image — the theme generates automatically and all components update.
+Select an image - the theme generates automatically and all components update.
 
 ### 3. Learn the Keybindings
 
@@ -66,6 +71,7 @@ Essential shortcuts:
 | `Print` | Fullscreen screenshot |
 | `SUPER + N` | Toggle notifications |
 | `SUPER + SHIFT + W` | Wallpaper picker |
+| `SUPER + SHIFT + T` | Theme selector |
 
 Full list: [Keybindings](keybindings.md)
 

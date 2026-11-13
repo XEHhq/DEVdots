@@ -3,6 +3,36 @@
 ## [Unreleased]
 
 ### Added
+- Theme selector on `SUPER + SHIFT + T`: a two-level Rofi menu (themes, then that theme's wallpapers)
+  backed by directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the default
+  `matugen` theme with three wallpapers. Custom wallpaper entries route to the existing picker.
+- `devdots` CLI with `setup`, `update`, `doctor`, `version` and `theme` subcommands, linked into
+  `~/.local/bin/devdots` by the installer. `devdots theme` opens the theme selector.
+- Bash parity for the `dev` helper and DEVdots aliases (`bash/devdots.bash`), with the same
+  `dev setup`, `dev update-dots` and `dev doctor` commands as the fish shell version.
+- `tests/run-tests.sh`: automated checks (bash syntax, Python syntax, JSON/TOML validation,
+  theme-selector fixtures, sandboxed install, rebrand guards, Arch-only guard).
+- CircleCI configuration that runs `tests/run-tests.sh`.
+- Arch-only installer: detects Arch Linux via `/etc/os-release`, refuses to run elsewhere, links
+  the `devdots` CLI and bash aliases, seeds the default theme, and reports clear errors.
+
+### Changed
+- Rebranded the project from bitzdots/DEVos to DEVdots (`devdots` for paths). All docs, scripts,
+  configs and URLs updated; the project now lives at `https://gitlab.com/bitzzdev/devdots`.
+- `SUPER + SHIFT + T` now opens the theme selector. OCR moved to `SUPER + SHIFT + O`
+  (`eink-ocr` unchanged). The wallpaper picker stays on `SUPER + SHIFT + W`.
+- The default branch is `matugenExtended` (production). Development happens on `dev` and is
+  promoted to `matugenExtended` after CI passes.
+- Documentation rewritten for DEVdots: Arch-only installation, theme system, keybindings, FAQ.
+- Quick Shelf integration documentation kept from the matugenExtended branch.
+
+### Removed
+- GitHub-specific files (`.github/` workflows, templates, funding) since the project is on GitLab.
+- `wiki/` and `wiki-content/` (duplicated GitHub wiki exports).
+- Support for Fedora, Debian/Ubuntu and NixOS in the automated installer (manual use remains
+  possible but is unsupported).
+
+### Added (Quick Shelf, pre-existing Unreleased entries)
 - Added `qs` shell alias and `dev shelf ratio` and `dev shelf view` commands.
 - Added 1:1 default floating window geometry (`640x640`) for Quick Shelf in Hyprland rules.
 - Added automatic process restart and desktop update notification in `fetch-quick-shelf.sh`.
@@ -18,7 +48,7 @@
 - Interactive Waybar module for Quick Shelf item counts and toggle actions.
 - Hyprland floating window rule and `SUPER + D` toggle binding.
 - Terminal shelf fallback status for systems before the binary is fetched.
-- GitHub Actions validation for configuration scripts and shell syntax.
+- CircleCI validation for configuration scripts and shell syntax.
 
 ### Changed
 - Documented that Quick Shelf consumes the current Matugen palette directly

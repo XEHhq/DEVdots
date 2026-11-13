@@ -1,91 +1,69 @@
 # Installation
 
-bitzdots supports Arch Linux, Fedora, Debian/Ubuntu, and NixOS. Choose your method below.
+DEVdots supports **Arch Linux and Arch-based distributions only**. The automated installer refuses to run anywhere else. Other distributions are not supported; installing there means adapting the package list yourself and is out of scope.
 
 ## Automated Install (Recommended)
 
 ```bash
-git clone https://github.com/bitzzdev/bitzdots.git ~/.config/bitzdots
-cd ~/.config/bitzdots
+git clone https://gitlab.com/bitzzdev/devdots.git ~/.config/devdots
+cd ~/.config/devdots
 chmod +x install.sh
 
-# Install configs only (no system packages):
+# Configs + system packages (recommended on a fresh install):
 ./install.sh
 
-# Install configs + system packages:
-./install.sh --with-deps
+# Configs only (you already have all dependencies):
+./install.sh --skip-deps
 ```
 
-The installer auto-detects your distro and installs the appropriate packages.
+The installer detects Arch by looking at `/etc/os-release` (ID and ID_LIKE containing `arch`). On anything else it exits with an error. On Arch-based systems it uses pacman and, for AUR-only packages, paru or yay when present.
+
+## Running During Arch Install
+
+DEVdots is designed for the same one-shot flow whether the system is bare or already configured. The two supported entry points:
+
+**1. arch-chroot from the live ISO (scripted installs)**
+
+After archinstall finishes and you get a chroot or a fresh boot:
+
+```bash
+# Inside the installed system (first boot recommended):
+git clone https://gitlab.com/bitzzdev/devdots.git ~/.config/devdots
+~/.config/devdots/install.sh
+```
+
+Running inside `arch-chroot` works for the file linking and wallpaper setup. Package installation needs pacman's transaction database from the installed system, and user services (the matugen cache daemon) only start after the first real boot. Running on first boot is the recommended path.
+
+**2. archinstall custom script (advanced)**
+
+archinstall lets you run code against the target system after the base install. Point it at a small Python script that clones this repository into the user's home and runs `install.sh` inside the chroot. The exact hook depends on your archinstall version, so consult `archinstall --help` on your ISO. The installer is safe to re-run, so running it again on first boot is always a clean fix-up.
 
 ## Manual Install
 
 ### 1. Install Packages
 
-Choose your distro:
-
-<details>
-<summary><b>Arch Linux</b></summary>
-
 ```bash
 # Official repos
-sudo pacman -S waybar swaync rofi kitty cava awww hyprpicker wl-clipboard \
-  playerctl pavucontrol polkit-kde-agent grim slurp cliphist hyprlock \
-  ffmpeg impala bluetui btop pulsemixer wf-recorder python breeze \
-  inotify-tools imagemagick fastfetch fish power-profiles-daemon \
-  qt5ct qt6ct
+sudo pacman -S hyprland waybar swaync rofi kitty cava \
+  awww hyprpicker wl-clipboard playerctl pavucontrol \
+  polkit-kde-agent grim slurp cliphist hyprlock ffmpeg wf-recorder \
+  btop pulsemixer inotify-tools imagemagick fastfetch fish \
+  power-profiles-daemon brightnessctl bluez bluez-utils libnotify \
+  networkmanager wireplumber pipewire-pulse curl jq nautilus wofi \
+  papirus-icon-theme rust qt5ct qt6ct breeze python
 
-# AUR (using paru or yay)
-sudo pacman -S matugen ttf-jetbrains-mono-nerd
+# matugen is in the official repos on current Arch;
+# if your system predates that, build it with: cargo install matugen
+# AUR packages used by the full setup: wlogout bluetui awww impala
+paru -S wlogout bluetui awww impala ttf-jetbrains-mono-nerd
 ```
-</details>
-
-<details>
-<summary><b>Fedora</b></summary>
-
-```bash
-sudo dnf install waybar swaync wlogout rofi kitty cava awww hyprpicker \
-  wl-clipboard playerctl pavucontrol polkit-kde-agent grim slurp \
-  cliphist hyprlock ffmpeg inotify-tools ImageMagick fastfetch fish \
-  power-profiles-daemon
-
-cargo install matugen
-```
-</details>
-
-<details>
-<summary><b>Debian/Ubuntu</b></summary>
-
-```bash
-sudo apt install waybar swaync wlogout rofi kitty cava awww hyprpicker \
-  wl-clipboard playerctl pavucontrol polkit-kde-agent grim slurp \
-  cliphist hyprlock ffmpeg inotify-tools imagemagick fastfetch fish
-
-cargo install matugen
-```
-</details>
-
-<details>
-<summary><b>NixOS</b></summary>
-
-```nix
-{ config, pkgs, ... }:
-{
-  environment.systemPackages = with pkgs; [
-    waybar swaync wlogout rofi kitty cava hyprpicker
-    wl-clipboard playerctl pavucontrol polkit-kde-agent
-    grim slurp cliphist hyprlock ffmpeg btop 
-    inotify-tools imagemagick fastfetch fish
-    matugen python3
-  ];
-}
-```
-</details>
 
 ### 2. Link Configuration Files
 
+Running `./install.sh` does this for you. The manual steps mirror what it does:
+
 ```bash
-DOTFILES_DIR="$HOME/.config/bitzdots"
+DOTFILES_DIR="$HOME/.config/devdots"
 CONFIG_DIR="$HOME/.config"
 
 # Hyprland
@@ -94,61 +72,64 @@ for f in "$DOTFILES_DIR/hypr"/*.lua; do
 done
 
 # Waybar
+mkdir -p "$CONFIG_DIR/waybar/scripts" "$CONFIG_DIR/waybar/colors"
 ln -sf "$DOTFILES_DIR/waybar/config.jsonc" "$CONFIG_DIR/waybar/config.jsonc"
 ln -sf "$DOTFILES_DIR/waybar/style.css" "$CONFIG_DIR/waybar/style.css"
+ln -sf "$DOTFILES_DIR/waybar/colors/teto.css" "$CONFIG_DIR/waybar/colors/teto.css"
 for s in "$DOTFILES_DIR/waybar/scripts"/*.sh; do
   ln -sf "$s" "$CONFIG_DIR/waybar/scripts/$(basename "$s")"
 done
 
 # Rofi
+mkdir -p "$CONFIG_DIR/rofi/themes" "$CONFIG_DIR/rofi/colors" "$CONFIG_DIR/rofi/scripts" "$CONFIG_DIR/rofi/icons"
 ln -sf "$DOTFILES_DIR/rofi/config.rasi" "$CONFIG_DIR/rofi/config.rasi"
-ln -sf "$DOTFILES_DIR/rofi/theme-generated.rasi" "$CONFIG_DIR/rofi/theme-generated.rasi"
 for d in themes colors scripts launchers icons; do
   mkdir -p "$CONFIG_DIR/rofi/$d"
   for f in "$DOTFILES_DIR/rofi/$d"/*; do
-    ln -sf "$f" "$CONFIG_DIR/rofi/$d/$(basename "$f")"
+    [ -f "$f" ] && ln -sf "$f" "$CONFIG_DIR/rofi/$d/$(basename "$f")"
   done
 done
 
 # SwayNC
+mkdir -p "$CONFIG_DIR/swaync"
 ln -sf "$DOTFILES_DIR/swaync/config.json" "$CONFIG_DIR/swaync/config.json"
 ln -sf "$DOTFILES_DIR/swaync/style.css" "$CONFIG_DIR/swaync/style.css"
 
 # Kitty
+mkdir -p "$CONFIG_DIR/kitty"
 ln -sf "$DOTFILES_DIR/kitty/kitty.conf" "$CONFIG_DIR/kitty/kitty.conf"
 
 # Cava
+mkdir -p "$CONFIG_DIR/cava/themes" "$CONFIG_DIR/cava/shaders"
 ln -sf "$DOTFILES_DIR/cava/config" "$CONFIG_DIR/cava/config"
 for f in "$DOTFILES_DIR/cava/shaders"/*; do
   ln -sf "$f" "$CONFIG_DIR/cava/shaders/$(basename "$f")"
 done
 
 # Wlogout
+mkdir -p "$CONFIG_DIR/wlogout/assets" "$CONFIG_DIR/wlogout/icons" "$CONFIG_DIR/wlogout/actions"
 ln -sf "$DOTFILES_DIR/wlogout/style.css" "$CONFIG_DIR/wlogout/style.css"
 ln -sf "$DOTFILES_DIR/wlogout/layout" "$CONFIG_DIR/wlogout/layout"
-for f in "$DOTFILES_DIR/wlogout/assets"/*; do
-  ln -sf "$f" "$CONFIG_DIR/wlogout/assets/$(basename "$f")"
-done
 
 # Matugen
+mkdir -p "$CONFIG_DIR/matugen/templates"
 ln -sf "$DOTFILES_DIR/matugen/config.toml" "$CONFIG_DIR/matugen/config.toml"
 for t in "$DOTFILES_DIR/matugen/templates"/*; do
   ln -sf "$t" "$CONFIG_DIR/matugen/templates/"
 done
-
-# Scripts
-for s in "$DOTFILES_DIR/scripts"/*.sh; do
-  ln -sf "$s" "$CONFIG_DIR/matugen/$(basename "$s")"
+for s in reload-theme.sh wallpaper-select.sh theme-selector.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh; do
+  ln -sf "$DOTFILES_DIR/scripts/$s" "$CONFIG_DIR/matugen/$s"
 done
 
 # GTK
+mkdir -p "$CONFIG_DIR/gtk-3.0" "$CONFIG_DIR/gtk-4.0"
 ln -sf "$DOTFILES_DIR/gtk/gtk-3.0/settings.ini" "$CONFIG_DIR/gtk-3.0/settings.ini"
 ln -sf "$DOTFILES_DIR/gtk/gtk-4.0/settings.ini" "$CONFIG_DIR/gtk-4.0/settings.ini"
 
 # Qt dark theme
 mkdir -p "$CONFIG_DIR/qt5ct"
 ln -sf "$DOTFILES_DIR/qt5ct/qt5ct.conf" "$CONFIG_DIR/qt5ct/qt5ct.conf"
-# qt6ct config is auto-generated by matugen from template
+# qt6ct config is auto-generated by matugen from the template
 mkdir -p "$CONFIG_DIR/environment.d"
 ln -sf "$DOTFILES_DIR/environment.d/qt.conf" "$CONFIG_DIR/environment.d/qt.conf"
 
@@ -156,10 +137,16 @@ ln -sf "$DOTFILES_DIR/environment.d/qt.conf" "$CONFIG_DIR/environment.d/qt.conf"
 mkdir -p "$CONFIG_DIR/fish"
 ln -sf "$DOTFILES_DIR/fish/config.fish" "$CONFIG_DIR/fish/config.fish"
 
+# Bash aliases (used by devdots, parity with the fish helper)
+mkdir -p "$CONFIG_DIR/devdots"
+ln -sf "$DOTFILES_DIR/bash/devdots.bash" "$CONFIG_DIR/devdots/devdots.bash"
+# Then add to ~/.bashrc:
+#   [ -f ~/.config/devdots/devdots.bash ] && . ~/.config/devdots/devdots.bash
+
 # Fastfetch
 mkdir -p "$CONFIG_DIR/fastfetch"
 ln -sf "$DOTFILES_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc"
-ln -sf "$DOTFILES_DIR/fastfetch/bitz.txt" "$CONFIG_DIR/fastfetch/bitz.txt"
+ln -sf "$DOTFILES_DIR/fastfetch/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt"
 ```
 
 ### 3. Systemd Service
@@ -172,23 +159,13 @@ systemctl --user daemon-reload
 systemctl --user enable --now matugen-cache-daemon.service
 ```
 
-### 4. Install Font
+### 4. Generate Initial Theme
 
 ```bash
-# Arch (AUR)
-paru -S ttf-jetbrains-mono-nerd
-
-# Or download manually from https://www.nerdfonts.com/
+matugen image ~/Pictures/Wallpapers/your-wallpaper.jpg --config ~/.config/matugen/config.toml
 ```
 
-### 5. Generate Initial Theme
-
-```bash
-matugen image ~/Pictures/Wallpapers/your-wallpaper.jpg --config ~/.config/matugen/config.toml \
-  --config-dir ~/.config/matugen
-```
-
-### 6. Set Fish as Default Shell (Optional)
+### 5. Set Fish as Default Shell (Optional)
 
 ```bash
 chsh -s $(which fish)
@@ -201,12 +178,18 @@ Log out and back in for the change to take effect.
 - [ ] Waybar is visible at the top of the screen
 - [ ] Pressing `SUPER + T` opens kitty
 - [ ] Pressing `SUPER + Space` opens rofi launcher
-- [ ] Pressing `Print` saves a screenshot
-- [ ] `SUPER + SHIFT + W` opens the wallpaper picker
-- [ ] Changing the wallpaper updates all colors
+- [ ] Pressing `SUPER + SHIFT + T` opens the theme selector
+- [ ] Pressing `SUPER + SHIFT + W` opens the wallpaper picker
+- [ ] `Print` saves a screenshot
+- [ ] Changing the wallpaper or theme updates all colors
 - [ ] Notifications appear and the control center opens with `SUPER + N`
 - [ ] The wallpaper cache daemon is running: `systemctl --user status matugen-cache-daemon.service`
 - [ ] All apps default to dark theme (GTK, Qt, kitty, etc.)
+- [ ] `devdots doctor` reports all checks passed
+
+## Themes and Wallpapers
+
+Each theme is a directory under `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen` and the installer seeds it with three wallpapers. To add a theme, create a directory with three wallpapers; it shows up in the `SUPER + SHIFT + T` menu automatically. Each theme regenerates the whole color scheme through matugen, exactly like the wallpaper picker.
 
 ## Troubleshooting
 

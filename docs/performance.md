@@ -1,6 +1,6 @@
 # Performance Optimization
 
-bitzdots is designed for low-end hardware. This guide explains the optimizations and shows how to push further.
+DEVdots is designed for low-end hardware. This guide explains the optimizations and shows how to push further.
 
 ## Current Baseline
 
@@ -107,7 +107,7 @@ For systems with <2GB RAM or single-core CPUs:
    shadow = { enabled = false }
    ```
 
-6. **Use a lighter terminal** than kitty (e.g., foot or wezterm) — kitty uses ~200MB per window
+6. **Use a lighter terminal** than kitty (e.g., foot or wezterm) - kitty uses ~200MB per window
 
 7. **Disable animations** in `hypr/animations.lua`:
    ```lua

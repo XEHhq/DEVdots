@@ -1,6 +1,6 @@
 # Keybindings
 
-All keyboard shortcuts for bitzdots. Modifiers:
+All keyboard shortcuts for devdots. Modifiers:
 - `SUPER` = Windows/Command key
 - `SHIFT` = Shift key
 - `CTRL` = Control key
@@ -50,7 +50,7 @@ All keyboard shortcuts for bitzdots. Modifiers:
 |---|---|
 | `Print` | Fullscreen screenshot (save + clipboard) |
 | `SUPER + SHIFT + S` | Selection screenshot (save + clipboard) |
-| `SUPER + SHIFT + T` | OCR screenshot (eink-ocr) |
+| `SUPER + SHIFT + O` | OCR screenshot (eink-ocr) |
 | `SUPER + R` | Toggle fullscreen recording |
 | `SUPER + SHIFT + R` | Toggle region recording |
 
@@ -61,11 +61,12 @@ All keyboard shortcuts for bitzdots. Modifiers:
 | `SUPER + L` | Lock screen (hyprlock) |
 | `SUPER + P` | Power menu (rofi) |
 | `SUPER + N` | Toggle notification panel |
-| `SUPER + V` | Clipboard history — pick to copy (rofi + cliphist) |
-| `SUPER + SHIFT + V` | Clipboard history — pick to delete |
+| `SUPER + V` | Clipboard history - pick to copy (rofi + cliphist) |
+| `SUPER + SHIFT + V` | Clipboard history - pick to delete |
 | `SUPER + ALT + V` | Wipe clipboard history |
 | `SUPER + CTRL + C` | Color picker (hyprpicker + copy) |
 | `SUPER + SHIFT + W` | Wallpaper picker |
+| `SUPER + SHIFT + T` | Theme selector (rofi) |
 | `SUPER + CTRL + Q` | Exit Hyprland |
 
 ## Resize Submode
@@ -85,14 +86,14 @@ Activate with `SUPER + CTRL + R`, then:
 
 | Module | Left Click | Right Click | Scroll |
 |--------|-----------|-------------|--------|
-| **Workspaces** | Focus workspace | — | Cycle workspaces |
+| **Workspaces** | Focus workspace | - | Cycle workspaces |
 | **Media** | Play/Pause | Stop | Next/Previous |
-| **Network** | Open impala (WiFi TUI) | — | — |
-| **Bluetooth** | Open bluetui | — | — |
-| **Audio** | Open pulsemixer | — | Volume up/down |
-| **Brightness** | — | — | Brightness up/down |
-| **CPU** | Open btop | — | — |
-| **Memory** | Open btop | — | — |
-| **Power Profile** | Cycle profile | — | — |
-| **Notification** | Toggle panel | Toggle DnD | — |
-| **Power** | Power menu | — | — |
+| **Network** | Open impala (WiFi TUI) | - | - |
+| **Bluetooth** | Open bluetui | - | - |
+| **Audio** | Open pulsemixer | - | Volume up/down |
+| **Brightness** | - | - | Brightness up/down |
+| **CPU** | Open btop | - | - |
+| **Memory** | Open btop | - | - |
+| **Power Profile** | Cycle profile | - | - |
+| **Notification** | Toggle panel | Toggle DnD | - |
+| **Power** | Power menu | - | - |

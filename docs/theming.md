@@ -1,14 +1,14 @@
 # Theming
 
-How the automatic color theming pipeline works in bitzdots.
+How the automatic color theming pipeline works in devdots.
 
 ## Overview
 
 ```
 Wallpaper image
-    ↓ matugen (fastresize backend, saliencedark16 palette, salience colorspace)
+    ↓ matugen (caching enabled, palette preferred by saturation)
 16-color palette (background, foreground, 8 accent colors, 8 terminal colors)
-    ↓ 25 Jinja2 templates
+    ↓ 28 matugen templates
 Config files for every component
     ↓ reload-theme.sh
 All running apps pick up new colors
@@ -18,7 +18,7 @@ All running apps pick up new colors
 
 ### 1. Color Extraction
 
-**matugen** analyzes your wallpaper image using the `fastresize` backend and `salience` colorspace to extract a `saliencedark16` palette. It starts with the most salient and contrasting color:
+**matugen** analyzes your wallpaper image to extract a 16-color palette. It prefers high-saturation colors and keeps contrast in mind:
 
 | Index | Usage |
 |-------|-------|
@@ -31,7 +31,7 @@ Contrast checking is enabled. matugen ensures text remains readable.
 
 ### 2. Template Rendering
 
-26 Jinja2 templates in `matugen/templates/` use matugen color variables:
+28 matugen templates in `matugen/templates/` use matugen color variables:
 
 ```jinja2
 {{background}}       → #1a1218
@@ -44,14 +44,14 @@ Contrast checking is enabled. matugen ensures text remains readable.
 Templates render into component config files:
 
 ```toml
-# config.toml snippet
-[waybar-css]
-template = "waybar.css.j2"
-target = "~/.config/waybar/style.css"
+# config.toml snippet (input_path -> output_path)
+[templates.waybar]
+input_path = "~/.config/matugen/templates/waybar.css"
+output_path = "~/.config/waybar/style.css"
 
-[kitty-colors]
-template = "kitty-colors.conf.j2"
-target = "~/.config/kitty/colors.conf"
+[templates.kitty]
+input_path = "~/.config/matugen/templates/kitty-colors.conf"
+output_path = "~/.config/kitty/colors.conf"
 ```
 
 ### 3. Cache Daemon
@@ -79,12 +79,37 @@ When a wallpaper is changed, `reload-theme.sh`:
 Quick Shelf (`qs` / `quickShelf`, hosted at https://github.com/bitzzdev/quickShelf)
 reads the generated palette from `~/.config/quick/shelf/colors.css`. Its TUI accepts
 the same hex, `rgb(...)`, and `rgba(...)` values used by the rest of the generated theme.
-When bitzdots is active, no second Quick Shelf palette or theme configuration is required.
+When DEVdots is active, no second Quick Shelf palette or theme configuration is required.
 Users can switch between Bento and List layouts with `dev shelf view`, adjust the 1:1 aspect
 ratio with `dev shelf ratio`, or customize `~/.config/quick/shelf/config.json`.
 
 See the [Quick Shelf ricing guide](https://github.com/bitzzdev/quickShelf/blob/main/docs/ricing.md)
 for layout, bento geometry, section ordering, and dotfiles linking examples.
+
+## Theme Selector (SUPER + SHIFT + T)
+
+Themes are directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the
+default theme, `matugen`, with three wallpapers.
+
+- `SUPER + SHIFT + T` opens a Rofi menu of theme directories under `~/Pictures/Wallpapers/`
+- Selecting a theme opens a second Rofi grid listing that theme's wallpapers
+- Picking a wallpaper regenerates the full color scheme through `wallpaper-select.sh`, so theme colors apply exactly like a normal wallpaper change
+- "Custom wallpaper..." opens the regular wallpaper picker (every wallpaper, including `live/`)
+- "Back to themes" returns from the wallpaper grid to the theme list
+- The current theme is stored in `~/.cache/current_theme.txt`
+
+Headless usage:
+
+```bash
+theme-selector.sh --list-themes
+theme-selector.sh --list-wallpapers <theme>
+theme-selector.sh --current
+theme-selector.sh --theme <theme>
+```
+
+Add wallpapers to a theme by dropping `.jpg`, `.jpeg`, `.png` or `.webp` files into
+`~/Pictures/Wallpapers/<theme>/`. Create a new theme by making a new directory with the same shape.
+Each theme ships 3 wallpapers. The theme menu picks up new directories automatically.
 
 ## Backup/Restore Safety
 
@@ -95,41 +120,42 @@ Before every theme generation, the system:
 3. **On failure**: restores the previous backup, logs the error
 4. **On success**: keeps the backup for manual rollback
 
-This means a bad wallpaper or failed matugen image never --config ~/.config/matugen/config.toml breaks your theme.
+This means a bad wallpaper or a failed matugen run never breaks your theme.
 
 ## Template Reference
 
-All 26 templates in `matugen/templates/`:
+All 28 templates in `matugen/templates/`:
 
 | Template | Target | Purpose |
 |---|---|---|
-| `waybar.css.j2` | `waybar/style.css` | Bar CSS |
-| `waybar-config.jsonc.j2` | `waybar/config.jsonc` | Bar module layout |
-| `swaync.css.j2` | `swaync/style.css` | Notification CSS |
-| `wlogout.css.j2` | `wlogout/style.css` | Logout screen CSS |
-| `hypr-colors.lua.j2` | `hypr/colors.lua` | Border colors |
-| `kitty-colors.conf.j2` | `kitty/colors.conf` | Terminal colors |
-| `cava-colors.j2` | `cava/themes/generated` | Audio visualizer |
-| `rofi-colors.rasi.j2` | `rofi/theme-generated.rasi` | Launcher theme |
+| `waybar.css` | `waybar/style.css` | Bar CSS |
+| `waybar-config.jsonc` | `waybar/config.jsonc` | Bar module layout |
+| `swaync.css` | `swaync/style.css` | Notification CSS |
+| `wlogout.css` | `wlogout/style.css` | Logout screen CSS |
+| `hypr-colors.lua` | `hypr/colors.lua` | Border colors |
+| `kitty-colors.conf` | `kitty/colors.conf` | Terminal colors |
+| `cava-colors` | `cava/themes/generated` | Audio visualizer |
+| `rofi-colors.rasi` | `rofi/theme-generated.rasi` | Launcher theme |
 | `quick-shelf.css` | `quick/shelf/colors.css` | Quick Shelf terminal palette |
-| `matugen-env.j2` | `matugen/env` | Color env vars |
-| `browser-colors.css.j2` | `matugen/browser-colors.css` | Browser CSS |
-| `hyprlock.conf.j2` | `hypr/hyprlock.conf` | Lock screen |
-| `kdeglobals.j2` | `kdeglobals` | KDE colors |
-| `qt6ct.conf.j2` | `qt6ct/qt6ct.conf` | Qt6 theme |
-| `bitzdots.colors.j2` | `color-schemes/bitzdots.colors` | KDE scheme |
-| `launcher.rasi.j2` | `rofi/themes/launcher.rasi` | Launcher theme |
-| `clipboard.rasi.j2` | `rofi/themes/clipboard.rasi` | Clipboard theme |
-| `power.rasi.j2` | `rofi/themes/power.rasi` | Power menu theme |
-| `wallpaper-grid.rasi.j2` | `rofi/themes/wallpaper-grid.rasi` | Wallpaper picker |
-| `lock.svg.j2` | `rofi/icons/lock.svg` | Lock icon |
-| `logout.svg.j2` | `rofi/icons/logout.svg` | Logout icon |
-| `reboot.svg.j2` | `rofi/icons/reboot.svg` | Reboot icon |
-| `shutdown.svg.j2` | `rofi/icons/shutdown.svg` | Shutdown icon |
-| `sleep.svg.j2` | `rofi/icons/sleep.svg` | Sleep icon |
-| `cancel.svg.j2` | `rofi/icons/cancel.svg` | Cancel icon |
-| `static.svg.j2` | `rofi/icons/static.svg` | Static wallpaper icon |
-| `live.svg.j2` | `rofi/icons/live.svg` | Live wallpaper icon |
+| `matugen-env` | `matugen/env` | Color env vars |
+| `browser-colors.css` | `matugen/browser-colors.css` | Browser CSS |
+| `chromium-theme.json` | `matugen/chromium-theme.json` | Chromium theme |
+| `hyprlock.conf` | `hypr/hyprlock.conf` | Lock screen |
+| `kdeglobals` | `kdeglobals` | KDE colors |
+| `qt6ct.conf` | `qt6ct/qt6ct.conf` | Qt6 theme |
+| `devdots.colors` | `~/.local/share/color-schemes/devdots.colors` | KDE scheme |
+| `launcher.rasi` | `rofi/themes/launcher.rasi` | Launcher theme |
+| `clipboard.rasi` | `rofi/themes/clipboard.rasi` | Clipboard theme |
+| `power.rasi` | `rofi/themes/power.rasi` | Power menu theme |
+| `wallpaper-grid.rasi` | `rofi/themes/wallpaper-grid.rasi` | Wallpaper picker |
+| `lock.svg` | `rofi/icons/lock.svg` | Lock icon |
+| `logout.svg` | `rofi/icons/logout.svg` | Logout icon |
+| `reboot.svg` | `rofi/icons/reboot.svg` | Reboot icon |
+| `shutdown.svg` | `rofi/icons/shutdown.svg` | Shutdown icon |
+| `sleep.svg` | `rofi/icons/sleep.svg` | Sleep icon |
+| `cancel.svg` | `rofi/icons/cancel.svg` | Cancel icon |
+| `static.svg` | `rofi/icons/static.svg` | Static wallpaper icon |
+| `live.svg` | `rofi/icons/live.svg` | Live wallpaper icon |
 
 ## Adding a New Themed Component
 

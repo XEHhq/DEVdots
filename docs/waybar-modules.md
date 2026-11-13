@@ -1,6 +1,6 @@
 # Waybar Modules
 
-Complete documentation for all waybar modules in bitzdots.
+Complete documentation for all waybar modules in devdots.
 
 ## Layout
 
@@ -26,7 +26,7 @@ Batch-based workspace display showing 5 workspaces at a time, centered on the ac
 
 ### custom/runcat
 
-CPU activity animation — a running cat that speeds up when CPU is busy.
+CPU activity animation - a running cat that speeds up when CPU is busy.
 
 - **Script**: `waybar/modules/runcat-text/main.py` (Python)
 - **Output**: JSON with emoji/text animation based on CPU usage
@@ -46,7 +46,7 @@ Now-playing media display with playerctl integration.
 
 ### custom/recording
 
-Screen recording indicator — blinks when `wf-recorder` is active.
+Screen recording indicator - blinks when `wf-recorder` is active.
 
 - **Script**: `waybar/scripts/recording-indicator.sh`
 - **Poll interval**: 10 seconds
@@ -85,7 +85,7 @@ Notification center toggle.
 
 Power menu trigger.
 
-- **No script** — uses format + `on-click` directly
+- **No script** - uses format + `on-click` directly
 - **Click**: Opens rofi power menu (`system-power.sh`)
 - **Options**: Lock, Logout, Sleep, Reboot, Shutdown, Cancel
 

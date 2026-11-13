@@ -1,102 +1,77 @@
 # Agent handoff
 
+DEVdots onboarding for the next contributor or agent. Read this top to bottom
+before touching the tree.
+
 ## Repository state
 
 - Destination: https://gitlab.com/bitzzdev/devdots
 - Visibility: private
-- Namespace: personal account bitzzdev
+- Namespace: personal account `bitzzdev`
 - Project ID: 88902409
-- Production branch: main
-- Pre-production branch: dev
-- Main commit: 659f24d908f94b986e9cf05d87050274b2a846de
-- Dev commit before this handoff update: f53b3306836b99b7383f982cb5734ea99973e8a9
+- Production branch: `matugenExtended` (default branch)
+- Pre-production branch: `dev`
+- `main`: untouched initial commit, unused for now.
+- Source baseline: `bitzzdev/bitzdots`, branch `matugenExtended` @
+  `e17f088eebec15e4125734028040ad3c24786be6` (copied verbatim into this repo,
+  then merged into `dev`).
+- License: MIT, copyright 2026 bitzzdev.
 
-## Shared skills
+## What this tree is
 
-- Repository: https://gitlab.com/bitzzdev/skills
-- Required branch: dev
-- Verified branch head: bb246b57254745c09dce3711117a76c273179a35
-- Read: persistent-goal-execution, context-rich-commits, credential-safety,
-  production-ready, deep-research, and debug-and-fix.
-- The skills repository default branch is main. The required dev branch was
-  explicitly checked and used.
+Hyprland dotfiles + installer for Arch Linux only, with a matugen-driven
+theming pipeline. Published externally as DEVdots; internally all paths use
+the lowercase `devdots` name. See `README.md` for the user-facing overview and
+`docs/architecture.md` for the system design.
 
-## Source baseline
+## What landed on `dev`
 
-- Source: https://gitlab.com/bitzzdev/bitzdots
-- Source visibility: public
-- Source branch: matugenExtended
-- Source commit: e17f088eebec15e4125734028040ad3c24786be6
-- Source tree: 248 entries across desktop configuration, scripts, docs, and
-  assets.
-- Source license: MIT, copyright 2026 bitzzdev.
-- The source snapshot has not yet been imported into DEVdots.
+- Full rebrand bitzdots/DEVos to DEVdots/devdots (code, configs, docs, URLs).
+  A rebrand guard test fails the build if `bitzdots` reappears.
+- Arch-only installer: checks `/etc/os-release`, refuses other distros, links
+  the `devdots` CLI and bash aliases, seeds the `matugen` theme.
+- New `SUPER + SHIFT + T` theme selector (`scripts/theme-selector.sh`) backed by
+  directories under `~/Pictures/Wallpapers/<theme>/`, default theme `matugen`.
+  OCR moved to `SUPER + SHIFT + O`.
+- New `devdots` CLI (`setup`, `update`, `doctor`, `version`, `theme`) linked to
+  `~/.local/bin/devdots`, plus bash parity for the fish `dev` helper and
+  DEVdots aliases (`bash/devdots.bash`).
+- `tests/run-tests.sh`: bash-based test suite (syntax, JSON/TOML, theme
+  selector fixtures, sandboxed install, rebrand and Arch-only guards).
+- `.circleci/config.yml` runs the test suite.
+- GitHub metadata (`.github/`) and the wiki exports (`wiki/`, `wiki-content/`)
+  removed; the project lives on GitLab.
+- Docs rewritten for DEVdots and Arch-only support.
 
-## Source findings
+## Branch model
 
-- The source README advertises Arch, Fedora, Debian/Ubuntu, and NixOS.
-- The source install.sh contains package-manager branches for Arch, Fedora,
-  Debian, and NixOS. This is the primary multi-distro automation to remove.
-- The source Fish configuration already gates its DEV system helper on
-  /etc/arch-release and uses pacman/AUR commands.
-- The source includes existing Fish aliases and DEV system helper commands.
-  These should be preserved and rationalized, not replaced blindly.
-- The source includes GitHub-specific workflow and project metadata. These
-  need review and removal or replacement with GitLab and CircleCI equivalents.
-- The source README currently contains GitHub clone links and multi-distro
-  claims that must be rewritten for DEVdots and Arch-only support.
+`dev` is pre-production. `matugenExtended` is production and the default branch.
+After `dev` is green on CI, promote by fast-forwarding `matugenExtended` to
+`dev` and pushing. Do not force-push production.
 
-## Work completed
+## Verification status
 
-- Created the dev branch from the initial main commit.
-- Added .circleci/config.yml with shell, Python, JSON, and Matugen TOML checks.
-- Added docs/support-policy.md defining Arch Linux as the only officially
-  supported distribution.
-- Added docs/architecture.md for the Phase 1 post-install system.
-- Added docs/roadmap.md for the planned phases.
-- Added docs/development-workflow.md defining dev-first GitLab merge requests
-  and release promotion.
-- Inspected the live source branch, project metadata, README, MIT license,
-  installer, Fish config, Matugen config, and source tree.
-- Confirmed the current target README is still the GitLab starter template.
+- `bash tests/run-tests.sh` passes locally (see CI config).
+- Installer was verified only in a sandboxed HOME with stubbed commands; no
+  Docker or clean-machine verification exists in this environment.
+- CircleCI project for this repo: pending. If CircleCI still has not been
+  connected to GitLab, run the suite locally and say so explicitly.
+- `matugenExtended` has not yet been promoted from `dev`.
 
-## Import blocker
+## Open items for the user
 
-GitLab rejected cross-project branch initialization because the projects are
-not in the same fork network. A cross-project merge request was also rejected
-because bitzdots is not a fork of DEVdots.
+- Final theme wallpapers for each theme directory (currently the `matugen`
+  default is seeded with three placeholder wallpapers: leaves25.png,
+  leaves11-dark.png, leaves-dark.png).
+- Whether to delete or repurpose `main`.
+- Whether/when to create the DEVokay org, archive `bitzdots`, and go public.
+- CircleCI <-> GitLab wiring for this project (the CircleCI CLI cannot create
+  VCS-connected GitLab projects; a standalone pipeline or manual local runs
+  are the current options).
 
-The preferred migration is a local Git merge from matugenExtended into the
-existing dev branch using --allow-unrelated-histories. This preserves the
-source commit history and the initial DEVdots branch history without a
-force push. Resolve the README.md conflict in favor of the source version,
-then continue rebranding and Arch-only changes on dev.
+## Constraints
 
-The GitLab connector available in this session exposes repository file and
-commit operations but no project import, fork, or cross-project history import
-operation. CircleCI management tools are also not connected in this session.
-Do not claim that the source import or CircleCI setup has been completed.
-
-## Pending work
-
-1. Import matugenExtended into dev and verify the resulting tree and history.
-2. Rebrand bitzdots references to DEVdots.
-3. Remove multi-distribution automation and make the installer Arch-only.
-4. Remove GitHub Actions workflows and other unused GitHub-specific metadata.
-5. Review source assets and third-party attribution before publishing.
-6. Validate and refine the CircleCI configuration against the imported tree.
-7. Enable the GitLab project in CircleCI and confirm a successful pipeline.
-8. Review the dev branch before requesting approval to promote it to main.
-9. Do not publish the repository, create the DEV organization, or archive
-   bitzdots until explicitly requested.
-
-## Verification
-
-- GitLab confirms main and dev exist.
-- GitLab confirms the initial documentation and CircleCI files exist on dev.
-- GitLab confirms source branch matugenExtended at commit
-  e17f088eebec15e4125734028040ad3c24786be6.
-- Source MIT license and the installer and shell behavior were inspected.
-- CircleCI has not run.
-- The source snapshot has not been imported.
-- No production branch changes have been made.
+- Repo is private. Do **not** publish, create the DEVokay org, archive
+  `bitzdots`, or change visibility until explicitly asked.
+- Do not make `main` anything production until explicitly decided.
+- Prefer merging over rebasing/force-pushing.
