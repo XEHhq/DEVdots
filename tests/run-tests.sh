@@ -119,9 +119,10 @@ pass "sandboxed install (configs linked, aliases added, theme seeded)"
 
 echo "== repo hygiene guards =="
 # CHANGELOG.md and docs/agent-handoff.md document the migration history and may
-# mention the old project name. Everything else must be rebranded.
-if git grep -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' > /dev/null; then
-    git grep -n -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' >&2
+# mention the old project name. This test file contains the guard pattern, so
+# it is excluded too. Everything else must be rebranded.
+if git grep -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' ':!tests/run-tests.sh' > /dev/null; then
+    git grep -n -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' ':!tests/run-tests.sh' >&2
     fail "found lingering bitzdots references"
 fi
 pass "no bitzdots references"
