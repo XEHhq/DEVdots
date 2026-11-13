@@ -1,7 +1,7 @@
 #!/bin/bash
 # Rofi clipboard manager using cliphist
-# Usage: clipboard.sh           — copy mode
-#        clipboard.sh --delete  — delete mode (SUPER+SHIFT+V)
+# Usage: clipboard.sh           - copy mode
+#        clipboard.sh --delete  - delete mode (SUPER+SHIFT+V)
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 ROFI_THEME="$CONFIG_DIR/rofi/themes/clipboard.rasi"

@@ -45,8 +45,8 @@ for _ in $(seq 1 "$CONN_WAIT"); do
     sleep "$WAIT_STEP"
 done
 
-# Still not connected — explicitly activate every saved connection once
-log "Not connected yet — reactivating saved connections"
+# Still not connected - explicitly activate every saved connection once
+log "Not connected yet - reactivating saved connections"
 while IFS=: read -r name uuid; do
     [ -n "$name" ] || continue
     log "Connecting to $name"

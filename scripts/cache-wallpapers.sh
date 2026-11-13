@@ -37,7 +37,7 @@ MATUGEN_OUTPUTS=(
     "rofi/icons/static.svg"
     "rofi/icons/live.svg"
     "kdeglobals"
-    "bitzdots.colors"
+    "devdots.colors"
     "qt6ct/qt6ct.conf"
 )
 
@@ -143,7 +143,7 @@ scan_and_cache() {
     return 0
 }
 
-# Daemon mode was removed — use matugen-cache-daemon.sh instead (systemd service).
+# Daemon mode was removed - use matugen-cache-daemon.sh instead (systemd service).
 # This script is kept for manual one-shot caching:
 #   ~/.config/matugen/cache-wallpapers.sh
 scan_and_cache

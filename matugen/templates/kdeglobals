@@ -1,6 +1,6 @@
 [General]
-ColorScheme=bitzdots
-Name=bitzdots
+ColorScheme=devdots
+Name=devdots
 
 [KDE]
 widgetStyle=qt6ct-style

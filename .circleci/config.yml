@@ -7,43 +7,8 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Validate shell scripts
-          command: |
-            set -euo pipefail
-            find . -type f -name '*.sh' -not -path './.git/*' -print0 |
-              xargs -0 -r -n1 bash -n
-            bash -n install.sh
-      - run:
-          name: Validate Python syntax
-          command: |
-            python -m compileall -q scripts waybar/modules/runcat-text
-      - run:
-          name: Validate JSON files
-          command: |
-            python - <<'PY'
-            import json
-            from pathlib import Path
-
-            files = sorted(Path('.').rglob('*.json'))
-            for path in files:
-                if '.git' in path.parts:
-                    continue
-                with path.open(encoding='utf-8') as stream:
-                    json.load(stream)
-            print(f'Validated {len(files)} JSON files')
-            PY
-      - run:
-          name: Validate Matugen TOML
-          command: |
-            python - <<'PY'
-            import tomllib
-            from pathlib import Path
-
-            path = Path('matugen/config.toml')
-            with path.open('rb') as stream:
-                tomllib.load(stream)
-            print(f'Validated {path}')
-            PY
+          name: Run test suite
+          command: bash tests/run-tests.sh
 
 workflows:
   validate:

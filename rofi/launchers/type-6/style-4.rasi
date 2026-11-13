@@ -1,7 +1,7 @@
 /**
  *
  * Author : Aditya Shakya (adi1090x)
- * Modified: Minimal Teto — Wallpaper Edition
+ * Modified: Minimal Teto - Wallpaper Edition
  *
  * ┌─ INSTRUCCIÓN ──────────────────────────────────────────────┐
  * │ Cambia la ruta en `imagebox > background-image` por la    │
@@ -30,7 +30,7 @@ configuration {
 * {
     font:                        "JetBrains Mono Nerd Font 10";
 
-    /* Colores base de Teto — borgoña oscuro + crema */
+    /* Colores base de Teto - borgoña oscuro + crema */
     background:                  #3D152580;
     background-solid:            #3D1525;
     background-alt:              #2A0D18bb;

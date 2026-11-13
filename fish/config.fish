@@ -10,12 +10,12 @@ alias ytdlpmp3='mkdir -p ~/Musics; yt-dlp -x --audio-format mp3 --audio-quality 
 alias ytdlpmp4='mkdir -p ~/Musics; yt-dlp -f "bestvideo+bestaudio" --merge-output-format mp4 -o ~/Musics/"%(title)s.%(ext)s"'
 
 # ============================================================
-# DEVos System Aliases & Helper (Arch Linux Only)
+# DEVdots Command Helper (Arch Linux Only)
 # ============================================================
 if test -f /etc/arch-release
-    function dev --description "DEVos system management and pacman helper"
+    function dev --description "DEVdots system management and pacman helper"
         if test (count $argv) -eq 0
-            echo -e "\033[1;36mDEVos System Helper\033[0m"
+            echo -e "\033[1;36mDEVdots System Helper\033[0m"
             echo "Usage: dev <command> [arguments...]"
             echo ""
             echo "Package Management (Pacman):"
@@ -41,6 +41,11 @@ if test -f /etc/arch-release
             echo "  services         Active systemd services"
             echo "  reboot           Reboot system"
             echo "  poweroff         Power off system"
+            echo ""
+            echo "Setup & Update:"
+            echo "  setup            Install DEVdots (devdots setup)"
+            echo "  update-dots      Pull and re-apply DEVdots (devdots update)"
+            echo "  doctor           Diagnose the DEVdots installation (devdots doctor)"
             echo ""
             echo "Theme & Matugen Cache:"
             echo "  cache clear      Clear all matugen/theme caches & thumbs"
@@ -259,6 +264,12 @@ if test -f /etc/arch-release
                 else
                     sudo pacman -S $args
                 end
+            case setup
+                devdots setup $args
+            case update-dots
+                devdots update $args
+            case doctor
+                devdots doctor $args
             case sys
                 fastfetch $args
             case top
@@ -305,5 +316,12 @@ if test -f /etc/arch-release
     alias dev-shelf-ratio='dev shelf ratio'
     alias dev-shelf-view='dev shelf view'
     alias qs='quick-shelf'
+
+    # DEVdots CLI shortcuts
+    alias devdots-setup='devdots setup'
+    alias devdots-update='devdots update'
+    alias devdots-doctor='devdots doctor'
+    alias devdots-theme='devdots theme'
+    alias devdots-version='devdots version'
 end
 

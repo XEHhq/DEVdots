@@ -37,7 +37,7 @@ MATUGEN_OUTPUTS=(
     "rofi/icons/static.svg"
     "rofi/icons/live.svg"
     "kdeglobals"
-    "bitzdots.colors"
+    "devdots.colors"
     "qt6ct/qt6ct.conf"
 )
 
@@ -229,7 +229,7 @@ process_one() {
             }
             src="$frame"
         else
-            warn "ffmpeg not available — skipping $src"
+            warn "ffmpeg not available - skipping $src"
             mark_skipped "$path"
             return 1
         fi
@@ -289,7 +289,7 @@ debounce_and_process() {
     done
 
     for path in "${!seen[@]}"; do
-        # Clear skip marker — file was just added/modified, so retry even if previously failed
+        # Clear skip marker - file was just added/modified, so retry even if previously failed
         clear_skip "$path"
         process_one "$path"
     done
@@ -300,7 +300,7 @@ debounce_and_process() {
 startup() {
     mkdir -p "$THEME_CACHE" "$THUMB_DIR"
 
-    # Acquire exclusive lock — fail fast if another instance is running
+    # Acquire exclusive lock - fail fast if another instance is running
     exec 200>"$LOCK_FILE"
     flock -n 200 || {
         err "another instance is already running (lock: $LOCK_FILE)"
@@ -320,7 +320,7 @@ startup() {
 main_loop() {
     # Verify dependencies
     command -v inotifywait &>/dev/null || {
-        err "inotifywait not found — install inotify-tools"
+        err "inotifywait not found - install inotify-tools"
         exit 1
     }
 

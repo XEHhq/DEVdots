@@ -26,9 +26,9 @@ emit() {
         *) echo '{"text":"","class":"stopped","tooltip":""}'; return ;;
     esac
 
-    # Lógica de etiqueta: Priorizar Artista — Título
+    # Lógica de etiqueta: Priorizar Artista - Título
     if [[ -n "$artist" && -n "$title" ]]; then
-        label="$artist — $title"
+        label="$artist - $title"
     elif [[ -n "$title" ]]; then
         label="$title"
     else

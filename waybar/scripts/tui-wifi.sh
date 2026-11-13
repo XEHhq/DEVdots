@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# WiFi TUI — waits for NetworkManager to be ready so impala doesn't crash
+# WiFi TUI - waits for NetworkManager to be ready so impala doesn't crash
 # when opened right after boot.
 set -u
 

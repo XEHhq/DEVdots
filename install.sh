@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# bitzdots — Automated Installer with matugen theming
+# DEVdots - Automated Installer with matugen theming
 # ============================================================
 set -euo pipefail
 
@@ -15,23 +15,25 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-log()  { echo -e "${CYAN}[bitzdots]${NC} $1"; }
+log()  { echo -e "${CYAN}[DEVdots]${NC} $1"; }
 ok()   { echo -e "${GREEN}[  ok  ]${NC} $1"; }
 warn() { echo -e "${YELLOW}[ warn ]${NC} $1"; }
 fail() { echo -e "${RED}[ fail ]${NC} $1"; exit 1; }
 
 detect_distro() {
+    # Arch or Arch-based (CachyOS, EndeavourOS, Manjaro, Artix, ...) only.
     if [ -f /etc/arch-release ]; then
         echo "arch"
-    elif [ -f /etc/debian_version ]; then
-        echo "debian"
-    elif [ -f /etc/fedora-release ]; then
-        echo "fedora"
-    elif command -v nix-env &>/dev/null; then
-        echo "nixos"
-    else
-        echo "unknown"
+        return
     fi
+    if [ -f /etc/os-release ]; then
+        # shellcheck disable=SC1091
+        . /etc/os-release
+        case " ${ID:-} ${ID_LIKE:-} " in
+            *" arch "*|*" archlinux "*) echo "arch"; return ;;
+        esac
+    fi
+    echo "unsupported"
 }
 
 install_deps() {
@@ -56,7 +58,7 @@ install_deps() {
                 qt5ct qt6ct matugen
             )
             sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" || \
-                warn "Some repo packages failed — the rest were likely installed"
+                warn "Some repo packages failed - the rest were likely installed"
             ok "Repo packages installed"
 
             # Stage 2: packages that may be in community or AUR
@@ -80,16 +82,16 @@ install_deps() {
                 if install_aur_pkg "$pkg"; then
                     ok "  $pkg installed"
                 elif [ "$pkg" = matugen ] && command -v cargo &>/dev/null; then
-                    warn "  $pkg AUR build failed — trying cargo..."
+                    warn "  $pkg AUR build failed - trying cargo..."
                     cargo install matugen && ok "  matugen installed via cargo" || warn "  matugen install failed"
                 elif [ "$pkg" = bluetui ] && command -v cargo &>/dev/null; then
-                    warn "  $pkg AUR build failed — trying cargo..."
+                    warn "  $pkg AUR build failed - trying cargo..."
                     cargo install bluetui && ok "  bluetui installed via cargo" || warn "  bluetui install failed"
                 elif [ "$pkg" = impala ] && command -v cargo &>/dev/null; then
-                    warn "  $pkg AUR build failed — trying cargo..."
+                    warn "  $pkg AUR build failed - trying cargo..."
                     cargo install impala && ok "  impala installed via cargo" || warn "  impala install failed"
                 else
-                    warn "  $pkg not installed — install manually if needed"
+                    warn "  $pkg not installed - install manually if needed"
                 fi
             done
 
@@ -98,75 +100,13 @@ install_deps() {
                ! pacman -Q xdg-desktop-portal-hyprland-git 2>/dev/null; then
                 log "Installing xdg-desktop-portal-hyprland-git (fixes CPU loop)..."
                 install_aur_pkg xdg-desktop-portal-hyprland-git || \
-                    warn "  Could not replace portal — will use autostart workaround instead"
+                    warn "  Could not replace portal - will use autostart workaround instead"
             fi
             ;;
-        fedora)
-            log "Installing packages (Fedora)..."
-            sudo dnf install -y \
-                hyprland waybar swaync wlogout rofi kitty cava \
-                awww hyprpicker wl-clipboard playerctl pavucontrol \
-                polkit-kde-agent grim slurp cliphist hyprlock ffmpeg \
-                inotify-tools fish fastfetch btop pulsemixer \
-                wf-recorder python3 impala \
-                brightnessctl bluez libnotify \
-                NetworkManager wireplumber pipewire-pulseaudio \
-                curl jq ImageMagick nautilus wofi papirus-icon-theme \
-                qt5ct qt6ct
-            if ! command -v matugen &>/dev/null && command -v cargo &>/dev/null; then
-                log "Installing matugen via cargo..."
-                cargo install matugen 2>/dev/null || warn "Could not install matugen via cargo"
-            fi
-            ;;
-        debian)
-            log "Installing packages (Debian/Ubuntu)..."
-            sudo apt install -y \
-                hyprland waybar swaync wlogout rofi kitty cava \
-                awww hyprpicker wl-clipboard playerctl pavucontrol \
-                polkit-kde-agent grim slurp cliphist hyprlock ffmpeg \
-                inotify-tools fish fastfetch btop pulsemixer \
-                wf-recorder python3 \
-                brightnessctl bluez bluez-utils libnotify-bin \
-                network-manager wireplumber pipewire-pulse \
-                curl jq imagemagick nautilus wofi papirus-icon-theme \
-                qt5ct qt6ct
-            if ! command -v matugen &>/dev/null && command -v cargo &>/dev/null; then
-                log "Installing matugen via cargo..."
-                cargo install matugen 2>/dev/null || warn "Could not install matugen via cargo"
-            fi
-            ;;
-        nixos)
-            log "NixOS detected — add these to your configuration.nix:"
-            echo "  services.awww.enable = true;"
-            echo "  programs.waybar.enable = true;"
-            echo "  programs.rofi.enable = true;"
-            echo "  programs.hyprland.enable = true;"
-            echo "  environment.systemPackages = with pkgs; ["
-            echo "    hyprland matugen swaync wlogout kitty cava inotify-tools"
-            echo "    hyprpicker wl-clipboard playerctl pavucontrol"
-            echo "    polkit-kde-agent grim slurp cliphist hyprlock ffmpeg"
-            echo "    fish fastfetch btop pulsemixer wf-recorder python3"
-            echo "    brightnessctl bluez bluez-utils libnotify"
-            echo "    networkmanager wireplumber pipewire-pulse"
-            echo "    curl jq imagemagick nautilus wofi papirus-icon-theme"
-            echo "    qt5ct qt6ct"
-            echo "  ];"
-            echo "  services.bluetooth.enable = true;"
-            ;;
-        *)
-            warn "Unknown distro. Please install manually:"
-            echo "  - hyprland (window manager)"
-            echo "  - matugen (https://github.com/InioX/matugen)"
-            echo "  - waybar, swaync, wlogout, rofi, kitty, cava"
-            echo "  - awww, hyprpicker, wl-clipboard, playerctl"
-            echo "  - pavucontrol, polkit-kde-agent, grim, slurp, cliphist"
-            echo "  - hyprlock, ffmpeg, inotify-tools"
-            echo "  - fish, fastfetch, btop, pulsemixer, wf-recorder, python3"
-            echo "  - brightnessctl, bluez, bluez-utils, libnotify"
-            echo "  - networkmanager, wireplumber, pipewire-pulse, curl, jq"
-            echo "  - imagemagick, nautilus, wofi, papirus-icon-theme"
-            echo "  - chromium (dark mode policy will be created)"
-            echo "  - qt5ct, qt6ct, kvantum (for Qt dark theme)"
+        unsupported)
+            fail "DEVdots only supports Arch Linux and Arch-based distributions.
+  Detected: $(cat /etc/os-release 2>/dev/null | grep -E '^ID=' | cut -d= -f2 | tr -d '"' || echo unknown)
+  For other distributions, install the dependencies manually; see docs/installation.md."
             ;;
     esac
 }
@@ -198,7 +138,7 @@ link_config() {
     [ -e "$src" ] || return
 
     if [ -e "$dest" ] && [ ! -L "$dest" ]; then
-        warn "$name config exists at $dest — backing up to ${dest}.bak"
+        warn "$name config exists at $dest - backing up to ${dest}.bak"
         mv "$dest" "${dest}.bak"
     fi
 
@@ -215,7 +155,35 @@ setup_wallpapers() {
         [ -f "$f" ] || continue
         cp -n "$f" "$WALL_DIR/" 2>/dev/null || true
     done
+
+    # Seed the default "matugen" theme with three matching wallpapers.
+    # Provide your own set later by dropping three images into
+    # $WALL_DIR/matugen/. The theme menu picks up directories automatically.
+    local matugen_theme="$WALL_DIR/matugen"
+    mkdir -p "$matugen_theme"
+    for f in leaves25.png leaves11-dark.png leaves-dark.png; do
+        [ -f "$DOTFILES_DIR/Wallpapers/$f" ] && cp -n "$DOTFILES_DIR/Wallpapers/$f" "$matugen_theme/" 2>/dev/null || true
+    done
     ok "Wallpapers ready: $WALL_DIR/"
+}
+
+setup_bash_aliases() {
+    mkdir -p "$CONFIG_DIR/devdots"
+    link_config "$DOTFILES_DIR/bash/devdots.bash" "$CONFIG_DIR/devdots/devdots.bash" "bash aliases"
+
+    local bashrc="$HOME/.bashrc"
+    touch "$bashrc"
+    if ! grep -q 'DEVdots aliases >>>' "$bashrc"; then
+        cat >> "$bashrc" <<EOF
+
+# >>> DEVdots aliases >>>
+[ -f "$CONFIG_DIR/devdots/devdots.bash" ] && . "$CONFIG_DIR/devdots/devdots.bash"
+# <<< DEVdots aliases <<<
+EOF
+        ok "Bash aliases added to $bashrc"
+    else
+        ok "Bash aliases already present in $bashrc"
+    fi
 }
 
 setup_cache() {
@@ -227,7 +195,7 @@ setup_runcat() {
     [ -d "$DOTFILES_DIR/waybar/modules/runcat-text" ] || return
 
     mkdir -p "$module_dir"
-    cp "$DOTFILES_DIR/waybar/modules/runcat-text"/* "$module_dir/"
+    find "$DOTFILES_DIR/waybar/modules/runcat-text" -maxdepth 1 -type f -exec cp {} "$module_dir/" \;
 
     local font_dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
     mkdir -p "$font_dir"
@@ -260,7 +228,7 @@ install_scripts() {
     local scripts_dir="$CONFIG_DIR/matugen"
     mkdir -p "$scripts_dir/templates"
 
-    for s in reload-theme.sh wallpaper-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh; do
+    for s in reload-theme.sh wallpaper-select.sh theme-selector.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 
@@ -274,6 +242,7 @@ install_scripts() {
     ln -sf "$DOTFILES_DIR/scripts/hyprlogout" "$HOME/.local/bin/hyprlogout"
     ln -sf "$DOTFILES_DIR/scripts/font-switch.sh" "$HOME/.local/bin/font-switch.sh"
     ln -sf "$DOTFILES_DIR/scripts/fetch-quick-shelf.sh" "$HOME/.local/bin/fetch-quick-shelf"
+    ln -sf "$DOTFILES_DIR/scripts/devdots" "$HOME/.local/bin/devdots"
     mkdir -p "$CONFIG_DIR/quick/shelf"
     ln -sf "$DOTFILES_DIR/scripts/fetch-quick-shelf.sh" "$CONFIG_DIR/quick/shelf/fetch-binary.sh"
 
@@ -399,7 +368,7 @@ link_dotfiles() {
     link_config "$DOTFILES_DIR/fish/config.fish" "$CONFIG_DIR/fish/config.fish" "fish"
     mkdir -p "$CONFIG_DIR/fastfetch"
     link_config "$DOTFILES_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc" "fastfetch"
-    link_config "$DOTFILES_DIR/fastfetch/bitz.txt" "$CONFIG_DIR/fastfetch/bitz.txt" "fastfetch"
+    link_config "$DOTFILES_DIR/fastfetch/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt" "fastfetch"
 }
 
 fix_paths() {
@@ -427,7 +396,7 @@ add_keybind() {
 }
 
 generate_initial_theme() {
-    command -v matugen &>/dev/null || { warn "matugen not installed — skipping theme generation"; return; }
+    command -v matugen &>/dev/null || { warn "matugen not installed - skipping theme generation"; return; }
 
     local initial_wall=""
     local img
@@ -438,7 +407,7 @@ generate_initial_theme() {
         fi
     done
 
-    [ -n "$initial_wall" ] || { warn "No suitable wallpaper found — skipping theme generation"; return; }
+    [ -n "$initial_wall" ] || { warn "No suitable wallpaper found - skipping theme generation"; return; }
 
     log "Generating theme from: $(basename "$initial_wall")"
     echo "$initial_wall" > "$CACHE_DIR/current_wallpaper.txt" 2>/dev/null || true
@@ -483,18 +452,18 @@ install_systemd_services() {
             sudo systemctl enable --now bluetooth.service || warn "Could not enable bluetooth.service"
             ok "Bluetooth service enabled"
         else
-            warn "bluetooth.service unit not found — try reinstalling bluez"
+            warn "bluetooth.service unit not found - try reinstalling bluez"
         fi
     fi
 
     # Enable NetworkManager so WiFi reliably auto-connects on boot
     if systemctl list-unit-files NetworkManager.service &>/dev/null; then
         sudo systemctl enable --now NetworkManager.service 2>/dev/null || \
-            warn "Could not enable NetworkManager.service — WiFi may not auto-connect"
+            warn "Could not enable NetworkManager.service - WiFi may not auto-connect"
         sudo systemctl start NetworkManager.service 2>/dev/null || true
         ok "NetworkManager service enabled"
     else
-        warn "NetworkManager.service unit not found — WiFi TUI (impala) requires it"
+        warn "NetworkManager.service unit not found - WiFi TUI (impala) requires it"
     fi
 }
 
@@ -633,9 +602,9 @@ verify_theme_outputs() {
 # ═══════════════════════════════════════════════════════════════
 
 echo ""
-echo -e "${CYAN}╔══════════════════════════════════╗${NC}"
-echo -e "${CYAN}║     bitzdots — Auto Installer     ║${NC}"
-echo -e "${CYAN}╚══════════════════════════════════╝${NC}"
+echo -e "${CYAN}╔════════════════════════════════════╗${NC}"
+echo -e "${CYAN}║       DEVdots Auto Installer       ║${NC}"
+echo -e "${CYAN}╚════════════════════════════════════╝${NC}"
 echo ""
 
 SKIP_DEPS=false
@@ -645,10 +614,14 @@ while [[ $# -gt 0 ]]; do
         --skip-deps)
             SKIP_DEPS=true
             ;;
+        --with-deps)
+            # Accepted for compatibility; installing deps is the default.
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "  --skip-deps    Skip installation of dependencies"
+            echo "  --with-deps    Accepted for compatibility (default)"
             echo "  --help, -h     Show this help"
             exit 0
             ;;
@@ -671,6 +644,7 @@ setup_cache
 mkdir -p "$HOME/Pictures/Screenshots/Fullscreen" "$HOME/Pictures/Screenshots/Freeform" 2>/dev/null || true
 install_nerd_font
 install_scripts
+setup_bash_aliases
 link_dotfiles
 make_executable
 setup_runcat
@@ -683,7 +657,7 @@ install_systemd_services
 if command -v brightnessctl &>/dev/null; then
     if ! groups "$USER" | grep -q video; then
         sudo usermod -aG video "$USER" 2>/dev/null || true
-        warn "Added $USER to 'video' group — log out and back in for brightnessctl to work"
+        warn "Added $USER to 'video' group - log out and back in for brightnessctl to work"
     fi
 fi
 
@@ -742,18 +716,25 @@ if pgrep -x Hyprland > /dev/null 2>&1; then
 fi
 
 echo ""
-echo -e "${GREEN}╔══════════════════════════════════╗${NC}"
-echo -e "${GREEN}║     Installation complete!       ║${NC}"
-echo -e "${GREEN}╚══════════════════════════════════╝${NC}"
+echo -e "${GREEN}╔════════════════════════════════════╗${NC}"
+echo -e "${GREEN}║       Installation complete!       ║${NC}"
+echo -e "${GREEN}╚════════════════════════════════════╝${NC}"
 echo ""
 echo -e "  ${YELLOW}Usage:${NC}"
-echo "    SUPER+SHIFT+W    — Open wallpaper picker"
+echo "    SUPER+SHIFT+W    - Open wallpaper picker"
+echo "    SUPER+SHIFT+T    - Open theme selector"
 echo ""
 echo -e "  ${YELLOW}Or run manually:${NC}"
 echo "    ~/.config/matugen/wallpaper-select.sh"
+echo "    ~/.config/matugen/theme-selector.sh"
+echo ""
+echo -e "  ${YELLOW}CLI:${NC}"
+echo "    devdots update    Pull and re-apply DEVdots"
+echo "    devdots doctor    Check the installation"
 echo ""
 echo -e "  ${YELLOW}Notes:${NC}"
 echo "    • Add wallpapers to $WALL_DIR/"
+echo "    • Theme wallpapers live in $WALL_DIR/<theme>/ (default theme: matugen)"
 echo "    • Add live wallpapers (.mp4/.webm/.gif) to $WALL_DIR/live/"
 echo "    • To manually generate theme: matugen image <wallpaper>"
 echo "    • Install mpvpaper for live wallpaper support"

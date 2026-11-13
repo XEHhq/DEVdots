@@ -106,9 +106,9 @@ output_path = "~/.config/rofi/icons/live.svg"
 input_path = "~/.config/matugen/templates/kdeglobals"
 output_path = "~/.config/kdeglobals"
 
-[templates.colorscheme_bitzdots]
-input_path = "~/.config/matugen/templates/bitzdots.colors"
-output_path = "~/.local/share/color-schemes/bitzdots.colors"
+[templates.colorscheme_devdots]
+input_path = "~/.config/matugen/templates/devdots.colors"
+output_path = "~/.local/share/color-schemes/devdots.colors"
 
 [templates.qt6ct]
 input_path = "~/.config/matugen/templates/qt6ct.conf"

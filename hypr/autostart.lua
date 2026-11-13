@@ -17,7 +17,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("bash -c 'sleep 3 && ~/.config/matugen/wifi-fix.sh &'")
 
     -- Matugen palette cache daemon runs as a systemd user service
-    -- (matugen-cache-daemon.service) — no need to start it here
+    -- (matugen-cache-daemon.service) - no need to start it here
 
     -- Restart portal to prevent CPU loop (known xdg-desktop-portal-hyprland 1.4.x bug)
     hl.exec_cmd("bash -c 'sleep 3 && systemctl --user restart xdg-desktop-portal-hyprland &>/dev/null'")

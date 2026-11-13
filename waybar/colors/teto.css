@@ -1,5 +1,5 @@
 /* ╔══════════════════════════════════════════════════════╗ */
-/* ║       KASANE TETO — Waybar Theme                     ║ */
+/* ║       KASANE TETO - Waybar Theme                     ║ */
 /* ║       inspired by her drill-twin-tails & uniform     ║ */
 /* ╚══════════════════════════════════════════════════════╝ */
 
@@ -8,7 +8,7 @@
 /*   hair dark    : #7b323d   skin/cheek   : #f1d1c5      */
 /*   bg image     : #fec8be   uniform mid  : #9c8682      */
 
-/* Backgrounds — derivados del vino oscuro del cabello */
+/* Backgrounds - derivados del vino oscuro del cabello */
 @define-color background              #160d11;
 @define-color surface                 #160d11;
 @define-color surface_container       #261420;
@@ -17,29 +17,29 @@
 @define-color surface_container_low   #1d1018;
 @define-color surface_bright          #5c3448;
 
-/* Foreground — desde piel/mejilla y crema de la imagen */
+/* Foreground - desde piel/mejilla y crema de la imagen */
 @define-color on_surface              #f8e4df;   /* crema cálida */
 @define-color on_surface_variant      #d4a8a2;   /* melocotón apagado */
 @define-color inverse_surface         #f8e4df;
 
-/* Primary — cabello rosa vivo de la imagen */
+/* Primary - cabello rosa vivo de la imagen */
 @define-color primary                 #d46478;   /* #cd5f78 levemente saturado */
 @define-color primary_fixed           #a84060;   /* entre vivid y vino */
 @define-color primary_fixed_dim       #7b323d;   /* vino oscuro del pelo */
 @define-color on_primary              #160d11;
 
-/* Secondary — uniforme gris de la imagen */
+/* Secondary - uniforme gris de la imagen */
 @define-color secondary               #bcb7bb;   /* gris neutro uniforme */
 @define-color on_secondary            #160d11;
 @define-color secondary_container     #35182c;
 @define-color on_secondary_container  #f8e4df;
 @define-color on_secondary_fixed_variant #9c8682; /* gris medio uniforme */
 
-/* Tertiary — punto medio entre cabello y uniforme */
+/* Tertiary - punto medio entre cabello y uniforme */
 @define-color tertiary                #c07890;
 @define-color on_tertiary             #160d11;
 
-/* Error — rojo acento (derivado del vino + saturación) */
+/* Error - rojo acento (derivado del vino + saturación) */
 @define-color error                   #c43050;
 @define-color on_error                #f8e4df;
 
@@ -172,7 +172,7 @@ window#waybar > box {
   color: @primary;
 }
 
-/* ─── Clock — signature pink ──────────────────────────── */
+/* ─── Clock - signature pink ──────────────────────────── */
 #clock {
   background: alpha(@primary, 0.15);
   color: @primary;

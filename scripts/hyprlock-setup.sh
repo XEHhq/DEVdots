@@ -3,7 +3,7 @@
 # Add hyprlock configuration to match system theme
 HYPRLOCK_CONF="$HOME/.config/hypr/hyprlock.conf"
 
-# Main hyprlock config generation (simplified — expand as needed)
+# Main hyprlock config generation (simplified - expand as needed)
 cat <<EOF > "$HYPRLOCK_CONF"
 background-image = ~/.cache/current_wallpaper.png
 background-color = #252827

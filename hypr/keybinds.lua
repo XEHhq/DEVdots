@@ -64,7 +64,7 @@ hl.bind(SS .. " + mouse_up",   hl.dsp.window.move({ workspace = "-1" }))
 hl.bind(SS .. " + S", hl.dsp.exec_cmd("f=~/Pictures/Screenshots/Freeform/screenshot_$(date +%Y-%m-%d_%H-%M-%S).png; grim -g \"$(slurp)\" \"$f\" && wl-copy < \"$f\" && notify-send 'Screenshot' 'Saved & Copied' || notify-send -u critical 'Screenshot' 'Canceled'"))
 
 -- OCR screenshot
-hl.bind(SS .. " + T", hl.dsp.exec_cmd("~/.local/bin/eink-ocr"))
+hl.bind(SS .. " + O", hl.dsp.exec_cmd("~/.local/bin/eink-ocr"))
 
 -- Print screen: full screenshot
 hl.bind("Print", hl.dsp.exec_cmd("f=~/Pictures/Screenshots/Fullscreen/screenshot_$(date +%Y-%m-%d_%H-%M-%S).png; grim \"$f\" && wl-copy < \"$f\" && notify-send 'Screenshot' 'Saved & Copied' || notify-send -u critical 'Screenshot' 'Failed'"))
@@ -78,7 +78,7 @@ hl.bind(S .. " + N", hl.dsp.exec_cmd("swaync-client -t"))
 -- Rofi launcher
 hl.bind(S .. " + space", hl.dsp.exec_cmd("rofi -show drun -theme ~/.config/rofi/themes/launcher.rasi"))
 
--- Spotlight search (apps, commands, files, windows) — on-demand, no daemon
+-- Spotlight search (apps, commands, files, windows) - on-demand, no daemon
 hl.bind(AL .. " + space", hl.dsp.exec_cmd("~/.config/rofi/scripts/spotlight.sh"))
 
 -- Power menu
@@ -99,6 +99,9 @@ hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium --force-dark-mode"))
 
 -- Wallpaper selector
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/.config/matugen/wallpaper-select.sh"))
+
+-- Theme selector (Pick a theme, then one of its wallpapers)
+hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))
 
 -- Multimedia keys (laptop keyboard)
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
