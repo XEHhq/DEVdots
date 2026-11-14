@@ -89,7 +89,8 @@ for layout, bento geometry, section ordering, and dotfiles linking examples.
 ## Theme Selector (SUPER + SHIFT + T)
 
 Themes are directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the
-default theme, `matugen`, and a `monokai` theme, each with three wallpapers.
+default theme, `matugen`, and the monokai family (`monokai`, `monokai-pro`,
+`monokai-remastered`, `monokai-dimmed`), each with three wallpapers.
 
 - `SUPER + SHIFT + T` opens a Rofi menu of theme directories under `~/Pictures/Wallpapers/`
 - Selecting a theme opens a second Rofi grid listing that theme's wallpapers

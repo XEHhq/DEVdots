@@ -143,7 +143,7 @@ Full reference: **[docs/keybindings.md](docs/keybindings.md)**
 └── scripts/           # 10 utility scripts
 ```
 
-Themes live in `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen`; the installer also seeds a `monokai` theme. Add your own theme by creating a directory with three wallpapers; it appears in the `SUPER + SHIFT + T` menu automatically.
+Themes live in `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen`; the installer also seeds the monokai family (`monokai`, `monokai-pro`, `monokai-remastered`, `monokai-dimmed`). Add your own theme by creating a directory with three wallpapers; it appears in the `SUPER + SHIFT + T` menu automatically.
 
 ## Performance
 

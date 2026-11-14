@@ -6,7 +6,8 @@
 - Theme selector on `SUPER + SHIFT + T`: a two-level Rofi menu (themes, then that theme's wallpapers)
   backed by directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the default
   `matugen` theme with three wallpapers. Custom wallpaper entries route to the existing picker.
-- Added monokai theme with three wallpapers, seeded by the installer.
+- Added monokai theme with three wallpapers, plus the monokai family
+  (`monokai-pro`, `monokai-remastered`, `monokai-dimmed`), all seeded by the installer.
 - `devdots` CLI with `setup`, `update`, `doctor`, `version` and `theme` subcommands, linked into
   `~/.local/bin/devdots` by the installer. `devdots theme` opens the theme selector.
 - Bash parity for the `dev` helper and DEVdots aliases (`bash/devdots.bash`), with the same

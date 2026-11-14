@@ -156,23 +156,28 @@ setup_wallpapers() {
         cp -n "$f" "$WALL_DIR/" 2>/dev/null || true
     done
 
-    # Seed the default "matugen" theme with three matching wallpapers.
-    # Provide your own set later by dropping three images into
-    # $WALL_DIR/matugen/. The theme menu picks up directories automatically.
-    local matugen_theme="$WALL_DIR/matugen"
-    mkdir -p "$matugen_theme"
-    for f in leaves25.png leaves11-dark.png leaves-dark.png; do
-        [ -f "$DOTFILES_DIR/Wallpapers/$f" ] && cp -n "$DOTFILES_DIR/Wallpapers/$f" "$matugen_theme/" 2>/dev/null || true
-    done
-
-    # Seed the "monokai" theme (pink, orange, yellow, green, cyan, purple
-    # accents on a #272822 base). Replace the images with your own set by
-    # dropping three files into $WALL_DIR/monokai/.
-    local monokai_theme="$WALL_DIR/monokai"
-    mkdir -p "$monokai_theme"
-    for f in monokai-dusk.png monokai-ember.png monokai-pulse.png; do
-        [ -f "$DOTFILES_DIR/Wallpapers/monokai/$f" ] && cp -n "$DOTFILES_DIR/Wallpapers/monokai/$f" "$monokai_theme/" 2>/dev/null || true
-    done
+    # Seed default themes with three matching wallpapers each. Replace any
+    # set later by dropping your own images into $WALL_DIR/<theme>/; the
+    # theme menu picks up directories automatically. The monokai family is
+    # tuned to the classic palette (#f92772, #fd971f, #e6db74, #a6e22e,
+    # #66d9ef, #ae81ff on #272822); pro, remastered and dimmed are its
+    # variants.
+    seed_theme() {
+        local theme="$1" src="$2"; shift 2
+        mkdir -p "$WALL_DIR/$theme"
+        for f in "$@"; do
+            [ -f "$DOTFILES_DIR/Wallpapers/$src/$f" ] \
+                && cp -n "$DOTFILES_DIR/Wallpapers/$src/$f" "$WALL_DIR/$theme/" 2>/dev/null || true
+        done
+    }
+    seed_theme matugen . leaves25.png leaves11-dark.png leaves-dark.png
+    seed_theme monokai monokai monokai-dusk.png monokai-ember.png monokai-pulse.png
+    seed_theme monokai-pro monokai-pro \
+        monokai-pro-dusk.png monokai-pro-ember.png monokai-pro-pulse.png
+    seed_theme monokai-remastered monokai-remastered \
+        monokai-remastered-dusk.png monokai-remastered-ember.png monokai-remastered-pulse.png
+    seed_theme monokai-dimmed monokai-dimmed \
+        monokai-dimmed-dusk.png monokai-dimmed-ember.png monokai-dimmed-pulse.png
     ok "Wallpapers ready: $WALL_DIR/"
 }
 

@@ -46,7 +46,8 @@ After running the installer, log out of your current Hyprland session and log ba
 
 Press `SUPER + SHIFT + T` to open the theme selector. Themes are directories under
 `~/Pictures/Wallpapers/<theme>/`, with three wallpapers per theme. The installer seeds the
-default `matugen` theme and a `monokai` theme. Picking a wallpaper regenerates the full color scheme automatically.
+default `matugen` theme and the monokai family (`monokai`, `monokai-pro`,
+`monokai-remastered`, `monokai-dimmed`). Picking a wallpaper regenerates the full color scheme automatically.
 
 Press `SUPER + SHIFT + W` to open the wallpaper picker for all wallpapers, or run:
 
