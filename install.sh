@@ -164,6 +164,15 @@ setup_wallpapers() {
     for f in leaves25.png leaves11-dark.png leaves-dark.png; do
         [ -f "$DOTFILES_DIR/Wallpapers/$f" ] && cp -n "$DOTFILES_DIR/Wallpapers/$f" "$matugen_theme/" 2>/dev/null || true
     done
+
+    # Seed the "monokai" theme (pink, orange, yellow, green, cyan, purple
+    # accents on a #272822 base). Replace the images with your own set by
+    # dropping three files into $WALL_DIR/monokai/.
+    local monokai_theme="$WALL_DIR/monokai"
+    mkdir -p "$monokai_theme"
+    for f in monokai-dusk.png monokai-ember.png monokai-pulse.png; do
+        [ -f "$DOTFILES_DIR/Wallpapers/monokai/$f" ] && cp -n "$DOTFILES_DIR/Wallpapers/monokai/$f" "$monokai_theme/" 2>/dev/null || true
+    done
     ok "Wallpapers ready: $WALL_DIR/"
 }
 
