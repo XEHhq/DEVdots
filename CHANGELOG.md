@@ -7,7 +7,8 @@
   backed by directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the default
   `matugen` theme with three wallpapers. Custom wallpaper entries route to the existing picker.
 - Added monokai theme with three wallpapers, plus the monokai family
-  (`monokai-pro`, `monokai-remastered`, `monokai-dimmed`), all seeded by the installer.
+  (`monokai-pro`, `monokai-remastered`, `monokai-dimmed`), and four more
+  palettes (`catppuccin-mocha`, `matcha`, `dracula`, `nord`), all seeded by the installer.
 - `devdots` CLI with `setup`, `update`, `doctor`, `version` and `theme` subcommands, linked into
   `~/.local/bin/devdots` by the installer. `devdots theme` opens the theme selector.
 - Bash parity for the `dev` helper and DEVdots aliases (`bash/devdots.bash`), with the same

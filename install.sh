@@ -158,10 +158,7 @@ setup_wallpapers() {
 
     # Seed default themes with three matching wallpapers each. Replace any
     # set later by dropping your own images into $WALL_DIR/<theme>/; the
-    # theme menu picks up directories automatically. The monokai family is
-    # tuned to the classic palette (#f92772, #fd971f, #e6db74, #a6e22e,
-    # #66d9ef, #ae81ff on #272822); pro, remastered and dimmed are its
-    # variants.
+    # theme menu picks up directories automatically.
     seed_theme() {
         local theme="$1" src="$2"; shift 2
         mkdir -p "$WALL_DIR/$theme"
@@ -178,6 +175,11 @@ setup_wallpapers() {
         monokai-remastered-dusk.png monokai-remastered-ember.png monokai-remastered-pulse.png
     seed_theme monokai-dimmed monokai-dimmed \
         monokai-dimmed-dusk.png monokai-dimmed-ember.png monokai-dimmed-pulse.png
+    seed_theme catppuccin-mocha catppuccin-mocha \
+        catppuccin-mocha-dusk.png catppuccin-mocha-ember.png catppuccin-mocha-pulse.png
+    seed_theme matcha matcha matcha-dusk.png matcha-ember.png matcha-pulse.png
+    seed_theme dracula dracula dracula-dusk.png dracula-ember.png dracula-pulse.png
+    seed_theme nord nord nord-dusk.png nord-ember.png nord-pulse.png
     ok "Wallpapers ready: $WALL_DIR/"
 }
 

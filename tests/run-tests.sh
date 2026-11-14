@@ -114,7 +114,7 @@ export PATH="$FIXTURE/bin:$PATH"
     grep -q 'SUPER + SHIFT + T' "$HOME/.config/hypr/keybinds.lua" || fail "theme keybind missing from installed config"
     grep -q 'theme-selector.sh' "$HOME/.config/hypr/keybinds.lua" || fail "theme selector not bound"
     [ "$(find "$HOME/Pictures/Wallpapers/matugen" -maxdepth 1 -type f | wc -l)" -eq 3 ] || fail "default matugen theme should have 3 wallpapers"
-    for theme in matugen monokai monokai-pro monokai-remastered monokai-dimmed; do
+    for theme in matugen monokai monokai-pro monokai-remastered monokai-dimmed catppuccin-mocha matcha dracula nord; do
         [ "$(find "$HOME/Pictures/Wallpapers/$theme" -maxdepth 1 -type f | wc -l)" -eq 3 ] || fail "$theme theme should have 3 wallpapers"
     done
     grep -q 'Installation complete' "$FIXTURE/install.log" || fail "install did not reach completion banner"

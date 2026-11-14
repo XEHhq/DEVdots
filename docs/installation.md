@@ -189,7 +189,7 @@ Log out and back in for the change to take effect.
 
 ## Themes and Wallpapers
 
-Each theme is a directory under `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen` and the installer seeds it along with the monokai family (`monokai`, `monokai-pro`, `monokai-remastered`, `monokai-dimmed`), each with three wallpapers. To add a theme, create a directory with three wallpapers; it shows up in the `SUPER + SHIFT + T` menu automatically. Each theme regenerates the whole color scheme through matugen, exactly like the wallpaper picker.
+Each theme is a directory under `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen` and the installer seeds it along with the monokai family (`monokai`, `monokai-pro`, `monokai-remastered`, `monokai-dimmed`), `catppuccin-mocha`, `matcha`, `dracula` and `nord`, each with three wallpapers. To add a theme, create a directory with three wallpapers; it shows up in the `SUPER + SHIFT + T` menu automatically. Each theme regenerates the whole color scheme through matugen, exactly like the wallpaper picker.
 
 ## Troubleshooting
 
