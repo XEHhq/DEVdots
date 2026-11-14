@@ -11,3 +11,8 @@ __pycache__/
 *.session.md
 my-session.md
 .copilot/
+
+# Website (Next.js)
+website/node_modules/
+website/.next/
+.vercel/

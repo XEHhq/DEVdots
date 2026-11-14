@@ -15,7 +15,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 echo "== bash syntax =="
 while IFS= read -r -d '' f; do
     bash -n "$f" || fail "bash syntax: $f"
-done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0; find . -type f \( -name 'devdots' -o -name 'hyprlogout' \) -path './scripts/*' -print0)
+done < <(find . -type f -name '*.sh' -not -path './.git/*' -not -path '*/node_modules/*' -print0; find . -type f \( -name 'devdots' -o -name 'hyprlogout' \) -path './scripts/*' -print0)
 bash -n install.sh
 bash -n bash/devdots.bash
 pass "bash syntax"
@@ -26,7 +26,7 @@ import ast
 from pathlib import Path
 count = 0
 for path in Path('.').rglob('*.py'):
-    if '.git' in path.parts:
+    if '.git' in path.parts or 'node_modules' in path.parts or '.next' in path.parts:
         continue
     ast.parse(path.read_text(encoding='utf-8'))
     count += 1
@@ -40,7 +40,7 @@ import json, sys
 from pathlib import Path
 count = 0
 for path in Path('.').rglob('*.json'):
-    if '.git' in path.parts:
+    if '.git' in path.parts or 'node_modules' in path.parts or '.next' in path.parts:
         continue
     with path.open(encoding='utf-8') as stream:
         json.load(stream)
@@ -85,7 +85,7 @@ echo "== sandboxed install =="
 SANDBOX_REPO="$FIXTURE/checkout"
 mkdir -p "$SANDBOX_REPO"
 # Copy the working tree, not HEAD, so uncommitted changes are tested.
-tar --exclude='./.git' --exclude='./.progress.md' -cf - . | tar -xf - -C "$SANDBOX_REPO"
+tar --exclude='./.git' --exclude='./.progress.md' --exclude='./website/node_modules' --exclude='./website/.next' --exclude='./.vercel' -cf - . | tar -xf - -C "$SANDBOX_REPO"
 mkdir -p "$FIXTURE/home" "$FIXTURE/bin"
 # Stub commands that mutate the host system or need services.
 for stub in sudo systemctl; do
