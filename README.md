@@ -16,7 +16,7 @@
   <p>
     <img src="https://img.shields.io/badge/hyprland-latest-blue?style=flat-square" alt="Hyprland">
     <img src="https://img.shields.io/badge/arch-supported-1793D1?style=flat-square&logo=archlinux" alt="Arch Linux">
-    <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License">
+    <img src="https://img.shields.io/badge/license-XEH_Product_License-blue?style=flat-square" alt="License">
   </p>
 
   <p>
@@ -37,9 +37,11 @@
 
 ---
 
-DEVdots is a **lean, automated theming system** for Hyprland on Wayland, built and tested for **Arch Linux** (including Arch-based systems). Change your wallpaper and every component, including the status bar, terminal, launcher, notifications, logout screen, audio visualizer, and Qt/KDE apps, adapts to match.
+I built DEVdots as a **lean, automated theming system** for Hyprland on Wayland, tested on **Arch Linux** (including Arch-based systems). Change your wallpaper and every component, including the status bar, terminal, launcher, notifications, logout screen, audio visualizer, and Qt/KDE apps, adapts to match.
 
-Built for **low-end hardware** without sacrificing usability. The full stack (Hyprland + waybar + swaync) idles under **300MB RAM**, with aggressive CPU optimizations to keep fans quiet on older machines.
+I keep it tuned for **low-end hardware** without sacrificing usability. The full stack (Hyprland + waybar + swaync) idles under **300MB RAM**, with aggressive CPU optimizations to keep fans quiet on older machines.
+
+> **Warning:** DEVdots is under active development. Bugs and issues are expected.
 
 ## Features
 
@@ -218,4 +220,4 @@ Arch Linux and Arch-based distributions. Everything else, including Fedora, Debi
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+XEH Product License. Personal use is free. Public showcase requires credit to XEH, and commercial use requires a paid license. See [LICENSE](LICENSE).

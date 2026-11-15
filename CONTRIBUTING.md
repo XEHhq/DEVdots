@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for wanting to contribute to DEVdots!
+Thanks for wanting to contribute to DEVdots.
 
 DEVdots lives on GitLab: https://gitlab.com/bitzzdev/devdots
 

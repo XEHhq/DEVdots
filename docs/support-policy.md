@@ -14,7 +14,7 @@ Users on Arch-based distributions may attempt a manual installation. They are
 responsible for resolving package names, service differences, repository
 availability, and local system configuration.
 
-DEVdots will not add distribution-specific package managers or automated
+I will not add distribution-specific package managers or automated
 compatibility handling for derivatives. Manual installation does not imply
 official support.
 
