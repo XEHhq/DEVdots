@@ -83,12 +83,12 @@ All system tools open in floating Kitty windows with the `system-tui` class:
 
 ## 6. Screenshots & Recording
 
-- **Fullscreen screenshot** - `Print` → saves to `~/Pictures/Screenshots/Fullscreen/` + clipboard
-- **Selection screenshot** - `SUPER + SHIFT + S` → select region with slurp → saves to `~/Pictures/Screenshots/Freeform/` + clipboard
-- **OCR screenshot** - `SUPER + SHIFT + O` → select region, runs eink-ocr
-- **Theme selector** - `SUPER + SHIFT + T` → Rofi theme/wallpaper menu
-- **Fullscreen recording** - `SUPER + R` → wf-recorder with audio → saves to `~/Videos/Recordings/Fullscreen/`
-- **Region recording** - `SUPER + SHIFT + R` → select region → saves to `~/Videos/Recordings/Region/`
+- **Fullscreen screenshot** - `Print`: saves to `~/Pictures/Screenshots/Fullscreen/` + clipboard
+- **Selection screenshot** - `SUPER + SHIFT + S`: select region with slurp, saves to `~/Pictures/Screenshots/Freeform/` + clipboard
+- **OCR screenshot** - `SUPER + SHIFT + O`: select region, runs eink-ocr
+- **Theme selector** - `SUPER + SHIFT + T`: Rofi theme/wallpaper menu
+- **Fullscreen recording** - `SUPER + R`: wf-recorder with audio, saves to `~/Videos/Recordings/Fullscreen/`
+- **Region recording** - `SUPER + SHIFT + R`: select region, saves to `~/Videos/Recordings/Region/`
 
 ## 7. Notification Center
 

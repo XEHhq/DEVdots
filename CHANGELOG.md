@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- README warning: DEVdots is under active development and bugs and issues are expected.
+
+### Changed
+- Replaced the MIT license with the XEH Product License used by the XEH organization. Personal use stays free; public showcase requires credit to XEH; commercial use requires a paid license. See `LICENSE`.
+- Repository moved from `bitzzdev/devdots` to `xehhq/DEVdots` on GitLab, and I made the project public. All branches and tags were mirrored; the old project still holds a duplicate copy.
+
+### Added
 - Theme selector on `SUPER + SHIFT + T`: a two-level Rofi menu (themes, then that theme's wallpapers)
   backed by directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the default
   `matugen` theme with three wallpapers. Custom wallpaper entries route to the existing picker.
@@ -21,7 +28,7 @@
 
 ### Changed
 - Rebranded the project from bitzdots/DEVos to DEVdots (`devdots` for paths). All docs, scripts,
-  configs and URLs updated; the project now lives at `https://gitlab.com/bitzzdev/devdots`.
+  configs and URLs updated; the project now lives at `https://gitlab.com/xehhq/DEVdots`.
 - `SUPER + SHIFT + T` now opens the theme selector. OCR moved to `SUPER + SHIFT + O`
   (`eink-ocr` unchanged). The wallpaper picker stays on `SUPER + SHIFT + W`.
 - The default branch is `matugenExtended` (production). Development happens on `dev` and is

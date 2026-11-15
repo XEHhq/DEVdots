@@ -95,13 +95,13 @@ If your system supports it, cycle power profiles via the waybar power icon, or:
 
 ### Screenshots
 
-- `Print` → saves to `~/Pictures/Screenshots/Fullscreen/` + clipboard
-- `SUPER + SHIFT + S` → select region, saves to `~/Pictures/Screenshots/Freeform/` + clipboard
+- `Print`: saves to `~/Pictures/Screenshots/Fullscreen/` + clipboard
+- `SUPER + SHIFT + S`: select region, saves to `~/Pictures/Screenshots/Freeform/` + clipboard
 
 ### Screen Recording
 
-- `SUPER + R` → toggle fullscreen recording
-- `SUPER + SHIFT + R` → toggle region recording
+- `SUPER + R`: toggle fullscreen recording
+- `SUPER + SHIFT + R`: toggle region recording
 
 Saved to `~/Videos/Recordings/Fullscreen/` and `~/Videos/Recordings/Region/`.
 

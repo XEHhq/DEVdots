@@ -2,7 +2,7 @@
 
 ## Branches
 
-- `main` is the production branch.
+- `matugenExtended` is the production branch and the default branch.
 - `dev` is the pre-production integration branch.
 - Feature and fix branches should be created from `dev`.
 
@@ -13,8 +13,8 @@
 3. Run the repository checks locally.
 4. Open a GitLab merge request targeting `dev`.
 5. Merge only after review and passing CircleCI checks.
-6. Promote `dev` to `main` through a separate GitLab merge request after
-   explicit release approval.
+6. Promote `dev` to `matugenExtended` after CI passes, either by fast-forward
+   merge or a merge request. Do not force-push production.
 
 ## CI
 

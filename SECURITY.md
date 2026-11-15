@@ -2,12 +2,13 @@
 
 ## Reporting a vulnerability
 
-Please use GitHub's private vulnerability reporting for this repository. Do not
-open a public issue with details that could help someone exploit a vulnerability.
+Open a confidential issue on the GitLab project for this repository. Do not
+open a public issue with details that could help someone exploit a
+vulnerability.
 
 Include the affected file or command, the steps needed to reproduce the issue,
-and any suggested mitigation. The project does not promise a response time, but
-reports will be reviewed by the maintainers.
+and any suggested mitigation. I do not promise a response time, but I read
+every report.
 
 ## Supported versions
 

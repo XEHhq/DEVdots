@@ -31,5 +31,5 @@ that they deem inappropriate, threatening, or offensive.
 ## Reporting
 
 Report conduct concerns through the repository's private reporting tools when
-available. Include enough context for the maintainers to understand what
-happened. Reports will be reviewed and handled as privately as possible.
+available. Include enough context for me to understand what happened. I review
+reports and handle them as privately as possible.
