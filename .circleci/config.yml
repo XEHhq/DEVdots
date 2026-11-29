@@ -1,8 +1,7 @@
 version: 2.1
 
-# DEVdots CI. CircleCI cannot check out a private GitLab repository
-# directly, so this job clones it over SSH with a read-only deploy key
-# stored as the GITLAB_DEPLOY_KEY project environment variable.
+# DEVdots CI. The repository is public (xehhq/DEVdots), so CircleCI can
+# clone anonymously; no deploy key is required.
 # Branch is selectable via the `branch` pipeline parameter (default dev).
 
 parameters:
@@ -19,12 +18,8 @@ jobs:
           name: Clone the repository
           command: |
             set -eu
-            mkdir -p ~/.ssh
-            printf '%s\n' "$GITLAB_DEPLOY_KEY" > ~/.ssh/id_ed25519
-            chmod 600 ~/.ssh/id_ed25519
-            ssh-keyscan -t ed25519,rsa gitlab.com >> ~/.ssh/known_hosts 2>/dev/null
             git clone --depth 1 --branch "<< pipeline.parameters.branch >>" \
-              git@gitlab.com:bitzzdev/devdots.git devdots
+              https://gitlab.com/xehhq/DEVdots.git devdots
       - run:
           name: Run test suite
           working_directory: devdots
