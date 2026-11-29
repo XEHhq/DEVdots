@@ -3,6 +3,10 @@
 #![allow(clippy::ptr_arg)]
 #![allow(clippy::needless_borrow)]
 #![allow(clippy::useless_format)]
+#![allow(clippy::type_complexity)]
+#![allow(clippy::if_let_ok)]
+#![allow(clippy::should_implement_trait)]
+#![allow(clippy::manual_sort)]
 
 mod config;
 mod config_mode;
