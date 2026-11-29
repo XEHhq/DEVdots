@@ -28,7 +28,7 @@ on:
         required: true
 
 env:
-  GH_ORG: BITZZZDEV
+  GH_ORG: bitzzzdev
   GH_REPO: DEVdots
 
 jobs:

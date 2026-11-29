@@ -508,7 +508,7 @@ install_cargo_tools() {
 # var to pin a specific release or point at a private mirror.
 CONFIG_TUI_RELEASE="${CONFIG_TUI_RELEASE:-config-tui-dev}"
 CONFIG_TUI_BIN="devdots-config-tui-x86_64-unknown-linux-gnu"
-CONFIG_TUI_URL="https://github.com/${CONFIG_TUI_GITHUB_ORG:-BITZZZDEV}/DEVdots/releases/download/${CONFIG_TUI_RELEASE}/${CONFIG_TUI_BIN}"
+CONFIG_TUI_URL="https://github.com/${CONFIG_TUI_GITHUB_ORG:-bitzzzdev}/DEVdots/releases/download/${CONFIG_TUI_RELEASE}/${CONFIG_TUI_BIN}"
 
 install_config_tui() {
     # The config TUI is distributed as a prebuilt binary from GitHub Releases.
