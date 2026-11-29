@@ -383,10 +383,11 @@ impl ConfigApp {
             return;
         };
         if matches!(row.kind, SettingKind::Digit { .. }) {
+            let label = row.label;
             if let Some(row) = self.rows.get_mut(self.selected) {
                 row.value = digit.to_string();
             }
-            self.apply_row_value(&row.label, &digit.to_string());
+            self.apply_row_value(label, &digit.to_string());
         }
     }
 
