@@ -57,7 +57,7 @@ I keep it tuned for **low-end hardware** without sacrificing usability. The full
 - **Fish shell and fastfetch:** The shell stays quiet and fastfetch shows the custom DEVdots logo on startup.
 - **Safe theme switching:** Every matugen run creates a backup and restores the previous theme if generation fails.
 - **Wallpaper cache daemon:** inotify watches wallpaper directories and pre-generates palettes.
-- **Config TUI:** `devdots config` opens a Rust-based smart TUI (mouse + keyboard) to edit wallpaper fill/fit, animations/speed, UI opacity, and more. Settings follow dynamic theming and are shipped as a prebuilt binary from GitHub Releases (never built on your device).
+- **Config TUI:** `devdots config` opens Quick Shelf (mouse + keyboard) in config mode to edit wallpaper fill/fit, animations/speed, UI opacity, and more. Settings follow dynamic theming and ship as a prebuilt binary from GitHub Releases (never built on your device).
 - **Arch-only installer:** Automated setup for Arch Linux and Arch-based systems. Other distributions are not supported by the automated installer.
 
 ## Quick Start

@@ -251,7 +251,7 @@ cd ~/.config/devdots
 
 ## Config TUI
 
-DEVdots ships a Rust-based smart terminal UI for editing settings without
+DEVdots ships Quick Shelf as a smart terminal UI for editing settings without
 touching config files by hand:
 
 ```bash
@@ -271,6 +271,6 @@ Settings are stored in `$XDG_CONFIG_HOME/devdots/settings.toml` (default schema
 in `config/settings.toml`) and flow into the dynamic theming pipeline, so the
 TUI itself recolors to match your current wallpaper via matugen.
 
-The `devdots-config-tui` binary is built and tested exclusively in GitHub
-Actions CI and distributed as a prebuilt release asset; the installer downloads
-it (`install.sh` → `install_config_tui`) rather than compiling on your device.
+The `quick-shelf` binary is built and tested exclusively in GitHub Actions CI
+and distributed as a prebuilt release asset; the installer downloads it
+(`install.sh` → `install_config_tui`) rather than compiling on your device.

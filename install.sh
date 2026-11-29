@@ -509,41 +509,41 @@ install_cargo_tools() {
     fi
 }
 
-# CONFIG_TUI_RELEASE: GitHub release tag that carries the prebuilt config TUI
-# binary asset (named devdots-config-tui-x86_64-unknown-linux-gnu).
+# CONFIG_TUI_RELEASE: GitHub release tag that carries the prebuilt Quick Shelf
+# binary asset (named quick-shelf-x86_64-unknown-linux-gnu).
 # CI on dev publishes this release on every green build. Override with an env
 # var to pin a specific release or point at a private mirror.
 CONFIG_TUI_RELEASE="${CONFIG_TUI_RELEASE:-config-tui-dev}"
-CONFIG_TUI_BIN="devdots-config-tui-x86_64-unknown-linux-gnu"
-CONFIG_TUI_URL="https://github.com/${CONFIG_TUI_GITHUB_ORG:-bitzzzdev}/DEVdots/releases/download/${CONFIG_TUI_RELEASE}/${CONFIG_TUI_BIN}"
+CONFIG_TUI_BIN="quick-shelf"
+CONFIG_TUI_URL="https://github.com/${CONFIG_TUI_GITHUB_ORG:-bitzzzdev}/DEVdots/releases/download/${CONFIG_TUI_RELEASE}/${CONFIG_TUI_BIN}-x86_64-unknown-linux-gnu"
 
 install_config_tui() {
-    # The config TUI is distributed as a prebuilt binary from GitHub Releases.
-    # It is built and tested exclusively in GitHub Actions CI; we never build
-    # it on the user's device.
-    if command -v devdots-config-tui &>/dev/null; then
-        ok "devdots-config-tui already installed"
+    # The config TUI (Quick Shelf) is distributed as a prebuilt binary from
+    # GitHub Releases. It is built and tested exclusively in GitHub Actions CI;
+    # we never build it on the user's device.
+    if command -v quick-shelf &>/dev/null; then
+        ok "quick-shelf already installed"
         return
     fi
 
-    log "Downloading config TUI binary from GitHub Releases..."
+    log "Downloading config TUI binary (Quick Shelf) from GitHub Releases..."
     log "  ${CONFIG_TUI_URL}"
 
     mkdir -p "$HOME/.local/bin"
     if command -v curl &>/dev/null; then
         if curl -fL --retry 3 --connect-timeout 10 \
-               -o "$HOME/.local/bin/devdots-config-tui" \
+               -o "$HOME/.local/bin/quick-shelf" \
                "$CONFIG_TUI_URL" 2>/dev/null; then
-            chmod +x "$HOME/.local/bin/devdots-config-tui"
-            ok "config TUI installed to ~/.local/bin/devdots-config-tui"
+            chmod +x "$HOME/.local/bin/quick-shelf"
+            ok "config TUI installed to ~/.local/bin/quick-shelf"
             return
         fi
     elif command -v wget &>/dev/null; then
         if wget -q --tries=3 --connect-timeout=10 \
-               -O "$HOME/.local/bin/devdots-config-tui" \
+               -O "$HOME/.local/bin/quick-shelf" \
                "$CONFIG_TUI_URL" 2>/dev/null; then
-            chmod +x "$HOME/.local/bin/devdots-config-tui"
-            ok "config TUI installed to ~/.local/bin/devdots-config-tui"
+            chmod +x "$HOME/.local/bin/quick-shelf"
+            ok "config TUI installed to ~/.local/bin/quick-shelf"
             return
         fi
     fi
@@ -551,7 +551,7 @@ install_config_tui() {
     warn "Could not download config TUI binary from GitHub Releases."
     warn "  URL: ${CONFIG_TUI_URL}"
     warn "  Build it from source in CI, or run: cargo build --release --manifest-path config-tui/Cargo.toml"
-    warn "  Then copy config-tui/target/release/devdots-config-tui to ~/.local/bin/"
+    warn "  Then copy config-tui/target/release/quick-shelf to ~/.local/bin/"
 }
 
 verify_critical_tools() {

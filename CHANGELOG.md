@@ -3,10 +3,12 @@
 ## [Unreleased]
 
 ### Added
-- Config TUI: a Rust-based smart terminal UI (`devdots config`, mouse +
-  keyboard) for editing wallpaper fill/fit, animations/speed, UI opacity, and
-  more. Settings follow dynamic theming and ship as a prebuilt binary from
-  GitHub Releases; the installer downloads it instead of building locally.
+- Config TUI: Quick Shelf (`devdots config`, mouse + keyboard) in config mode
+  for editing wallpaper fill/fit, animations/speed, UI opacity, and more.
+  Settings follow dynamic theming and ship as a prebuilt binary from GitHub
+  Releases; the installer downloads it instead of building locally.
+- Quick Shelf (`quick-shelf`) vendored into `config-tui/` as both a terminal
+  shelf and a rofi-like config menu, built and tested in GitHub Actions CI.
 - GitHub Actions CI: builds + tests the config TUI on `dev`, auto-promotes to
   `pre-prod` on green, and releases the binary to GitHub Releases. Production
   (`matugenExtended`) is promoted after manual human approval via `deploy.yml`.
