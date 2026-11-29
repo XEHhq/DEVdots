@@ -183,7 +183,7 @@ pub struct SettingRow {
     pub kind: SettingKind,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SettingKind {
     /// Cycle through a fixed list of options (next/prev).
     Cycle { options: &'static [&'static str] },
@@ -318,88 +318,96 @@ impl ConfigApp {
     }
 
     pub fn cycle_value(&mut self, forward: bool) {
-        let Some(row) = self.rows.get_mut(self.selected) else {
+        let Some(row) = self.rows.get(self.selected) else {
             return;
         };
-        match row.kind {
+        let label = row.label;
+        let old_value = row.value.clone();
+        let kind = row.kind;
+
+        let new_value = match kind {
             SettingKind::Cycle { options } => {
-                let idx = options.iter().position(|o| *o == row.value).unwrap_or(0);
+                let idx = options.iter().position(|o| *o == old_value).unwrap_or(0);
                 let next = if forward {
                     (idx + 1) % options.len()
                 } else {
                     (idx + options.len() - 1) % options.len()
                 };
-                row.value = options[next].to_string();
+                options[next].to_string()
             }
             SettingKind::Bool => {
-                row.value = if row.value == "true" {
+                if old_value == "true" {
                     "false".into()
                 } else {
                     "true".into()
-                };
+                }
             }
             SettingKind::U32 { min, max } => {
-                let val: u32 = row.value.parse().unwrap_or(min);
+                let val: u32 = old_value.parse().unwrap_or(min);
                 let next = if forward {
                     val.saturating_add(1).min(max)
                 } else {
                     val.saturating_sub(1).max(min)
                 };
-                row.value = next.to_string();
+                next.to_string()
             }
             SettingKind::F32 { min, max } => {
-                let val: f32 = row.value.parse().unwrap_or(min);
+                let val: f32 = old_value.parse().unwrap_or(min);
                 let step = 0.05;
                 let next = if forward {
                     (val + step).min(max)
                 } else {
                     (val - step).max(min)
                 };
-                row.value = format!("{:.2}", next);
+                format!("{:.2}", next)
             }
             SettingKind::Digit { min, max } => {
-                let val: u32 = row.value.parse().unwrap_or(min);
+                let val: u32 = old_value.parse().unwrap_or(min);
                 let next = if forward {
                     val.saturating_add(1).min(max)
                 } else {
                     val.saturating_sub(1).max(min)
                 };
-                row.value = next.to_string();
+                next.to_string()
             }
+        };
+
+        if let Some(row) = self.rows.get_mut(self.selected) {
+            row.value = new_value.clone();
         }
-        self.apply_row(row);
+        self.apply_row_value(&label, &new_value);
     }
 
     pub fn set_digit(&mut self, digit: u32) {
-        let Some(row) = self.rows.get_mut(self.selected) else {
+        let Some(row) = self.rows.get(self.selected) else {
             return;
         };
         if matches!(row.kind, SettingKind::Digit { .. }) {
-            row.value = digit.to_string();
-            self.apply_row(row);
+            if let Some(row) = self.rows.get_mut(self.selected) {
+                row.value = digit.to_string();
+            }
+            self.apply_row_value(&row.label, &digit.to_string());
         }
     }
 
-    fn apply_row(&mut self, row: &SettingRow) {
-        match row.label {
-            "fill_mode" => self.settings.wallpaper.fill_mode = row.value.clone(),
-            "transition_type" => self.settings.wallpaper.transition_type = row.value.clone(),
+    fn apply_row_value(&mut self, label: &str, value: &str) {
+        match label {
+            "fill_mode" => self.settings.wallpaper.fill_mode = value.to_string(),
+            "transition_type" => self.settings.wallpaper.transition_type = value.to_string(),
             "transition_duration" => {
-                self.settings.wallpaper.transition_duration = row.value.parse().unwrap_or(1);
+                self.settings.wallpaper.transition_duration = value.parse().unwrap_or(1);
             }
-            "animations_enabled" => self.settings.animations.enabled = row.value == "true",
-            "animation_speed" => self.settings.animations.speed = row.value.clone(),
-            "window_animations" => self.settings.animations.window_animations = row.value == "true",
-            "border_animation" => self.settings.animations.border_animation = row.value == "true",
-            "workspace_animation" => {
-                self.settings.animations.workspace_animation = row.value == "true"
-            }
-            "font_size" => self.settings.ui.font_size = row.value.parse().unwrap_or(10),
-            "opacity" => self.settings.ui.opacity = row.value.parse().unwrap_or(0.90),
-            "cache_daemon_enabled" => self.settings.cache_daemon.enabled = row.value == "true",
+            "animations_enabled" => self.settings.animations.enabled = value == "true",
+            "animation_speed" => self.settings.animations.speed = value.to_string(),
+            "window_animations" => self.settings.animations.window_animations = value == "true",
+            "border_animation" => self.settings.animations.border_animation = value == "true",
+            "workspace_animation" => self.settings.animations.workspace_animation = value == "true",
+            "font_size" => self.settings.ui.font_size = value.parse().unwrap_or(10),
+            "opacity" => self.settings.ui.opacity = value.parse().unwrap_or(0.90),
+            "cache_daemon_enabled" => self.settings.cache_daemon.enabled = value == "true",
             _ => {}
         }
-        self.message = format!("{} set to {}", row.label, row.value);
+        self.message = format!("{} set to {}", label, value);
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -524,13 +532,13 @@ fn run_config_app(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Resu
                 },
                 Event::Mouse(mouse) => match mouse.kind {
                     MouseEventKind::Down(MouseButton::Left) => {
-                        let row = mouse.row.saturating_sub(2);
+                        let row = usize::from(mouse.row.saturating_sub(2));
                         if row < app.rows.len() {
                             app.selected = row;
                         }
                     }
-                    MouseEventKind::Down(MouseButton::ScrollUp) => app.prev(),
-                    MouseEventKind::Down(MouseButton::ScrollDown) => app.next(),
+                    MouseEventKind::ScrollUp => app.prev(),
+                    MouseEventKind::ScrollDown => app.next(),
                     _ => {}
                 },
                 _ => {}
@@ -545,7 +553,6 @@ fn run_config_app(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Resu
 fn draw_config(f: &mut Frame, app: &ConfigApp) {
     let (bg, fg, accent, muted, selected) = theme_colors(&app.theme);
 
-    let base = Style::default().bg(bg).fg(fg);
     let header_style = Style::default()
         .bg(bg)
         .fg(accent)
@@ -564,7 +571,7 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
             Constraint::Min(0),    // list
             Constraint::Length(3), // footer
         ])
-        .split(f.size());
+        .split(f.area());
 
     // Title
     let title = Paragraph::new(Span::styled(
@@ -623,7 +630,7 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
 
     // Message overlay
     if !app.message.is_empty() {
-        let area = centered_rect(60, 20, f.size());
+        let area = centered_rect(60, 20, f.area());
         f.render_widget(Clear, area);
         let msg = Paragraph::new(Span::styled(
             format!("  {}  ", app.message),
