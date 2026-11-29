@@ -142,6 +142,13 @@ link_config() {
         mv "$dest" "${dest}.bak"
     fi
 
+    if [ -L "$dest" ] && [ ! -e "$dest" ]; then
+        warn "$name symlink at $dest is broken - recreating"
+        rm -f "$dest"
+        ln -sf "$src" "$dest"
+        return
+    fi
+
     if [ -L "$dest" ]; then
         return
     fi
