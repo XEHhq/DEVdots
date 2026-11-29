@@ -1,4 +1,5 @@
-use crate::app::Settings;
+use devdots_config_tui::app::Settings;
+use devdots_config_tui::theme::Theme;
 
 #[test]
 fn default_settings_serialize_and_deserialize() {
@@ -24,7 +25,7 @@ fn default_settings_have_sensible_values() {
 #[test]
 fn theme_falls_back_to_dark_default_when_env_missing() {
     std::env::remove_var("XDG_CONFIG_HOME");
-    let theme = crate::theme::Theme::current();
+    let theme = Theme::current();
     assert!(!theme.background.is_empty());
     assert!(!theme.foreground.is_empty());
     assert!(!theme.color1.is_empty());
