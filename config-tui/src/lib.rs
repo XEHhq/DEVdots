@@ -197,10 +197,8 @@ fn edit_wallpaper(index: usize, key: char, w: &mut app::WallpaperSettings) {
 
 fn edit_animation(index: usize, key: char, a: &mut app::AnimationSettings) {
     match index {
-        0 => {
-            if key == ' ' || key == '+' || key == '-' {
-                a.enabled = !a.enabled;
-            }
+        0 if key == ' ' || key == '+' || key == '-' => {
+            a.enabled = !a.enabled;
         }
         1 => {
             let options = ["slow", "normal", "fast"];
@@ -212,20 +210,14 @@ fn edit_animation(index: usize, key: char, a: &mut app::AnimationSettings) {
             };
             a.speed = options[next].into();
         }
-        2 => {
-            if key == ' ' || key == '+' || key == '-' {
-                a.window_animations = !a.window_animations;
-            }
+        2 if key == ' ' || key == '+' || key == '-' => {
+            a.window_animations = !a.window_animations;
         }
-        3 => {
-            if key == ' ' || key == '+' || key == '-' {
-                a.border_animation = !a.border_animation;
-            }
+        3 if key == ' ' || key == '+' || key == '-' => {
+            a.border_animation = !a.border_animation;
         }
-        4 => {
-            if key == ' ' || key == '+' || key == '-' {
-                a.workspace_animation = !a.workspace_animation;
-            }
+        4 if key == ' ' || key == '+' || key == '-' => {
+            a.workspace_animation = !a.workspace_animation;
         }
         _ => {}
     }
@@ -235,7 +227,7 @@ fn edit_ui(index: usize, key: char, u: &mut app::UISettings) {
     match index {
         0 => {
             if key.is_ascii_digit() {
-                u.font_size = key.to_digit(10).unwrap_or(10).max(6).min(24);
+                u.font_size = key.to_digit(10).unwrap_or(10).clamp(6, 24);
             } else if key == '+' || key == ' ' {
                 u.font_size = (u.font_size + 1).min(24);
             } else if key == '-' {

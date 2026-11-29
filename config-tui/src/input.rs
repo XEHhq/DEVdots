@@ -77,19 +77,16 @@ impl InputState {
     }
 
     pub fn handle_mouse(&mut self, mouse: MouseEvent) {
-        match mouse.kind {
-            MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
-                // Row area: y positions start after the header (row 2).
-                let row = usize::from(mouse.row.saturating_sub(2));
-                if row < GROUP_COUNT {
-                    self.focus = Focus::MainRow(row);
-                    self.screen = Screen::Edit {
-                        group: row,
-                        index: 0,
-                    };
-                }
+        if let MouseEventKind::Down(crossterm::event::MouseButton::Left) = mouse.kind {
+            // Row area: y positions start after the header (row 2).
+            let row = usize::from(mouse.row.saturating_sub(2));
+            if row < GROUP_COUNT {
+                self.focus = Focus::MainRow(row);
+                self.screen = Screen::Edit {
+                    group: row,
+                    index: 0,
+                };
             }
-            _ => {}
         }
     }
 }

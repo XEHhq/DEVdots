@@ -38,7 +38,6 @@ const GROUP_DESC: [&str; 4] = [
 pub fn draw(f: &mut Frame, state: &InputState, settings: &crate::app::Settings, theme: &Theme) {
     let (bg, fg, accent, blue, cyan) = theme_colors(theme);
 
-    let base = Style::default().bg(bg).fg(fg);
     let header_style = Style::default()
         .bg(bg)
         .fg(accent)
