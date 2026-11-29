@@ -54,7 +54,7 @@ install_deps() {
                 power-profiles-daemon breeze inotify-tools fish fastfetch
                 brightnessctl bluez bluez-utils libnotify networkmanager
                 wireplumber pipewire-pulse curl jq imagemagick
-                nautilus wofi papirus-icon-theme rust
+                nautilus wofi papirus-icon-theme rust tesseract
                 qt5ct qt6ct matugen
             )
             sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" || \
@@ -251,7 +251,7 @@ install_scripts() {
     local scripts_dir="$CONFIG_DIR/matugen"
     mkdir -p "$scripts_dir/templates"
 
-    for s in reload-theme.sh wallpaper-select.sh theme-selector.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh; do
+    for s in reload-theme.sh wallpaper-select.sh theme-selector.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 

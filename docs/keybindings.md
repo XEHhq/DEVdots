@@ -50,7 +50,7 @@ All keyboard shortcuts for devdots. Modifiers:
 |---|---|
 | `Print` | Fullscreen screenshot (save + clipboard) |
 | `SUPER + SHIFT + S` | Selection screenshot (save + clipboard) |
-| `SUPER + SHIFT + O` | OCR screenshot (eink-ocr) |
+| `SUPER + SHIFT + T` | Text select from image (OCR) |
 | `SUPER + R` | Toggle fullscreen recording |
 | `SUPER + SHIFT + R` | Toggle region recording |
 
@@ -65,8 +65,10 @@ All keyboard shortcuts for devdots. Modifiers:
 | `SUPER + SHIFT + V` | Clipboard history - pick to delete |
 | `SUPER + ALT + V` | Wipe clipboard history |
 | `SUPER + CTRL + C` | Color picker (hyprpicker + copy) |
+| `SUPER + ALT + C` | Config TUI (wallpaper fill/fit, animations/speed, theming) |
 | `SUPER + SHIFT + W` | Wallpaper picker |
-| `SUPER + SHIFT + T` | Theme selector (rofi) |
+| `SUPER + SHIFT + T` | Text select from image (OCR) |
+| `SUPER + ALT + T` | Theme selector (rofi) |
 | `SUPER + CTRL + Q` | Exit Hyprland |
 
 ## Resize Submode

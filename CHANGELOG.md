@@ -12,6 +12,12 @@
   (`matugenExtended`) is promoted after manual human approval via `deploy.yml`.
 - `config/settings.toml`: documented default schema for all config TUI settings.
 - `devdots config` CLI subcommand that launches the config TUI.
+- New keybinds: `SUPER + ALT + C` opens the config TUI; `SUPER + SHIFT + T`
+  runs OCR text selection from an image region; `SUPER + ALT + T` opens the
+  theme selector (moved from `SUPER + SHIFT + T`).
+- New `scripts/ocr-select.sh`: select a screen region, OCR it with tesseract,
+  and copy the recognized text to the clipboard.
+- `install.sh`: adds `tesseract` package dependency and links `ocr-select.sh`.
 
 ### Added
 - README warning: DEVdots is under active development and bugs and issues are expected.

@@ -131,8 +131,10 @@ fi
 pass "no bitzdots references"
 grep -qE 'fedora|debian_version|nixos' install.sh && fail "install.sh still references a non-Arch distro"
 pass "Arch-only installer"
-grep -q 'hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to theme selector"
-grep -q 'eink-ocr' hypr/keybinds.lua || fail "OCR binding missing"
+grep -q 'hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to OCR"
+grep -q 'hl.bind(SA .. " + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))' hypr/keybinds.lua || fail "SUPER+ALT+T not bound to theme selector"
+grep -q 'hl.bind(SA .. " + C", hl.dsp.exec_cmd("devdots-config-tui"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
+grep -q 'eink-ocr' hypr/keybinds.lua && fail "eink-ocr binding still present"
 pass "keybinds"
 
 echo ""

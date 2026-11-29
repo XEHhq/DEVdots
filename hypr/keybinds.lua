@@ -63,9 +63,6 @@ hl.bind(SS .. " + mouse_up",   hl.dsp.window.move({ workspace = "-1" }))
 -- Selection screenshot: grim + slurp + save to Freeform/
 hl.bind(SS .. " + S", hl.dsp.exec_cmd("f=~/Pictures/Screenshots/Freeform/screenshot_$(date +%Y-%m-%d_%H-%M-%S).png; grim -g \"$(slurp)\" \"$f\" && wl-copy < \"$f\" && notify-send 'Screenshot' 'Saved & Copied' || notify-send -u critical 'Screenshot' 'Canceled'"))
 
--- OCR screenshot
-hl.bind(SS .. " + O", hl.dsp.exec_cmd("~/.local/bin/eink-ocr"))
-
 -- Print screen: full screenshot
 hl.bind("Print", hl.dsp.exec_cmd("f=~/Pictures/Screenshots/Fullscreen/screenshot_$(date +%Y-%m-%d_%H-%M-%S).png; grim \"$f\" && wl-copy < \"$f\" && notify-send 'Screenshot' 'Saved & Copied' || notify-send -u critical 'Screenshot' 'Failed'"))
 
@@ -97,11 +94,17 @@ hl.bind(S  .. " + D", hl.dsp.exec_cmd("quick-shelf --toggle"))
 hl.bind(SS .. " + space", hl.dsp.exec_cmd("wofi --show drun"))
 hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium --force-dark-mode"))
 
+-- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
+hl.bind(SA .. " + C", hl.dsp.exec_cmd("devdots-config-tui"))
+
 -- Wallpaper selector
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/.config/matugen/wallpaper-select.sh"))
 
+-- Text select from image (OCR)
+hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))
+
 -- Theme selector (Pick a theme, then one of its wallpapers)
-hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))
+hl.bind(SA .. " + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))
 
 -- Multimedia keys (laptop keyboard)
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
