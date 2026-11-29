@@ -1,5 +1,4 @@
-use crate::input::InputState;
-use crate::input::Screen;
+use crate::input::{Focus, InputState, Screen};
 use crate::theme::Theme;
 use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout},
@@ -79,7 +78,7 @@ pub fn draw(f: &mut Frame, state: &InputState, settings: &crate::app::Settings, 
         .zip(GROUP_DESC.iter())
         .enumerate()
         .map(|(i, (label, desc))| {
-            let is_selected = state.focus == InputState::Focus::MainRow(i);
+            let is_selected = state.focus == Focus::MainRow(i);
             let style = if is_selected {
                 selected_style
             } else {
@@ -121,7 +120,7 @@ pub fn draw(f: &mut Frame, state: &InputState, settings: &crate::app::Settings, 
     if let Screen::Edit { group, index } = state.screen {
         let area = centered_rect(60, 70, f.size());
         f.render_widget(Clear, area);
-        draw_edit_panel(f, area, *group, *index, settings, theme);
+        draw_edit_panel(f, area, group, index, settings, theme);
     }
 }
 
