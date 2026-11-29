@@ -1,4 +1,8 @@
 #![allow(clippy::needless_return)]
+#![allow(dead_code)]
+#![allow(clippy::ptr_arg)]
+#![allow(clippy::needless_borrow)]
+#![allow(clippy::useless_format)]
 
 mod config;
 mod config_mode;
