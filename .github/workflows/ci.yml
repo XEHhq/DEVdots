@@ -93,7 +93,7 @@ jobs:
             --notes "Latest dev build of the DEVdots config TUI. Built from \`dev\` on $(date -u +%Y-%m-%d)." \
             --prerelease \
             "$BINARY"
-          # Rename the uploaded asset to a stable filename for install.sh to fetch.
-          gh release edit "$TAG" \
-            --repo "${{ env.GH_ORG }}/${{ env.GH_REPO }}" \
-            --replace-asset "$BINARY:devdots-config-tui-x86_64-unknown-linux-gnu"
+          # Upload the asset with the short, stable filename that install.sh fetches.
+          cp "$BINARY" devdots-config-tui-x86_64-unknown-linux-gnu
+          gh release upload "$TAG" devdots-config-tui-x86_64-unknown-linux-gnu --clobber --repo "${{ env.GH_ORG }}/${{ env.GH_REPO }}"
+          rm -f devdots-config-tui-x86_64-unknown-linux-gnu
