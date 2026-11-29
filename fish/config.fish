@@ -1,5 +1,6 @@
 if status is-interactive
     set -g fish_greeting
+    cat "$HOME/.config/devdots/fish/devdots-banner.txt" 2>/dev/null || true
     fastfetch
 end
 
