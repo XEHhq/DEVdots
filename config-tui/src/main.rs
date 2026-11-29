@@ -1,3 +1,5 @@
+#![allow(clippy::needless_return)]
+
 mod config;
 mod config_mode;
 mod images;
