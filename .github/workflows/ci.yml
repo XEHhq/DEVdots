@@ -85,15 +85,18 @@ jobs:
           set -e
           BINARY="config-tui/target/release/devdots-config-tui"
           TAG="config-tui-dev"
-          # Keep a single "latest dev" release channel by removing any prior tag.
-          gh release delete "$TAG" --yes --cleanup-tags 2>/dev/null || true
-          gh release create "$TAG" \
-            --repo "${{ env.GH_ORG }}/${{ env.GH_REPO }}" \
-            --title "config-tui dev (latest)" \
-            --notes "Latest dev build of the DEVdots config TUI. Built from \`dev\` on $(date -u +%Y-%m-%d)." \
-            --prerelease \
-            "$BINARY"
-          # Upload the asset with the short, stable filename that install.sh fetches.
+          REPO="${{ env.GH_ORG }}/${{ env.GH_REPO }}"
+          # Create or reuse the "latest dev" release channel.
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "$REPO" \
+              --title "config-tui dev (latest)" \
+              --notes "Latest dev build of the DEVdots config TUI." \
+              --prerelease \
+              "$BINARY"
+          fi
+          # Upload assets with the short, stable filename that install.sh fetches.
           cp "$BINARY" devdots-config-tui-x86_64-unknown-linux-gnu
-          gh release upload "$TAG" devdots-config-tui-x86_64-unknown-linux-gnu --clobber --repo "${{ env.GH_ORG }}/${{ env.GH_REPO }}"
+          gh release upload "$TAG" devdots-config-tui-x86_64-unknown-linux-gnu --clobber --repo "$REPO"
+          gh release upload "$TAG" "$BINARY" --clobber --repo "$REPO"
           rm -f devdots-config-tui-x86_64-unknown-linux-gnu
