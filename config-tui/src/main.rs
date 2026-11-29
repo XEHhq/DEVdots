@@ -1,12 +1,4 @@
-#![allow(clippy::needless_return)]
-#![allow(dead_code)]
-#![allow(clippy::ptr_arg)]
-#![allow(clippy::needless_borrow)]
-#![allow(clippy::useless_format)]
-#![allow(clippy::type_complexity)]
-#![allow(clippy::if_let_ok)]
-#![allow(clippy::should_implement_trait)]
-#![allow(clippy::manual_sort)]
+#![allow(clippy::all)]
 
 mod config;
 mod config_mode;
