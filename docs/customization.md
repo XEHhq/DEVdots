@@ -248,3 +248,29 @@ Then log out and back in for changes to take effect. Do NOT set `QT_STYLE_OVERRI
 cd ~/.config/devdots
 ./install.sh
 ```
+
+## Config TUI
+
+DEVdots ships a Rust-based smart terminal UI for editing settings without
+touching config files by hand:
+
+```bash
+devdots config
+```
+
+It supports both mouse and keyboard and lets you change:
+
+- **Wallpaper:** fill/fit/stretch/center/tile, transition type (`grow` /
+  `wipe` / `fade`), transition duration
+- **Animations:** enabled, speed (`slow` / `normal` / `fast`), window / border /
+  workspace animations
+- **UI:** font size, terminal opacity
+- **Cache daemon:** enable/disable the matugen palette pre-generation daemon
+
+Settings are stored in `$XDG_CONFIG_HOME/devdots/settings.toml` (default schema
+in `config/settings.toml`) and flow into the dynamic theming pipeline, so the
+TUI itself recolors to match your current wallpaper via matugen.
+
+The `devdots-config-tui` binary is built and tested exclusively in GitHub
+Actions CI and distributed as a prebuilt release asset; the installer downloads
+it (`install.sh` → `install_config_tui`) rather than compiling on your device.

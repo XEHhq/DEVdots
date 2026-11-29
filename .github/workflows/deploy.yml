@@ -1,0 +1,61 @@
+name: Deploy to production
+
+# Human-gated production deployment.
+#
+# Promotion flow (branch model):
+#   dev  --(CI on dev passes, auto)-->  pre-prod  --(human approval)-->  prod
+#
+# This workflow is triggered manually (workflow_dispatch). The human trigger is
+# the approval gate: after reviewing that pre-prod is green, a maintainer runs
+# this workflow to push pre-prod -> prod.
+#
+# An environment protection rule (e.g. `production` with required reviewers) can
+# be added on GitHub for an additional approval layer.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type 'promote-to-prod' to confirm production promotion"
+        required: true
+      branch:
+        description: "Source branch to promote from"
+        default: "pre-prod"
+        required: true
+      target:
+        description: "Target production branch"
+        default: "matugenExtended"
+        required: true
+
+env:
+  GH_ORG: BITZZZDEV
+  GH_REPO: DEVdots
+
+jobs:
+  deploy:
+    name: Promote to production
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate confirmation
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "promote-to-prod" ]; then
+            echo "Confirmation mismatch. Expected 'promote-to-prod'." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch }}
+
+      - name: Push pre-prod -> prod
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add github "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ env.GH_ORG }}/${{ env.GH_REPO }}.git"
+          git fetch github --prune
+          # Fast-forward only: refuse if prod has diverged.
+          git merge-base --is-ancestor "${{ github.event.inputs.branch }}" "${{ github.event.inputs.target }}" \
+            || { echo "Source is not an ancestor of target; refusing non-fast-forward." >&2; exit 1; }
+          git push github "${{ github.event.inputs.branch }}:${{ github.event.inputs.target }}"

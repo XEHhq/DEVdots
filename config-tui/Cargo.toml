@@ -1,0 +1,12 @@
+[package]
+name = "devdots-config-tui"
+version = "0.1.0"
+edition = "2021"
+
+description = "Smart TUI config screen for DEVdots settings (wallpaper fill/fit, animations/speed, dynamic theming). Mouse + keyboard support."
+
+[dependencies]
+crossterm = "0.28"
+ratatui = "0.27"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"

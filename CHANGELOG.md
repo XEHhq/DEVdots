@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 ### Added
+- Config TUI: a Rust-based smart terminal UI (`devdots config`, mouse +
+  keyboard) for editing wallpaper fill/fit, animations/speed, UI opacity, and
+  more. Settings follow dynamic theming and ship as a prebuilt binary from
+  GitHub Releases; the installer downloads it instead of building locally.
+- GitHub Actions CI: builds + tests the config TUI on `dev`, auto-promotes to
+  `pre-prod` on green, and releases the binary to GitHub Releases. Production
+  (`matugenExtended`) is promoted after manual human approval via `deploy.yml`.
+- `config/settings.toml`: documented default schema for all config TUI settings.
+- `devdots config` CLI subcommand that launches the config TUI.
+
+### Added
 - README warning: DEVdots is under active development and bugs and issues are expected.
 
 ### Changed

@@ -25,6 +25,9 @@ Commands:
   doctor                Check tools, symlinks, and repo state; nonzero exit on failures
   version               Print the checked-out commit and branch
   theme                 Open the Rofi theme selector (SUPER+SHIFT+T)
+  config                Open the DEVdots config TUI (wallpaper fill/fit,
+                        animations/speed, dynamic theming). Requires the
+                        devdots-config-tui binary from GitHub Releases.
 
 DEVdots only supports Arch Linux and Arch-based distributions.
 EOF
@@ -32,6 +35,23 @@ EOF
 
 cmd_setup() {
     exec "$REPO_DIR/install.sh" "$@"
+}
+
+cmd_config() {
+    if command -v devdots-config-tui > /dev/null; then
+        exec devdots-config-tui
+    fi
+    local candidate
+    for candidate in "$HOME/.local/bin/devdots-config-tui" \
+                     "$REPO_DIR/config-tui/target/release/devdots-config-tui"; do
+        if [ -x "$candidate" ]; then
+            exec "$candidate"
+        fi
+    done
+    echo "error: devdots-config-tui binary not found" >&2
+    echo "  Install it via the DEVdots installer (fetches from GitHub Releases), or" >&2
+    echo "  build it in CI: cargo build --release --manifest-path config-tui/Cargo.toml" >&2
+    exit 1
 }
 
 cmd_update() {
@@ -129,6 +149,7 @@ case "${1:-}" in
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
     theme)        exec "$REPO_DIR/scripts/theme-selector.sh" ;;
+    config)       cmd_config ;;
     ""|--help|-h) usage ;;
     *)            echo "Unknown command: $1" >&2; usage >&2; exit 1 ;;
 esac

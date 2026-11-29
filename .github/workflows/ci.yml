@@ -1,0 +1,93 @@
+name: CI
+
+# DEVdots continuous integration.
+#
+# Triggered on push/pull_request to the pre-production branch `dev`.
+# Builds and tests the Rust config TUI in CI only (never locally), then on a
+# green dev push:
+#   1. promotes dev -> pre-prod (auto)
+#   2. releases the config TUI binary to GitHub Releases (dev channel)
+#
+# Production promotion (pre-prod -> prod) is a separate, human-gated workflow
+# (see .github/workflows/deploy.yml).
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+env:
+  CARGO_TERM_COLOR: always
+  # GitHub org/user that hosts the DEVdots mirror on GitHub.
+  GH_ORG: BITZZZDEV
+  GH_REPO: DEVdots
+
+jobs:
+  build-test:
+    name: Build + test config TUI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            config-tui/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('config-tui/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Format check
+        run: cargo fmt --check --manifest-path config-tui/Cargo.toml
+
+      - name: Clippy lint
+        run: cargo clippy --release --manifest-path config-tui/Cargo.toml -- -D warnings
+
+      - name: Build config TUI (release)
+        run: cargo build --release --manifest-path config-tui/Cargo.toml
+
+      - name: Run config TUI tests
+        run: cargo test --manifest-path config-tui/Cargo.toml
+
+      - name: Run repo test suite
+        run: bash tests/run-tests.sh
+
+      - name: Promote dev -> pre-prod
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add github "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ env.GH_ORG }}/${{ env.GH_REPO }}.git"
+          git fetch github --prune
+          git push github dev:pre-prod
+
+      - name: Release config TUI binary (dev channel)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          BINARY="config-tui/target/release/devdots-config-tui"
+          TAG="config-tui-dev"
+          # Keep a single "latest dev" release channel by removing any prior tag.
+          gh release delete "$TAG" --yes --cleanup-tags 2>/dev/null || true
+          gh release create "$TAG" \
+            --repo "${{ env.GH_ORG }}/${{ env.GH_REPO }}" \
+            --title "config-tui dev (latest)" \
+            --notes "Latest dev build of the DEVdots config TUI. Built from \`dev\` on $(date -u +%Y-%m-%d)." \
+            --prerelease \
+            "$BINARY"
+          # Rename the uploaded asset to a stable filename for install.sh to fetch.
+          gh release edit "$TAG" \
+            --repo "${{ env.GH_ORG }}/${{ env.GH_REPO }}" \
+            --replace-asset "$BINARY:devdots-config-tui-x86_64-unknown-linux-gnu"

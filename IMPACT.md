@@ -1,0 +1,39 @@
+## Change impact
+
+- Intended change:
+  - Add a Rust-based smart config TUI (`config-tui/`) for DEVdots settings (wallpaper fill/fit, animations/speed, dynamic theming) with mouse + keyboard support.
+  - Expand `config/settings.toml` with more options.
+  - Add GitHub Actions CI on `dev` that builds + tests, then pushes to `pre-prod`; a manual human-approval workflow pushes to `prod`.
+  - Release the config TUI binary on GitHub Releases on every dev build.
+  - Make `install.sh` fetch the prebuilt binary from GitHub Releases instead of building locally.
+  - Push to both GitLab `xehhq/DEVdots` and GitHub `BITZZZDEV/DEVdots`.
+- Constraint (user): NEVER build or test on the local device. All builds/tests run in GitHub Actions CI. The local machine only edits files and commits/pushes; CI validates.
+- Directly affected files and components:
+  - New: `config-tui/Cargo.toml`, `config-tui/src/{main,lib,app,input,theme,ui}.rs`, `config-tui/tests/settings_test.rs`, `config-tui/.gitignore`
+  - New: `config/settings.toml`
+  - New: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`
+  - Modified: `scripts/devdots` (add `config` subcommand), `install.sh` (fetch prebuilt binary)
+  - Existing (read-only context): `tests/run-tests.sh`, `.circleci/config.yml`, `docs/development-workflow.md`
+- Transitive dependents:
+  - Installer `install.sh` now downloads the TUI binary from GitHub Releases (network required at install time; offline builds use source via `cargo build`).
+  - `devdots` CLI gains a `config` subcommand.
+- User-visible and runtime effects:
+  - New `devdots config` command opens the TUI; settings persist to `config/settings.toml` and flow into the dynamic theming pipeline.
+  - Install time: fetches prebuilt `devdots-config-tui` binary from GitHub Releases.
+- Failure and boundary outcomes:
+  - Rust toolchain only needed in CI (GitHub Actions `ubuntu-latest`), not locally.
+  - If the GitHub release asset is unavailable, install.sh warns and continues without the TUI binary.
+  - Terminal must support mouse events; TUI falls back to keyboard-only.
+- Compatibility and migration effects:
+  - None; additive new tooling.
+- Documentation and generated outputs:
+  - Update README features, docs/customization.md, docs/theming.md.
+- Tests and verification:
+  - `cargo build`, `cargo test`, `cargo clippy`, `cargo fmt --check` — run ONLY in GitHub Actions CI on `dev`.
+  - Existing `tests/run-tests.sh` runs in CI too.
+  - No local build/test execution.
+- Rollback or recovery:
+  - Feature branch on `dev`; revert merge if CI fails.
+  - Prod promotion requires manual human approval via `deploy.yml`.
+- Unchanged surfaces and why:
+  - Existing Hyprland/waybar/rofi configs untouched; TUI is separate optional tooling.

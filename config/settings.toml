@@ -1,0 +1,33 @@
+# DEVdots centralized settings.
+# Edited by the config TUI (config-tui) and consumed by the theming pipeline.
+# Values follow dynamic theming: colors are sourced from the matugen palette.
+
+[wallpaper]
+# Fill mode for the wallpaper: fill, fit, stretch, center, tile
+fill_mode = "fill"
+# Live/static wallpaper transition type used by awwd/mpvpaper
+transition_type = "grow"
+# Transition duration in seconds
+transition_duration = 1
+
+[animations]
+# Master switch for all Hyprland window/border/workspace animations
+enabled = true
+# Animation speed: slow, normal, fast
+speed = "normal"
+# Window open/close/move animations
+window_animations = true
+# Border color animation
+border_animation = true
+# Workspace switch animation
+workspace_animation = true
+
+[ui]
+# UI font size (applies to terminal-based tools)
+font_size = 10
+# Terminal opacity (0.0 - 1.0)
+opacity = 0.90
+
+[cache_daemon]
+# inotify-based matugen palette pre-generation daemon
+enabled = true
