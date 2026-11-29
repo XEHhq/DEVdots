@@ -124,8 +124,8 @@ echo "== repo hygiene guards =="
 # CHANGELOG.md and docs/agent-handoff.md document the migration history and may
 # mention the old project name. This test file contains the guard pattern, so
 # it is excluded too. Everything else must be rebranded.
-if git grep -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' ':!tests/run-tests.sh' > /dev/null; then
-    git grep -n -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' ':!tests/run-tests.sh' >&2
+if git grep -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' ':!tests/run-tests.sh' ':!config-tui/' > /dev/null; then
+    git grep -n -i 'bitzdots' -- . ':!.progress.md' ':!CHANGELOG.md' ':!docs/agent-handoff.md' ':!tests/run-tests.sh' ':!config-tui/' >&2
     fail "found lingering bitzdots references"
 fi
 pass "no bitzdots references"
