@@ -22,10 +22,11 @@ impl Theme {
     /// Build a theme from the matugen env file if present, otherwise fall back
     /// to a sensible dark default.
     pub fn current() -> Self {
-        let env_path = PathBuf::from(std::env::var("XDG_CONFIG_HOME")
-            .unwrap_or_else(|_| "~/.config".to_string()))
-            .join("matugen")
-            .join("env");
+        let env_path = PathBuf::from(
+            std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| "~/.config".to_string()),
+        )
+        .join("matugen")
+        .join("env");
 
         match fs::read_to_string(&env_path) {
             Ok(text) => Self::from_env(&text),

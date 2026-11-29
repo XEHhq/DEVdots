@@ -172,7 +172,10 @@ fn edit_wallpaper(index: usize, key: char, w: &mut app::WallpaperSettings) {
         }
         1 => {
             let options = ["grow", "wipe", "fade"];
-            let cur = options.iter().position(|o| *o == w.transition_type).unwrap_or(0);
+            let cur = options
+                .iter()
+                .position(|o| *o == w.transition_type)
+                .unwrap_or(0);
             let next = if key == '+' || key == ' ' {
                 (cur + 1) % options.len()
             } else {

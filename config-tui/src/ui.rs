@@ -27,12 +27,7 @@ fn parse_color(hex: &str) -> Color {
     Color::Rgb(r, g, b)
 }
 
-const GROUP_LABELS: [&str; 4] = [
-    "Wallpaper",
-    "Animations",
-    "UI",
-    "Cache daemon",
-];
+const GROUP_LABELS: [&str; 4] = ["Wallpaper", "Animations", "UI", "Cache daemon"];
 
 const GROUP_DESC: [&str; 4] = [
     "fill / fit, transition type & duration",
@@ -45,7 +40,10 @@ pub fn draw(f: &mut Frame, state: &InputState, settings: &crate::app::Settings, 
     let (bg, fg, accent, blue, cyan) = theme_colors(theme);
 
     let base = Style::default().bg(bg).fg(fg);
-    let header_style = Style::default().bg(bg).fg(accent).add_modifier(Modifier::BOLD);
+    let header_style = Style::default()
+        .bg(bg)
+        .fg(accent)
+        .add_modifier(Modifier::BOLD);
     let row_style = Style::default().bg(bg).fg(fg);
     let selected_style = Style::default()
         .bg(accent)
@@ -82,9 +80,16 @@ pub fn draw(f: &mut Frame, state: &InputState, settings: &crate::app::Settings, 
         .enumerate()
         .map(|(i, (label, desc))| {
             let is_selected = matches!(state.focus, InputState::Focus::MainRow(r) if r == i);
-            let style = if is_selected { selected_style } else { row_style };
+            let style = if is_selected {
+                selected_style
+            } else {
+                row_style
+            };
             let lines = vec![
-                Line::from(Span::styled(format!("  {}", label), style.add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled(
+                    format!("  {}", label),
+                    style.add_modifier(Modifier::BOLD),
+                )),
                 Line::from(Span::styled(format!("     {}", desc), desc_style)),
             ];
             ListItem::new(lines).style(style)
@@ -159,10 +164,7 @@ fn draw_edit_panel(
         .map(|line| Paragraph::new(line).style(Style::default().bg(bg).fg(fg)))
         .collect();
 
-    let constraints: Vec<Constraint> = paragraphs
-        .iter()
-        .map(|_| Constraint::Length(1))
-        .collect();
+    let constraints: Vec<Constraint> = paragraphs.iter().map(|_| Constraint::Length(1)).collect();
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -179,9 +181,21 @@ fn draw_edit_panel(
 fn wallpaper_body(index: usize, s: &crate::app::Settings) -> Vec<(String, String, String)> {
     let w = &s.wallpaper;
     match index {
-        0 => vec![("fill_mode".into(), w.fill_mode.clone(), "fill | fit | stretch | center | tile".into())],
-        1 => vec![("transition_type".into(), w.transition_type.clone(), "grow | wipe | fade".into())],
-        2 => vec![("transition_duration".into(), w.transition_duration.to_string(), "seconds".into())],
+        0 => vec![(
+            "fill_mode".into(),
+            w.fill_mode.clone(),
+            "fill | fit | stretch | center | tile".into(),
+        )],
+        1 => vec![(
+            "transition_type".into(),
+            w.transition_type.clone(),
+            "grow | wipe | fade".into(),
+        )],
+        2 => vec![(
+            "transition_duration".into(),
+            w.transition_duration.to_string(),
+            "seconds".into(),
+        )],
         _ => vec![],
     }
 }
@@ -189,11 +203,31 @@ fn wallpaper_body(index: usize, s: &crate::app::Settings) -> Vec<(String, String
 fn animation_body(index: usize, s: &crate::app::Settings) -> Vec<(String, String, String)> {
     let a = &s.animations;
     match index {
-        0 => vec![("enabled".into(), a.enabled.to_string(), "true | false".into())],
-        1 => vec![("speed".into(), a.speed.clone(), "slow | normal | fast".into())],
-        2 => vec![("window_animations".into(), a.window_animations.to_string(), "true | false".into())],
-        3 => vec![("border_animation".into(), a.border_animation.to_string(), "true | false".into())],
-        4 => vec![("workspace_animation".into(), a.workspace_animation.to_string(), "true | false".into())],
+        0 => vec![(
+            "enabled".into(),
+            a.enabled.to_string(),
+            "true | false".into(),
+        )],
+        1 => vec![(
+            "speed".into(),
+            a.speed.clone(),
+            "slow | normal | fast".into(),
+        )],
+        2 => vec![(
+            "window_animations".into(),
+            a.window_animations.to_string(),
+            "true | false".into(),
+        )],
+        3 => vec![(
+            "border_animation".into(),
+            a.border_animation.to_string(),
+            "true | false".into(),
+        )],
+        4 => vec![(
+            "workspace_animation".into(),
+            a.workspace_animation.to_string(),
+            "true | false".into(),
+        )],
         _ => vec![],
     }
 }
@@ -209,11 +243,19 @@ fn ui_body(index: usize, s: &crate::app::Settings) -> Vec<(String, String, Strin
 
 fn cache_body(_index: usize, s: &crate::app::Settings) -> Vec<(String, String, String)> {
     let c = &s.cache_daemon;
-    vec![("enabled".into(), c.enabled.to_string(), "true | false".into())]
+    vec![(
+        "enabled".into(),
+        c.enabled.to_string(),
+        "true | false".into(),
+    )]
 }
 
 /// Compute a centered rect occupying the given percent of the parent area.
-fn centered_rect(percent_x: u16, percent_y: u16, r: ratatui::layout::Rect) -> ratatui::layout::Rect {
+fn centered_rect(
+    percent_x: u16,
+    percent_y: u16,
+    r: ratatui::layout::Rect,
+) -> ratatui::layout::Rect {
     let popup_layout = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
