@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
 
 /// The active screen of the config TUI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,15 +37,13 @@ const GROUP_COUNT: usize = 4; // wallpaper, animations, ui, cache-daemon
 
 impl InputState {
     pub fn next_main_row(&mut self) {
-        if let Focus::MainRow(i) = self.focus {
-            self.focus = Focus::MainRow((i + 1) % GROUP_COUNT);
-        }
+        let Focus::MainRow(i) = self.focus;
+        self.focus = Focus::MainRow((i + 1) % GROUP_COUNT);
     }
 
     pub fn prev_main_row(&mut self) {
-        if let Focus::MainRow(i) = self.focus {
-            self.focus = Focus::MainRow((i + GROUP_COUNT - 1) % GROUP_COUNT);
-        }
+        let Focus::MainRow(i) = self.focus;
+        self.focus = Focus::MainRow((i + GROUP_COUNT - 1) % GROUP_COUNT);
     }
 
     pub fn current_row(&self) -> usize {
@@ -82,7 +80,7 @@ impl InputState {
         match mouse.kind {
             MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
                 // Row area: y positions start after the header (row 2).
-                let row = mouse.row.saturating_sub(2);
+                let row = usize::from(mouse.row.saturating_sub(2));
                 if row < GROUP_COUNT {
                     self.focus = Focus::MainRow(row);
                     self.screen = Screen::Edit {

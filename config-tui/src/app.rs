@@ -85,7 +85,7 @@ pub fn settings_path() -> PathBuf {
     }
     let config_home = std::env::var("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
+        .unwrap_or_else(|_| {
             std::env::var("HOME")
                 .map(PathBuf::from)
                 .unwrap_or_default()

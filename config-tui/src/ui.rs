@@ -6,7 +6,7 @@ use ratatui::{
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
-    Frame, Terminal,
+    Frame,
 };
 
 fn theme_colors(theme: &Theme) -> (Color, Color, Color, Color, Color) {
@@ -79,7 +79,7 @@ pub fn draw(f: &mut Frame, state: &InputState, settings: &crate::app::Settings, 
         .zip(GROUP_DESC.iter())
         .enumerate()
         .map(|(i, (label, desc))| {
-            let is_selected = matches!(state.focus, InputState::Focus::MainRow(r) if r == i);
+            let is_selected = state.focus == InputState::Focus::MainRow(i);
             let style = if is_selected {
                 selected_style
             } else {

@@ -50,7 +50,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> io::Result<()> {
     let mut settings = load_settings();
-    let mut theme = Theme::current();
     let mut state = InputState::default();
 
     let (tx, rx) = mpsc::channel();
@@ -76,7 +75,7 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> io::Result<
     let tick_rate = Duration::from_millis(250);
 
     loop {
-        theme = Theme::current();
+        let theme = Theme::current();
 
         terminal.draw(|f| ui::draw(f, &state, &settings, &theme))?;
 
