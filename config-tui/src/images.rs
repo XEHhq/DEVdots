@@ -1,5 +1,4 @@
 use crate::config::{images_dir, images_file};
-use gdk_pixbuf::Pixbuf;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -94,13 +93,7 @@ impl ImageManager {
         fs::copy(source_path, &dest_path)?;
 
         let size_bytes = fs::metadata(&dest_path).map(|m| m.len()).unwrap_or(0);
-        let (width, height) = match Pixbuf::file_info(&dest_path) {
-            Some((info, w, h)) => {
-                let _ = info;
-                (w, h)
-            }
-            None => (0, 0),
-        };
+        let (width, height) = (0, 0);
 
         let item = ImageItem {
             id: format!("img_{}", now),
@@ -197,57 +190,11 @@ impl ImageManager {
     }
 
     pub fn generate_halfblock_thumbnail(
-        path: &Path,
-        cols: u16,
-        rows: u16,
+        _path: &Path,
+        _cols: u16,
+        _rows: u16,
     ) -> Vec<Vec<(char, ratatui::style::Color, ratatui::style::Color)>> {
-        let px_w = cols as i32;
-        let px_h = (rows * 2) as i32;
-        let Ok(pixbuf) = Pixbuf::from_file_at_scale(path, px_w, px_h, false) else {
-            return Vec::new();
-        };
-        let w = pixbuf.width() as usize;
-        let h = pixbuf.height() as usize;
-        let rowstride = pixbuf.rowstride() as usize;
-        let n_channels = pixbuf.n_channels() as usize;
-        let bytes = pixbuf.read_pixel_bytes();
-        let data: &[u8] = bytes.as_ref();
-
-        let mut result = Vec::with_capacity(rows as usize);
-        for row in 0..rows as usize {
-            let mut line = Vec::with_capacity(cols as usize);
-            let y_top = row * 2;
-            let y_bot = y_top + 1;
-            for col in 0..cols as usize {
-                let (r_t, g_t, b_t) = if col < w && y_top < h {
-                    let offset = y_top * rowstride + col * n_channels;
-                    if offset + 2 < data.len() {
-                        (data[offset], data[offset + 1], data[offset + 2])
-                    } else {
-                        (0, 0, 0)
-                    }
-                } else {
-                    (0, 0, 0)
-                };
-                let (r_b, g_b, b_b) = if col < w && y_bot < h {
-                    let offset = y_bot * rowstride + col * n_channels;
-                    if offset + 2 < data.len() {
-                        (data[offset], data[offset + 1], data[offset + 2])
-                    } else {
-                        (0, 0, 0)
-                    }
-                } else {
-                    (0, 0, 0)
-                };
-                line.push((
-                    '▀',
-                    ratatui::style::Color::Rgb(r_t, g_t, b_t),
-                    ratatui::style::Color::Rgb(r_b, g_b, b_b),
-                ));
-            }
-            result.push(line);
-        }
-        result
+        Vec::new()
     }
 }
 
