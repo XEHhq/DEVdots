@@ -75,7 +75,7 @@ jobs:
           git fetch github --prune
           # Use gh as git credential helper so HTTPS push authenticates with GH_TOKEN.
           git config --global credential.helper "gh auth git-credential"
-          git push github dev:pre-prod
+          git push --force github dev:pre-prod
 
       - name: Release config TUI binary (dev channel)
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
