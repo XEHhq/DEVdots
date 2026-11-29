@@ -65,7 +65,10 @@ impl ImageManager {
         }
     }
 
-    pub fn add_from_path(&mut self, source_path: &Path) -> Result<ImageItem, Box<dyn std::error::Error>> {
+    pub fn add_from_path(
+        &mut self,
+        source_path: &Path,
+    ) -> Result<ImageItem, Box<dyn std::error::Error>> {
         if !source_path.exists() {
             return Err(format!("File does not exist: {}", source_path.display()).into());
         }

@@ -51,7 +51,11 @@ impl ShortcutManager {
     }
 
     pub fn add(&mut self, shortcut: Shortcut) -> bool {
-        if self.shortcuts.iter().any(|s| s.exec == shortcut.exec || s.id == shortcut.id) {
+        if self
+            .shortcuts
+            .iter()
+            .any(|s| s.exec == shortcut.exec || s.id == shortcut.id)
+        {
             return false;
         }
         self.shortcuts.push(shortcut);
@@ -101,7 +105,12 @@ impl ShortcutManager {
         let candidates = [
             ("kitty", "Kitty Terminal", "kitty", "kitty"),
             ("brave", "Brave Browser", "brave-origin", "brave-browser"),
-            ("chromium", "Chromium", "chromium --force-dark-mode", "chromium"),
+            (
+                "chromium",
+                "Chromium",
+                "chromium --force-dark-mode",
+                "chromium",
+            ),
             ("files", "Files", "nautilus", "org.gnome.Nautilus"),
             ("code", "VS Code", "code", "com.visualstudio.code"),
             ("music", "Spotify", "spotify", "spotify-client"),
@@ -204,7 +213,10 @@ impl ShortcutManager {
                     let path = entry.path();
                     if path.extension().and_then(|e| e.to_str()) == Some("desktop") {
                         if let Some(app) = Self::from_desktop_file(&path) {
-                            if !apps.iter().any(|a: &Shortcut| a.name == app.name || a.exec == app.exec) {
+                            if !apps
+                                .iter()
+                                .any(|a: &Shortcut| a.name == app.name || a.exec == app.exec)
+                            {
                                 apps.push(app);
                             }
                         }
@@ -260,21 +272,51 @@ impl ShortcutManager {
 
     pub fn nerd_font_icon(icon_name: &str, exec: &str) -> &'static str {
         let combined = format!("{}:{}", icon_name, exec).to_lowercase();
-        if combined.contains("term") || combined.contains("kitty") || combined.contains("alacritty") || combined.contains("foot") {
+        if combined.contains("term")
+            || combined.contains("kitty")
+            || combined.contains("alacritty")
+            || combined.contains("foot")
+        {
             "󰆍"
-        } else if combined.contains("code") || combined.contains("nvim") || combined.contains("vim") || combined.contains("edit") {
+        } else if combined.contains("code")
+            || combined.contains("nvim")
+            || combined.contains("vim")
+            || combined.contains("edit")
+        {
             "󰨞"
-        } else if combined.contains("browser") || combined.contains("firefox") || combined.contains("brave") || combined.contains("chrome") {
+        } else if combined.contains("browser")
+            || combined.contains("firefox")
+            || combined.contains("brave")
+            || combined.contains("chrome")
+        {
             "󰖟"
-        } else if combined.contains("file") || combined.contains("nautilus") || combined.contains("thunar") || combined.contains("dolphin") {
+        } else if combined.contains("file")
+            || combined.contains("nautilus")
+            || combined.contains("thunar")
+            || combined.contains("dolphin")
+        {
             "󰉋"
-        } else if combined.contains("music") || combined.contains("spotify") || combined.contains("audio") {
+        } else if combined.contains("music")
+            || combined.contains("spotify")
+            || combined.contains("audio")
+        {
             "󰓇"
-        } else if combined.contains("video") || combined.contains("vlc") || combined.contains("mpv") || combined.contains("player") {
+        } else if combined.contains("video")
+            || combined.contains("vlc")
+            || combined.contains("mpv")
+            || combined.contains("player")
+        {
             "󰕼"
-        } else if combined.contains("discord") || combined.contains("slack") || combined.contains("chat") || combined.contains("telegram") {
+        } else if combined.contains("discord")
+            || combined.contains("slack")
+            || combined.contains("chat")
+            || combined.contains("telegram")
+        {
             "󰙯"
-        } else if combined.contains("image") || combined.contains("gimp") || combined.contains("photo") {
+        } else if combined.contains("image")
+            || combined.contains("gimp")
+            || combined.contains("photo")
+        {
             "󰋩"
         } else if combined.contains("setting") || combined.contains("control") {
             "󰒓"
@@ -320,7 +362,8 @@ mod tests {
 
     #[test]
     fn parses_desktop_entry_fields() {
-        let content = "[Desktop Entry]\nName=Test App\nExec=test-bin %u\nIcon=test-icon\nType=Application\n";
+        let content =
+            "[Desktop Entry]\nName=Test App\nExec=test-bin %u\nIcon=test-icon\nType=Application\n";
         let temp_dir = std::env::temp_dir();
         let path = temp_dir.join("test_app.desktop");
         fs::write(&path, content).unwrap();
@@ -337,7 +380,8 @@ mod tests {
 
     #[test]
     fn skips_nodisplay_desktop_entries() {
-        let content = "[Desktop Entry]\nName=Hidden App\nExec=hidden\nIcon=hidden\nNoDisplay=true\n";
+        let content =
+            "[Desktop Entry]\nName=Hidden App\nExec=hidden\nIcon=hidden\nNoDisplay=true\n";
         let temp_dir = std::env::temp_dir();
         let path = temp_dir.join("hidden_app.desktop");
         fs::write(&path, content).unwrap();

@@ -66,7 +66,9 @@ fn launch_tui_terminal() {
 
     for candidate in candidates {
         let mut parts = candidate.split_whitespace();
-        let Some(program) = parts.next() else { continue };
+        let Some(program) = parts.next() else {
+            continue;
+        };
         let mut command = Command::new(program);
         command.args(parts);
         if program == "foot" {

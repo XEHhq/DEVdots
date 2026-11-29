@@ -11,10 +11,12 @@ use std::fs;
 use std::path::PathBuf;
 
 use crossterm::{
-    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, MouseButton,
-              MouseEventKind},
+    event::{
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, MouseButton,
+        MouseEventKind,
+    },
     execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use ratatui::{
     backend::CrosstermBackend,
@@ -316,13 +318,12 @@ impl ConfigApp {
     }
 
     pub fn cycle_value(&mut self, forward: bool) {
-        let Some(row) = self.rows.get_mut(self.selected) else { return };
+        let Some(row) = self.rows.get_mut(self.selected) else {
+            return;
+        };
         match row.kind {
             SettingKind::Cycle { options } => {
-                let idx = options
-                    .iter()
-                    .position(|o| *o == row.value)
-                    .unwrap_or(0);
+                let idx = options.iter().position(|o| *o == row.value).unwrap_or(0);
                 let next = if forward {
                     (idx + 1) % options.len()
                 } else {
@@ -370,7 +371,9 @@ impl ConfigApp {
     }
 
     pub fn set_digit(&mut self, digit: u32) {
-        let Some(row) = self.rows.get_mut(self.selected) else { return };
+        let Some(row) = self.rows.get_mut(self.selected) else {
+            return;
+        };
         if matches!(row.kind, SettingKind::Digit { .. }) {
             row.value = digit.to_string();
             self.apply_row(row);
@@ -382,8 +385,7 @@ impl ConfigApp {
             "fill_mode" => self.settings.wallpaper.fill_mode = row.value.clone(),
             "transition_type" => self.settings.wallpaper.transition_type = row.value.clone(),
             "transition_duration" => {
-                self.settings.wallpaper.transition_duration =
-                    row.value.parse().unwrap_or(1);
+                self.settings.wallpaper.transition_duration = row.value.parse().unwrap_or(1);
             }
             "animations_enabled" => self.settings.animations.enabled = row.value == "true",
             "animation_speed" => self.settings.animations.speed = row.value.clone(),
@@ -481,7 +483,11 @@ pub fn run_config_mode() -> io::Result<()> {
     let result = run_config_app(&mut terminal);
 
     disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen, DisableMouseCapture)?;
+    execute!(
+        terminal.backend_mut(),
+        LeaveAlternateScreen,
+        DisableMouseCapture
+    )?;
     terminal.show_cursor()?;
 
     result
@@ -497,27 +503,25 @@ fn run_config_app(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Resu
 
         if event::poll(std::time::Duration::from_millis(100))? {
             match event::read()? {
-                Event::Key(key) if key.kind == KeyEventKind::Press => {
-                    match key.code {
-                        KeyCode::Char('q') | KeyCode::Esc => break,
-                        KeyCode::Char('j') | KeyCode::Down => app.next(),
-                        KeyCode::Char('k') | KeyCode::Up => app.prev(),
-                        KeyCode::Char('h') | KeyCode::Left => app.cycle_value(false),
-                        KeyCode::Char('l') | KeyCode::Right => app.cycle_value(true),
-                        KeyCode::Enter | KeyCode::Char(' ') => app.cycle_value(true),
-                        KeyCode::Char(c) if c.is_ascii_digit() => {
-                            app.set_digit(c.to_digit(10).unwrap_or(0));
-                        }
-                        KeyCode::Char('s') => {
-                            if let Err(e) = app.save() {
-                                app.message = format!("Save failed: {e}");
-                            } else {
-                                app.message = "Settings saved".into();
-                            }
-                        }
-                        _ => {}
+                Event::Key(key) if key.kind == KeyEventKind::Press => match key.code {
+                    KeyCode::Char('q') | KeyCode::Esc => break,
+                    KeyCode::Char('j') | KeyCode::Down => app.next(),
+                    KeyCode::Char('k') | KeyCode::Up => app.prev(),
+                    KeyCode::Char('h') | KeyCode::Left => app.cycle_value(false),
+                    KeyCode::Char('l') | KeyCode::Right => app.cycle_value(true),
+                    KeyCode::Enter | KeyCode::Char(' ') => app.cycle_value(true),
+                    KeyCode::Char(c) if c.is_ascii_digit() => {
+                        app.set_digit(c.to_digit(10).unwrap_or(0));
                     }
-                }
+                    KeyCode::Char('s') => {
+                        if let Err(e) = app.save() {
+                            app.message = format!("Save failed: {e}");
+                        } else {
+                            app.message = "Settings saved".into();
+                        }
+                    }
+                    _ => {}
+                },
                 Event::Mouse(mouse) => match mouse.kind {
                     MouseEventKind::Down(MouseButton::Left) => {
                         let row = mouse.row.saturating_sub(2);
@@ -542,9 +546,15 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
     let (bg, fg, accent, muted, selected) = theme_colors(&app.theme);
 
     let base = Style::default().bg(bg).fg(fg);
-    let header_style = Style::default().bg(bg).fg(accent).add_modifier(Modifier::BOLD);
+    let header_style = Style::default()
+        .bg(bg)
+        .fg(accent)
+        .add_modifier(Modifier::BOLD);
     let row_style = Style::default().bg(bg).fg(fg);
-    let selected_style = Style::default().bg(accent).fg(bg).add_modifier(Modifier::BOLD);
+    let selected_style = Style::default()
+        .bg(accent)
+        .fg(bg)
+        .add_modifier(Modifier::BOLD);
     let hint_style = Style::default().bg(bg).fg(muted);
 
     let chunks = Layout::default()
@@ -617,7 +627,10 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
         f.render_widget(Clear, area);
         let msg = Paragraph::new(Span::styled(
             format!("  {}  ", app.message),
-            Style::default().bg(selected).fg(bg).add_modifier(Modifier::BOLD),
+            Style::default()
+                .bg(selected)
+                .fg(bg)
+                .add_modifier(Modifier::BOLD),
         ))
         .block(
             Block::default()
@@ -630,7 +643,11 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
 }
 
 /// Compute a centered rect occupying the given percent of the parent area.
-fn centered_rect(percent_x: u16, percent_y: u16, r: ratatui::layout::Rect) -> ratatui::layout::Rect {
+fn centered_rect(
+    percent_x: u16,
+    percent_y: u16,
+    r: ratatui::layout::Rect,
+) -> ratatui::layout::Rect {
     let vertical = Layout::default()
         .direction(Direction::Vertical)
         .constraints([

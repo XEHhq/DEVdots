@@ -1,27 +1,27 @@
 use crate::config::{ShelfConfig, TuiLayout, TuiStyle};
 use crate::images::ImageManager;
-use crate::ipc::{IpcMessage, start_server};
+use crate::ipc::{start_server, IpcMessage};
 use crate::shortcuts::{Shortcut, ShortcutManager};
 use crossterm::{
     event::{
-        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste,
-        EnableMouseCapture, Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind,
+        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+        Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind,
     },
     execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use ratatui::{
-    Frame, Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, List, ListItem, Paragraph, Wrap},
+    Frame, Terminal,
 };
 use std::collections::HashMap;
 use std::io::{self, Stdout};
 use std::path::Path;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 #[derive(Clone)]
@@ -118,8 +118,7 @@ impl TuiApp {
                         self.reload();
                     }
                     IpcMessage::AddShortcut(path) => {
-                        if let Some(shortcut) =
-                            ShortcutManager::from_desktop_file(Path::new(&path))
+                        if let Some(shortcut) = ShortcutManager::from_desktop_file(Path::new(&path))
                         {
                             self.shortcuts.add(shortcut);
                         }
@@ -397,7 +396,9 @@ impl TuiApp {
             }
         }
 
-        let Some(index) = self.item_at(column, row) else { return };
+        let Some(index) = self.item_at(column, row) else {
+            return;
+        };
         match kind {
             MouseEventKind::Down(MouseButton::Middle) => {
                 self.selected = index;
@@ -488,12 +489,19 @@ impl TuiApp {
         }
     }
 
-    fn get_cached_thumbnail(&mut self, key: &str, path: &Path, cols: u16, rows: u16) -> Vec<Vec<(char, Color, Color)>> {
+    fn get_cached_thumbnail(
+        &mut self,
+        key: &str,
+        path: &Path,
+        cols: u16,
+        rows: u16,
+    ) -> Vec<Vec<(char, Color, Color)>> {
         if let Some(cached) = self.thumbnail_cache.get(key) {
             return cached.clone();
         }
         let generated = ImageManager::generate_halfblock_thumbnail(path, cols, rows);
-        self.thumbnail_cache.insert(key.to_string(), generated.clone());
+        self.thumbnail_cache
+            .insert(key.to_string(), generated.clone());
         generated
     }
 
@@ -518,7 +526,9 @@ impl TuiApp {
                 Span::styled(" 󱂬 ", Style::default().fg(colors.accent)),
                 Span::styled(
                     format!("{} ", layout.title),
-                    Style::default().fg(colors.foreground).add_modifier(Modifier::BOLD),
+                    Style::default()
+                        .fg(colors.foreground)
+                        .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(view_badge, Style::default().fg(colors.accent)),
                 Span::styled(
@@ -559,7 +569,9 @@ impl TuiApp {
             ])
             .split(area);
 
-        let padding = layout.content_padding.min(chunks[1].height.saturating_sub(1));
+        let padding = layout
+            .content_padding
+            .min(chunks[1].height.saturating_sub(1));
         self.content_top = chunks[1].y.saturating_add(padding);
         self.content_area = Rect {
             x: chunks[1].x.saturating_add(padding),
@@ -590,12 +602,10 @@ impl TuiApp {
         }
 
         if layout.show_footer {
-            let footer = Paragraph::new(Text::from(vec![
-                Line::from(Span::styled(
-                    format!(" {}", self.message),
-                    Style::default().fg(colors.muted),
-                )),
-            ]))
+            let footer = Paragraph::new(Text::from(vec![Line::from(Span::styled(
+                format!(" {}", self.message),
+                Style::default().fg(colors.muted),
+            ))]))
             .wrap(Wrap { trim: true });
             frame.render_widget(footer, chunks[2]);
         }
@@ -608,7 +618,11 @@ impl TuiApp {
                 "Shelf is empty. Press 'a' to add apps, or drop images here.",
                 Style::default().fg(colors.muted),
             )))
-            .block(Block::default().borders(Borders::ALL).border_style(Style::default().fg(colors.card)));
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(colors.card)),
+            );
             frame.render_widget(empty, area);
             return;
         }
@@ -627,7 +641,12 @@ impl TuiApp {
             0
         };
 
-        for (slot, item) in items.iter().enumerate().skip(scroll_offset).take(max_visible_cards) {
+        for (slot, item) in items
+            .iter()
+            .enumerate()
+            .skip(scroll_offset)
+            .take(max_visible_cards)
+        {
             let visible_idx = slot - scroll_offset;
             let col = (visible_idx % cols) as u16;
             let row = (visible_idx / cols) as u16;
@@ -652,12 +671,22 @@ impl TuiApp {
                     } else {
                         Vec::new()
                     };
-                    (sc.name.clone(), sc.exec.clone(), ShortcutManager::nerd_font_icon(&sc.icon, &sc.exec), thumb)
+                    (
+                        sc.name.clone(),
+                        sc.exec.clone(),
+                        ShortcutManager::nerd_font_icon(&sc.icon, &sc.exec),
+                        thumb,
+                    )
                 }
                 ShelfItem::Image(img) => {
                     let key = format!("img:{}:10x2", img.id);
                     let thumb = self.get_cached_thumbnail(&key, Path::new(&img.path), 8, 2);
-                    (img.name.clone(), format!("{}×{} px", img.width, img.height), "󰋩", thumb)
+                    (
+                        img.name.clone(),
+                        format!("{}×{} px", img.width, img.height),
+                        "󰋩",
+                        thumb,
+                    )
                 }
             };
 
@@ -675,54 +704,80 @@ impl TuiApp {
                 for (r_idx, line) in thumb_data.iter().take(2).enumerate() {
                     let line_y = inner_y + r_idx as u16;
                     if line_y < card_rect.y + card_rect.height.saturating_sub(1) {
-                        let spans = line.iter().map(|(ch, fg, bg)| {
-                            Span::styled(ch.to_string(), Style::default().fg(*fg).bg(*bg))
-                        }).collect::<Vec<_>>();
-                        frame.render_widget(Paragraph::new(Line::from(spans)), Rect {
-                            x: inner_x,
-                            y: line_y,
-                            width: inner_w.min(line.len() as u16),
-                            height: 1,
-                        });
+                        let spans = line
+                            .iter()
+                            .map(|(ch, fg, bg)| {
+                                Span::styled(ch.to_string(), Style::default().fg(*fg).bg(*bg))
+                            })
+                            .collect::<Vec<_>>();
+                        frame.render_widget(
+                            Paragraph::new(Line::from(spans)),
+                            Rect {
+                                x: inner_x,
+                                y: line_y,
+                                width: inner_w.min(line.len() as u16),
+                                height: 1,
+                            },
+                        );
                     }
                 }
             } else {
-                let badge = Line::from(vec![
-                    Span::styled(format!(" {} ", nerd_icon), Style::default().fg(colors.accent).add_modifier(Modifier::BOLD)),
-                ]);
-                frame.render_widget(Paragraph::new(badge), Rect {
-                    x: inner_x,
-                    y: inner_y,
-                    width: inner_w,
-                    height: 1,
-                });
+                let badge = Line::from(vec![Span::styled(
+                    format!(" {} ", nerd_icon),
+                    Style::default()
+                        .fg(colors.accent)
+                        .add_modifier(Modifier::BOLD),
+                )]);
+                frame.render_widget(
+                    Paragraph::new(badge),
+                    Rect {
+                        x: inner_x,
+                        y: inner_y,
+                        width: inner_w,
+                        height: 1,
+                    },
+                );
             }
 
             let text_y = inner_y + 2;
             if text_y < card_rect.y + card_rect.height {
                 let title_style = if is_sel {
-                    Style::default().fg(colors.foreground).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .fg(colors.foreground)
+                        .add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(colors.foreground)
                 };
-                let title_line = Line::from(Span::styled(format!("{:<width$}", title, width = inner_w as usize), title_style));
-                frame.render_widget(Paragraph::new(title_line), Rect {
-                    x: inner_x,
-                    y: text_y,
-                    width: inner_w,
-                    height: 1,
-                });
+                let title_line = Line::from(Span::styled(
+                    format!("{:<width$}", title, width = inner_w as usize),
+                    title_style,
+                ));
+                frame.render_widget(
+                    Paragraph::new(title_line),
+                    Rect {
+                        x: inner_x,
+                        y: text_y,
+                        width: inner_w,
+                        height: 1,
+                    },
+                );
             }
 
             let detail_y = inner_y + 3;
             if detail_y < card_rect.y + card_rect.height {
-                let detail_line = Line::from(Span::styled(format!("{:<width$}", detail, width = inner_w as usize), Style::default().fg(colors.muted)));
-                frame.render_widget(Paragraph::new(detail_line), Rect {
-                    x: inner_x,
-                    y: detail_y,
-                    width: inner_w,
-                    height: 1,
-                });
+                let detail_line = Line::from(Span::styled(
+                    format!("{:<width$}", detail, width = inner_w as usize),
+                    Style::default().fg(colors.muted),
+                ));
+                frame.render_widget(
+                    Paragraph::new(detail_line),
+                    Rect {
+                        x: inner_x,
+                        y: detail_y,
+                        width: inner_w,
+                        height: 1,
+                    },
+                );
             }
         }
     }
@@ -731,41 +786,52 @@ impl TuiApp {
         let items = self.items();
         let layout = &self.config.tui.layout;
 
-        let list_items = items.iter().enumerate().map(|(index, item)| {
-            let (nerd_icon, name, detail) = match item {
-                ShelfItem::Shortcut(shortcut) => {
-                    (
+        let list_items = items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let (nerd_icon, name, detail) = match item {
+                    ShelfItem::Shortcut(shortcut) => (
                         ShortcutManager::nerd_font_icon(&shortcut.icon, &shortcut.exec),
                         shortcut.name.clone(),
                         shortcut.exec.clone(),
-                    )
+                    ),
+                    ShelfItem::Image(image) => (
+                        "󰋩",
+                        image.name.clone(),
+                        format!("{} × {} px", image.width, image.height),
+                    ),
+                };
+                let style = if index == self.selected {
+                    Style::default()
+                        .fg(colors.foreground)
+                        .bg(colors.selected)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(colors.foreground)
+                };
+                let mut line = vec![
+                    Span::styled(
+                        format!(" {} ", nerd_icon),
+                        Style::default().fg(colors.accent),
+                    ),
+                    Span::styled(format!("{:<26}", name), style),
+                ];
+                if layout.show_details {
+                    line.push(Span::styled(
+                        format!("  {:<width$}", detail, width = layout.detail_width as usize),
+                        Style::default().fg(colors.muted),
+                    ));
                 }
-                ShelfItem::Image(image) => (
-                    "󰋩",
-                    image.name.clone(),
-                    format!("{} × {} px", image.width, image.height),
-                ),
-            };
-            let style = if index == self.selected {
-                Style::default().fg(colors.foreground).bg(colors.selected).add_modifier(Modifier::BOLD)
-            } else {
-                Style::default().fg(colors.foreground)
-            };
-            let mut line = vec![
-                Span::styled(format!(" {} ", nerd_icon), Style::default().fg(colors.accent)),
-                Span::styled(format!("{:<26}", name), style),
-            ];
-            if layout.show_details {
-                line.push(Span::styled(
-                    format!("  {:<width$}", detail, width = layout.detail_width as usize),
-                    Style::default().fg(colors.muted),
-                ));
-            }
-            ListItem::new(Line::from(line))
-        }).collect::<Vec<_>>();
+                ListItem::new(Line::from(line))
+            })
+            .collect::<Vec<_>>();
 
-        let list = List::new(list_items)
-            .block(Block::default().borders(Borders::LEFT | Borders::RIGHT).border_style(Style::default().fg(colors.card)));
+        let list = List::new(list_items).block(
+            Block::default()
+                .borders(Borders::LEFT | Borders::RIGHT)
+                .border_style(Style::default().fg(colors.card)),
+        );
         frame.render_widget(list, area);
     }
 
@@ -775,8 +841,16 @@ impl TuiApp {
 
         let block = Block::default()
             .title(Line::from(vec![
-                Span::styled(" 󰣆 Add Application Shortcut ", Style::default().fg(colors.accent).add_modifier(Modifier::BOLD)),
-                Span::styled("(Type to search, Enter to add, Esc to cancel) ", Style::default().fg(colors.muted)),
+                Span::styled(
+                    " 󰣆 Add Application Shortcut ",
+                    Style::default()
+                        .fg(colors.accent)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    "(Type to search, Enter to add, Esc to cancel) ",
+                    Style::default().fg(colors.muted),
+                ),
             ]))
             .borders(Borders::ALL)
             .border_style(Style::default().fg(colors.accent))
@@ -795,27 +869,43 @@ impl TuiApp {
 
         let search_bar = Paragraph::new(Line::from(vec![
             Span::styled(" Search: ", Style::default().fg(colors.accent)),
-            Span::styled(&self.app_picker_search, Style::default().fg(colors.foreground).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                &self.app_picker_search,
+                Style::default()
+                    .fg(colors.foreground)
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::styled(" █", Style::default().fg(colors.muted)),
         ]))
-        .block(Block::default().borders(Borders::BOTTOM).border_style(Style::default().fg(colors.card)));
+        .block(
+            Block::default()
+                .borders(Borders::BOTTOM)
+                .border_style(Style::default().fg(colors.card)),
+        );
         frame.render_widget(search_bar, chunks[0]);
 
         let matching = self.filtered_system_apps();
-        let items = matching.iter().enumerate().map(|(idx, app)| {
-            let is_sel = idx == self.app_picker_selected;
-            let icon = ShortcutManager::nerd_font_icon(&app.icon, &app.exec);
-            let style = if is_sel {
-                Style::default().fg(colors.foreground).bg(colors.selected).add_modifier(Modifier::BOLD)
-            } else {
-                Style::default().fg(colors.foreground)
-            };
-            ListItem::new(Line::from(vec![
-                Span::styled(format!(" {} ", icon), Style::default().fg(colors.accent)),
-                Span::styled(format!("{:<28}", app.name), style),
-                Span::styled(format!(" {}", app.exec), Style::default().fg(colors.muted)),
-            ]))
-        }).collect::<Vec<_>>();
+        let items = matching
+            .iter()
+            .enumerate()
+            .map(|(idx, app)| {
+                let is_sel = idx == self.app_picker_selected;
+                let icon = ShortcutManager::nerd_font_icon(&app.icon, &app.exec);
+                let style = if is_sel {
+                    Style::default()
+                        .fg(colors.foreground)
+                        .bg(colors.selected)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(colors.foreground)
+                };
+                ListItem::new(Line::from(vec![
+                    Span::styled(format!(" {} ", icon), Style::default().fg(colors.accent)),
+                    Span::styled(format!("{:<28}", app.name), style),
+                    Span::styled(format!(" {}", app.exec), Style::default().fg(colors.muted)),
+                ]))
+            })
+            .collect::<Vec<_>>();
 
         let list = List::new(items);
         frame.render_widget(list, chunks[1]);
@@ -847,7 +937,9 @@ impl From<&TuiStyle> for Palette {
 fn parse_color(value: &str) -> Color {
     let value = value.trim();
     let value = value.trim_start_matches('#');
-    let hex = value.get(..6).filter(|_| value.len() == 6 || value.len() == 8);
+    let hex = value
+        .get(..6)
+        .filter(|_| value.len() == 6 || value.len() == 8);
     if let Some(value) = hex {
         let red = u8::from_str_radix(&value[0..2], 16);
         let green = u8::from_str_radix(&value[2..4], 16);
@@ -903,7 +995,12 @@ fn compute_shelf_rect(layout: &TuiLayout, area: Rect) -> Rect {
             let target_h = target_h.clamp(12, max_h);
             let x = area.x + (area.width.saturating_sub(target_w)) / 2;
             let y = area.y + (area.height.saturating_sub(target_h)) / 2;
-            Rect { x, y, width: target_w, height: target_h }
+            Rect {
+                x,
+                y,
+                width: target_w,
+                height: target_h,
+            }
         }
         "4:3" => {
             let max_h = area.height.saturating_sub(2);
@@ -914,7 +1011,12 @@ fn compute_shelf_rect(layout: &TuiLayout, area: Rect) -> Rect {
             let target_h = target_h.clamp(12, max_h);
             let x = area.x + (area.width.saturating_sub(target_w)) / 2;
             let y = area.y + (area.height.saturating_sub(target_h)) / 2;
-            Rect { x, y, width: target_w, height: target_h }
+            Rect {
+                x,
+                y,
+                width: target_w,
+                height: target_h,
+            }
         }
         _ => centered_rect(
             layout.width_percent.clamp(30, 100),
