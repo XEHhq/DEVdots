@@ -27,6 +27,8 @@ jobs:
   build-test:
     name: Build + test config TUI
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -64,8 +66,6 @@ jobs:
 
       - name: Promote dev -> pre-prod
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        permissions:
-          contents: write
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
