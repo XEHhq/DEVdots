@@ -39,12 +39,26 @@ cmd_setup() {
 }
 
 cmd_config() {
+    # Try qs container first (handles QS_MODE and mode selection).
+    # Use 'if' not 'exec' so we can fall through if qs fails.
     if command -v qs > /dev/null; then
-        exec qs config
+        if qs config 2>/dev/null; then
+            exit 0
+        fi
     fi
+
+    # Try quick-shelf directly with --config (newer binary from CI).
     if command -v quick-shelf > /dev/null; then
-        exec quick-shelf --config
+        if quick-shelf --config 2>/dev/null; then
+            exit 0
+        fi
+        # Old binary without --config: tell user to update.
+        echo "error: installed quick-shelf is too old and does not support --config" >&2
+        echo "  Update it: dev shelf fetch   (or re-run: dev setup)" >&2
+        exit 1
     fi
+
+    # Local build candidates.
     local candidate
     for candidate in "$HOME/.local/bin/qs" \
                      "$HOME/.local/bin/quick-shelf" \
@@ -53,7 +67,8 @@ cmd_config() {
             exec "$candidate" --config
         fi
     done
-    echo "error: quick-shelf binary not found" >&2
+
+    echo "error: quick-shelf binary not found or too old" >&2
     echo "  Install it via the DEVdots installer (fetches from GitHub Releases), or" >&2
     echo "  build it in CI: cargo build --release --manifest-path config-tui/Cargo.toml" >&2
     exit 1
