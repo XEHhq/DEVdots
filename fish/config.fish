@@ -131,6 +131,14 @@ if test -f /etc/arch-release
                         else
                             echo "quick-shelf is not installed. Run 'dev shelf fetch'."
                         end
+                    case config
+                        if type -q qs
+                            qs config
+                        else if test -x "$HOME/.local/bin/qs"
+                            "$HOME/.local/bin/qs" config
+                        else
+                            echo "qs container is not installed. Run 'dev setup'."
+                        end
                     case homescreen desktop
                         if type -q quick-shelf
                             quick-shelf --homescreen &
@@ -316,7 +324,7 @@ if test -f /etc/arch-release
     alias dev-shelf-toggle='dev shelf toggle'
     alias dev-shelf-ratio='dev shelf ratio'
     alias dev-shelf-view='dev shelf view'
-    alias qs='quick-shelf'
+    alias qs='qs'
 
     # DEVdots CLI shortcuts
     alias devdots-setup='devdots setup'
@@ -324,5 +332,6 @@ if test -f /etc/arch-release
     alias devdots-doctor='devdots doctor'
     alias devdots-theme='devdots theme'
     alias devdots-version='devdots version'
+    alias dev-shelf-config='dev shelf config'
 end
 

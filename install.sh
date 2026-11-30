@@ -515,43 +515,175 @@ install_cargo_tools() {
 # var to pin a specific release or point at a private mirror.
 CONFIG_TUI_RELEASE="${CONFIG_TUI_RELEASE:-config-tui-dev}"
 CONFIG_TUI_BIN="quick-shelf"
-CONFIG_TUI_URL="https://github.com/${CONFIG_TUI_GITHUB_ORG:-bitzzzdev}/DEVdots/releases/download/${CONFIG_TUI_RELEASE}/${CONFIG_TUI_BIN}-x86_64-unknown-linux-gnu"
+CONFIG_TUI_GITHUB_ORG="${CONFIG_TUI_GITHUB_ORG:-bitzzzdev}"
+CONFIG_TUI_GITHUB_REPO="${CONFIG_TUI_GITHUB_REPO:-DEVdots}"
 
+# Detect the git branch and map it to the appropriate release tag.
+# dev      -> config-tui-dev   (latest dev build)
+# pre-prod -> config-tui-dev   (staging, same dev channel until separate tag)
+# matugenExtended -> config-tui-dev (prod channel, same latest for now)
+detect_config_tui_tag() {
+	local branch
+	branch="$(git -C "$DOTFILES_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo dev)"
+	case "$branch" in
+		dev)           echo "config-tui-dev" ;;
+		pre-prod)      echo "config-tui-dev" ;;
+		matugenExtended) echo "config-tui-dev" ;;
+		*)             echo "config-tui-dev" ;;
+	esac
+}
+
+# Detect whether the GitHub repo is public or private.
+# Uses the unauthenticated GitHub API; falls back to "public" on any error.
+detect_repo_visibility() {
+	if ! curl -sf "https://api.github.com/repos/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}" 2>/dev/null | grep -q '"private":true'; then
+		echo "public"
+	else
+		echo "private"
+	fi
+}
+
+# Download the quick-shelf binary using the method appropriate for repo visibility:
+#   public  -> plain curl/https to github.com releases (no auth)
+#   private -> gh CLI (authenticated download)
+install_quick_shelf() {
+	local tag visibility url
+	tag="$(detect_config_tui_tag)"
+	visibility="$(detect_repo_visibility)"
+
+	if command -v quick-shelf &>/dev/null; then
+		ok "quick-shelf already installed"
+		return 0
+	fi
+
+	mkdir -p "$HOME/.local/bin"
+
+	if [ "$visibility" = "private" ]; then
+		# Private repo: use gh CLI (requires authentication).
+		if ! command -v gh &>/dev/null; then
+			warn "gh CLI not found - cannot download from private repo."
+			warn "  Install gh: https://cli.github.com/"
+			return 1
+		fi
+		log "Downloading quick-shelf from private GitHub release ${tag}..."
+		if gh release download "${tag}" \
+				-R "${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}" \
+				-p "quick-shelf-x86_64-unknown-linux-gnu" \
+				-O "$HOME/.local/bin/quick-shelf" 2>/dev/null || \
+		   gh release download "${tag}" \
+				-R "${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}" \
+				-p "quick-shelf" \
+				-O "$HOME/.local/bin/quick-shelf" 2>/dev/null; then
+			:
+		else
+			warn "gh release download failed for tag ${tag}."
+			return 1
+		fi
+	else
+		# Public repo: plain HTTPS via curl (or wget fallback), no auth needed.
+		url="https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/download/${tag}/quick-shelf-x86_64-unknown-linux-gnu"
+		log "Downloading quick-shelf from public GitHub release ${tag}..."
+		if command -v curl &>/dev/null; then
+			if ! curl -fL --retry 3 --connect-timeout 10 \
+			           -o "$HOME/.local/bin/quick-shelf" \
+			           "${url}" 2>/dev/null; then
+				# Fallback to "latest" release if the tag asset is missing.
+				curl -fL --retry 3 --connect-timeout 10 \
+					-o "$HOME/.local/bin/quick-shelf" \
+					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null || \
+				return 1
+			fi
+		elif command -v wget &>/dev/null; then
+			if ! wget -q --tries=3 --connect-timeout=10 \
+			           -O "$HOME/.local/bin/quick-shelf" \
+			           "${url}" 2>/dev/null; then
+				wget -q --tries=3 --connect-timeout=10 \
+					-O "$HOME/.local/bin/quick-shelf" \
+					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null || \
+				return 1
+			fi
+		else
+			warn "Neither curl nor wget found - cannot download quick-shelf."
+			return 1
+		fi
+	fi
+
+	if [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+		chmod +x "$HOME/.local/bin/quick-shelf"
+		ok "quick-shelf installed to ~/.local/bin/quick-shelf (${visibility} repo, tag ${tag})"
+		return 0
+	fi
+
+	warn "Could not download quick-shelf binary from GitHub Releases."
+	warn "  Build it from source: cargo build --release --manifest-path config-tui/Cargo.toml"
+	warn "  Then copy config-tui/target/release/quick-shelf to ~/.local/bin/"
+	return 1
+}
+
+# qs is a customizable container that runs quick-shelf as shelf or config TUI.
+# Default mode is "shelf" (toggle popup). Override with QS_MODE env var:
+#   export QS_MODE=config   # make 'qs' open the config TUI by default
+#   export QS_MODE=shelf    # make 'qs' toggle the shelf by default
+install_qs_container() {
+	local qs_bin="$HOME/.local/bin/qs"
+	mkdir -p "$HOME/.local/bin"
+
+	cat > "$qs_bin" <<'QSEOF'
+#!/bin/bash
+# qs - Quick Shelf container for DEVdots
+#
+# Usage:
+#   qs              - Run in default mode (set by QS_MODE, default: shelf)
+#   qs config       - Open the DEVdots config TUI (wallpaper fill/fit,
+#                     animations/speed, UI opacity, cache daemon)
+#   qs shelf        - Toggle the Quick Shelf popup window
+#   qs tui          - Launch the Quick Shelf terminal shelf directly
+#   qs status       - Print Waybar-compatible status JSON
+#   qs help         - Show this help
+#
+# Customize behavior by setting QS_MODE in your shell profile:
+#   export QS_MODE=config   # 'qs' opens the config TUI by default
+#   export QS_MODE=shelf    # 'qs' toggles the shelf by default (default)
+
+MODE="${QS_MODE:-shelf}"
+
+case "${1:-$MODE}" in
+	config|--config)
+		exec quick-shelf --config
+		;;
+	shelf|--shelf|toggle|--toggle|"")
+		exec quick-shelf --toggle
+		;;
+	tui|--tui)
+		exec quick-shelf --tui
+		;;
+	status|--status)
+		exec quick-shelf --status
+		;;
+	help|--help|-h)
+		echo "Usage: qs [shelf|config|tui|status|help]"
+		echo "  shelf   - Toggle shelf popup (default)"
+		echo "  config  - Open DEVdots config TUI"
+		echo "  tui     - Launch terminal shelf"
+		echo "  status  - Check quick-shelf status"
+		echo ""
+		echo "Set QS_MODE environment variable to change default:"
+		echo "  export QS_MODE=config   # make 'qs' open config TUI by default"
+		echo "  export QS_MODE=shelf    # make 'qs' toggle shelf by default"
+		exit 0
+		;;
+	*)
+		exec quick-shelf "$@"
+		;;
+esac
+QSEOF
+	chmod +x "$qs_bin"
+	ok "qs container installed to ~/.local/bin/qs (default mode: ${MODE})"
+}
+
+# Legacy name kept for callers that still reference install_config_tui.
 install_config_tui() {
-    # The config TUI (Quick Shelf) is distributed as a prebuilt binary from
-    # GitHub Releases. It is built and tested exclusively in GitHub Actions CI;
-    # we never build it on the user's device.
-    if command -v quick-shelf &>/dev/null; then
-        ok "quick-shelf already installed"
-        return
-    fi
-
-    log "Downloading config TUI binary (Quick Shelf) from GitHub Releases..."
-    log "  ${CONFIG_TUI_URL}"
-
-    mkdir -p "$HOME/.local/bin"
-    if command -v curl &>/dev/null; then
-        if curl -fL --retry 3 --connect-timeout 10 \
-               -o "$HOME/.local/bin/quick-shelf" \
-               "$CONFIG_TUI_URL" 2>/dev/null; then
-            chmod +x "$HOME/.local/bin/quick-shelf"
-            ok "config TUI installed to ~/.local/bin/quick-shelf"
-            return
-        fi
-    elif command -v wget &>/dev/null; then
-        if wget -q --tries=3 --connect-timeout=10 \
-               -O "$HOME/.local/bin/quick-shelf" \
-               "$CONFIG_TUI_URL" 2>/dev/null; then
-            chmod +x "$HOME/.local/bin/quick-shelf"
-            ok "config TUI installed to ~/.local/bin/quick-shelf"
-            return
-        fi
-    fi
-
-    warn "Could not download config TUI binary from GitHub Releases."
-    warn "  URL: ${CONFIG_TUI_URL}"
-    warn "  Build it from source in CI, or run: cargo build --release --manifest-path config-tui/Cargo.toml"
-    warn "  Then copy config-tui/target/release/quick-shelf to ~/.local/bin/"
+	install_quick_shelf "$@"
 }
 
 verify_critical_tools() {
@@ -734,6 +866,7 @@ if ! $SKIP_DEPS; then
 fi
 
 install_config_tui
+install_qs_container
 
 # Force dark theme for GTK4 apps (Nautilus, etc.)
 if command -v gsettings &>/dev/null; then

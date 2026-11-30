@@ -26,8 +26,9 @@ Commands:
   version               Print the checked-out commit and branch
   theme                 Open the Rofi theme selector (SUPER+ALT+T)
   config                Open the DEVdots config TUI (wallpaper fill/fit,
-                        animations/speed, dynamic theming). Requires the
-                        quick-shelf binary from GitHub Releases.
+                        animations/speed, dynamic theming). Runs `qs config`
+                        which requires the quick-shelf binary from GitHub
+                        Releases.
 
 DEVdots only supports Arch Linux and Arch-based distributions.
 EOF
@@ -38,11 +39,15 @@ cmd_setup() {
 }
 
 cmd_config() {
+    if command -v qs > /dev/null; then
+        exec qs config
+    fi
     if command -v quick-shelf > /dev/null; then
         exec quick-shelf --config
     fi
     local candidate
-    for candidate in "$HOME/.local/bin/quick-shelf" \
+    for candidate in "$HOME/.local/bin/qs" \
+                     "$HOME/.local/bin/quick-shelf" \
                      "$REPO_DIR/config-tui/target/release/quick-shelf"; do
         if [ -x "$candidate" ]; then
             exec "$candidate" --config
