@@ -921,8 +921,9 @@ verify_theme_outputs
 if pgrep -x waybar > /dev/null 2>&1; then
     log "Restarting waybar..."
     pkill -x waybar 2>/dev/null || true
-    sleep 0.3
-    waybar &>/dev/null &
+    sleep 0.5
+    nohup waybar &>/dev/null &
+    disown 2>/dev/null || true
 fi
 if pgrep -x swaync > /dev/null 2>&1; then
     log "Reloading swaync config..."
