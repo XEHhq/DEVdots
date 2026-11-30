@@ -274,7 +274,7 @@ install_scripts() {
 
 make_executable() {
     for d in "$CONFIG_DIR/waybar/scripts" "$CONFIG_DIR/rofi/scripts" "$CONFIG_DIR/matugen"; do
-        for s in "$d"/*.sh; do
+        for s in "$d"/*.sh "$d"/*.fish; do
             chmod +x "$s" 2>/dev/null || true
         done
     done

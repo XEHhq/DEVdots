@@ -1,26 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ============================================================
 # DEVdots Config TUI - Bash TUI running inside kitty
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
-# Runs in a 1:1 kitty window with mouse support
 # ============================================================
 set -euo pipefail
-
-# --- Color palette (DEVdots theme colors) ---
-# Background
-BG='\e[48;2;22;13;17m'      # #160d11 - dark background
-# Foreground
-FG='\e[38;2;248;228;223m'    # #f8e4df - light text
-# Accent (primary)
-ACC='\e[38;2;212;100;120m'   # #d46478 - primary accent
-# Muted (secondary text)
-MUT='\e[38;2;212;168;162m'   # #d4a8a2 - muted text
-# Selected (highlight)
-SEL='\e[48;2;53;24;44m\e[38;2;248;228;223m' # #35182c bg, #f8e4df fg
-# Reset
-RST='\e[0m'
-# Bold
-BOLD='\e[1m'
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 
@@ -50,317 +33,300 @@ enabled = true
 EOF
 fi
 
-# Helper: get current value from settings.toml
+# --- ANSI color palette (DEVdots theme) ---
+ESC=$'\e'
+BG="${ESC}[48;2;22;13;17m"      # #160d11 - background
+FG="${ESC}[38;2;248;228;223m"    # #f8e4df - text
+ACC="${ESC}[38;2;212;100;120m"   # #d46478 - accent
+MUT="${ESC}[38;2;212;168;162m"   # #d4a8a2 - muted
+SEL_BG="${ESC}[48;2;53;24;44m"   # #35182c - selected bg
+SEL_FG="${ESC}[38;2;248;228;223m" # #f8e4df - selected fg
+RST="${ESC}[0m"
+BOLD="${ESC}[1m"
+HIDE="${ESC}[?25l"
+SHOW="${ESC}[?25h"
+CLEAR="${ESC}[2J"
+HOME="${ESC}[H"
+
+# Mouse protocol
+MOUSE_ON="${ESC}[?1000h"
+MOUSE_OFF="${ESC}[?1000l"
+
+# --- Settings state ---
+declare -A SETTINGS_MAP
+
+load_settings() {
+    SETTINGS_MAP["wallpaper.fill_mode"]="$(get_val fill_mode)"
+    SETTINGS_MAP["wallpaper.transition_type"]="$(get_val transition_type)"
+    SETTINGS_MAP["wallpaper.transition_duration"]="$(get_val transition_duration)"
+    SETTINGS_MAP["animations.enabled"]="$(get_val animations.enabled)"
+    SETTINGS_MAP["animations.speed"]="$(get_val animations.speed)"
+    SETTINGS_MAP["animations.window_animations"]="$(get_val animations.window_animations)"
+    SETTINGS_MAP["animations.border_animation"]="$(get_val animations.border_animation)"
+    SETTINGS_MAP["animations.workspace_animation"]="$(get_val animations.workspace_animation)"
+    SETTINGS_MAP["ui.font_size"]="$(get_val ui.font_size)"
+    SETTINGS_MAP["ui.opacity"]="$(get_val ui.opacity)"
+    SETTINGS_MAP["cache_daemon.enabled"]="$(get_val cache_daemon.enabled)"
+}
+
 get_val() {
     local key="$1"
     grep -E "^${key} = " "$SETTINGS" 2>/dev/null | head -1 | sed -E "s/^${key} = //; s/^\"//; s/\"$//"
 }
 
-# Helper: set value in settings.toml
 set_val() {
     local key="$1" val="$2"
     sed -i "s/^${key} = .*/${key} = \"${val}\"/" "$SETTINGS"
 }
 
-# Helper: set boolean value
 set_bool() {
     local key="$1" val="$2"
     sed -i "s/^${key} = .*/${key} = ${val}/" "$SETTINGS"
 }
 
-# Clear screen and draw header
-draw_header() {
-    clear
-    echo -e "${ACC}${BOLD}═══════════════════════════════════════════${RST}"
-    echo -e "${ACC}${BOLD}           DEVdots Config TUI${RST}"
-    echo -e "${ACC}${BOLD}═══════════════════════════════════════════${RST}"
+# --- Menu items ---
+# Each item: key|label|setting_key|type|option1|option2|...
+MENU_ITEMS=(
+    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile"
+    "wallpaper.transition_type|Transition type|wallpaper.transition_type|cycle|grow|wipe|fade"
+    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10"
+    "animations.enabled|Animations enabled|animations.enabled|bool|true|false"
+    "animations.speed|Animation speed|animations.speed|cycle|slow|normal|fast"
+    "animations.window_animations|Window animations|animations.window_animations|bool|true|false"
+    "animations.border_animation|Border animation|animations.border_animation|bool|true|false"
+    "animations.workspace_animation|Workspace animation|animations.workspace_animation|bool|true|false"
+    "ui.font_size|UI font size|ui.font_size|number|6|8|10|12|14|16|18|20|22|24"
+    "ui.opacity|UI opacity|ui.opacity|number|0.2|0.3|0.4|0.5|0.6|0.7|0.8|0.9|1.0"
+    "cache_daemon.enabled|Cache daemon enabled|cache_daemon.enabled|bool|true|false"
+)
+
+NUM_ITEMS=${#MENU_ITEMS[@]}
+SELECTED=0
+
+get_item_key() {
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f1
+}
+
+get_item_label() {
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f2
+}
+
+get_item_setting() {
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f3
+}
+
+get_item_type() {
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f4
+}
+
+get_item_options() {
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f5-
+}
+
+get_current_value() {
+    local setting_key="$1"
+    echo "${SETTINGS_MAP[$setting_key]}"
+}
+
+set_current_value() {
+    local setting_key="$1" val="$2"
+    SETTINGS_MAP["$setting_key"]="$val"
+    save_settings
+}
+
+save_settings() {
+    for item in "${MENU_ITEMS[@]}"; do
+        local key
+        key="$(echo "$item" | cut -d'|' -f3)"
+        local skey
+        skey="$(echo "$item" | cut -d'|' -f3)"
+        local itype
+        itype="$(echo "$item" | cut -d'|' -f4)"
+        local val="${SETTINGS_MAP[$skey]}"
+        case "$itype" in
+            bool) set_bool "$skey" "$val" ;;
+            *)    set_val "$skey" "$val" ;;
+        esac
+    done
+}
+
+draw_item() {
+    local idx="$1"
+    local label
+    label="$(get_item_label "$idx")"
+    local skey
+    skey="$(get_item_setting "$idx")"
+    local value
+    value="$(get_current_value "$skey")"
+
+    if [ "$idx" -eq "$SELECTED" ]; then
+        echo -e "${SEL_BG}${SEL_FG}  > ${label}: ${value}  ${RST}"
+    else
+        echo -e "    ${FG}${label}:${MUT} ${value}${RST}"
+    fi
+}
+
+draw_screen() {
+    echo -e "${CLEAR}${HOME}"
+    echo -e "${ACC}${BOLD}╔════════════════════════════════════════════════╗${RST}"
+    echo -e "${ACC}${BOLD}║           DEVdots Config TUI           ║${RST}"
+    echo -e "${ACC}$BOLD╠═════════════════════════════════════════════════╣$RST"
+    echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
+    echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
     echo ""
-    echo -e "${FG}Settings file:${MUT} $SETTINGS${RST}"
+
+    local i
+    for ((i=0; i<NUM_ITEMS; i++)); do
+        draw_item "$i"
+    done
+
     echo ""
+    echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣${RST}"
+    echo -e "${ACC}${BOLD}║${RST} ${FG}Controls:${MUT} ↑↓ Navigate  ${FG}Enter${MUT} Select/Change  ${FG}q${MUT} Quit${RST}"
+    echo -e "${ACC}${BOLD}╚════════════════════════════════════════════════╝${RST}"
 }
 
-# Main menu
-main_menu() {
-    local choice
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}Main Menu:${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} ${FG}Wallpaper fill mode${MUT} ($(get_val fill_mode))${RST}"
-        echo -e "  ${SEL}2)${RST} ${FG}Transition type${MUT} ($(get_val transition_type))${RST}"
-        echo -e "  ${SEL}3)${RST} ${FG}Transition duration (sec)${MUT} ($(get_val transition_duration))${RST}"
-        echo -e "  ${SEL}4)${RST} ${FG}Animations enabled${MUT} ($(get_val animations.enabled))${RST}"
-        echo -e "  ${SEL}5)${RST} ${FG}Animation speed${MUT} ($(get_val animations.speed))${RST}"
-        echo -e "  ${SEL}6)${RST} ${FG}Window animations${MUT} ($(get_val animations.window_animations))${RST}"
-        echo -e "  ${SEL}7)${RST} ${FG}Border animation${MUT} ($(get_val animations.border_animation))${RST}"
-        echo -e "  ${SEL}8)${RST} ${FG}Workspace animation${MUT} ($(get_val animations.workspace_animation))${RST}"
-        echo -e "  ${SEL}9)${RST} ${FG}UI font size${MUT} ($(get_val ui.font_size))${RST}"
-        echo -e "  ${SEL}10)${RST} ${FG}UI opacity${MUT} ($(get_val ui.opacity))${RST}"
-        echo -e "  ${SEL}11)${RST} ${FG}Cache daemon enabled${MUT} ($(get_val cache_daemon.enabled))${RST}"
-        echo -e "  ${SEL}12)${RST} ${FG}Save & reload theme${RST}"
-        echo -e "  ${SEL}13)${RST} ${FG}Edit settings.toml manually${RST}"
-        echo -e "  ${SEL}q)${RST} ${FG}Quit${RST}"
-        echo ""
-        echo -e "${MUT}Use number keys or mouse click on option. Press q to quit.${RST}"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
+# --- Mouse handling ---
+# Mouse events come as ESC [ M <cb> <cx> <cy>
+# cb: 32 = left click release, 35 = left click press
 
-        case "$choice" in
-            1)
-                submenu_wallpaper_fill_mode
+handle_mouse() {
+    local cb cx cy
+    cb=$(printf '%d' "'${1:0:1}")
+    cx=$(printf '%d' "'${1:1:1}")
+    cy=$(printf '%d' "'${1:2:1}")
+
+    # Only left click press
+    [ "$cb" -ne 35 ] && return
+
+    # Convert to 0-based
+    cx=$((cx - 33))
+    cy=$((cy - 33))
+
+    # Menu items start at row 6
+    local item_row
+    item_row=$((cy - 6))
+    if [ "$item_row" -ge 0 ] && [ "$item_row" -lt "$NUM_ITEMS" ]; then
+        SELECTED="$item_row"
+        local skey
+        skey="$(get_item_setting "$SELECTED")"
+        local itype
+        itype="$(get_item_type "$SELECTED")"
+
+        case "$itype" in
+            bool)
+                local cur
+                cur="$(get_current_value "$skey")"
+                if [ "$cur" = "true" ]; then
+                    set_bool "$skey" "false"
+                else
+                    set_bool "$skey" "true"
+                fi
                 ;;
-            2)
-                submenu_transition_type
-                ;;
-            3)
-                submenu_transition_duration
-                ;;
-            4)
-                toggle_bool "animations.enabled" "Animations enabled"
-                ;;
-            5)
-                submenu_animation_speed
-                ;;
-            6)
-                toggle_bool "animations.window_animations" "Window animations"
-                ;;
-            7)
-                toggle_bool "animations.border_animation" "Border animation"
-                ;;
-            8)
-                toggle_bool "animations.workspace_animation" "Workspace animation"
-                ;;
-            9)
-                submenu_font_size
-                ;;
-            10)
-                submenu_opacity
-                ;;
-            11)
-                toggle_bool "cache_daemon.enabled" "Cache daemon enabled"
-                ;;
-            12)
-                save_and_reload
-                ;;
-            13)
-                edit_settings_manual
-                ;;
-            q|Q)
-                echo -e "${FG}Goodbye!${RST}"
-                exit 0
-                ;;
-            *)
-                echo -e "${ACC}Invalid choice. Press Enter to continue.${RST}"
-                read -r
+            cycle|number)
+                local opts
+                opts="$(get_item_options "$SELECTED")"
+                local -a opt_arr
+                read -ra opt_arr <<< "$opts"
+                local cur_val
+                cur_val="$(get_current_value "$skey")"
+                local found=-1
+                local j
+                for ((j=0; j<${#opt_arr[@]}; j++)); do
+                    if [ "${opt_arr[$j]}" = "$cur_val" ]; then
+                        found=$j
+                        break
+                    fi
+                done
+                if [ "$found" -ge 0 ]; then
+                    local next
+                    next=$(( (found + 1) % ${#opt_arr[@]} ))
+                    set_current_value "$skey" "${opt_arr[$next]}"
+                fi
                 ;;
         esac
-    done
-}
-
-# ---- Submenus ----
-
-submenu_wallpaper_fill_mode() {
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}Wallpaper Fill Mode${RST}"
-        echo -e "${MUT}Current: $(get_val fill_mode)${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} fill"
-        echo -e "  ${SEL}2)${RST} fit"
-        echo -e "  ${SEL}3)${RST} stretch"
-        echo -e "  ${SEL}4)${RST} center"
-        echo -e "  ${SEL}5)${RST} tile"
-        echo -e "  ${SEL}b)${RST} Back"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
-        case "$choice" in
-            1) set_val fill_mode "fill" ;;
-            2) set_val fill_mode "fit" ;;
-            3) set_val fill_mode "stretch" ;;
-            4) set_val fill_mode "center" ;;
-            5) set_val fill_mode "tile" ;;
-            b|B) return ;;
-            *) echo -e "${ACC}Invalid choice.${RST}"; sleep 0.5 ;;
-        esac
-    done
-}
-
-submenu_transition_type() {
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}Transition Type${RST}"
-        echo -e "${MUT}Current: $(get_val transition_type)${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} grow"
-        echo -e "  ${SEL}2)${RST} wipe"
-        echo -e "  ${SEL}3)${RST} fade"
-        echo -e "  ${SEL}b)${RST} Back"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
-        case "$choice" in
-            1) set_val transition_type "grow" ;;
-            2) set_val transition_type "wipe" ;;
-            3) set_val transition_type "fade" ;;
-            b|B) return ;;
-            *) echo -e "${ACC}Invalid choice.${RST}"; sleep 0.5 ;;
-        esac
-    done
-}
-
-submenu_transition_duration() {
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}Transition Duration${RST}"
-        echo -e "${MUT}Current: $(get_val transition_duration) sec${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} 1s"
-        echo -e "  ${SEL}2)${RST} 2s"
-        echo -e "  ${SEL}3)${RST} 3s"
-        echo -e "  ${SEL}4)${RST} 4s"
-        echo -e "  ${SEL}5)${RST} 5s"
-        echo -e "  ${SEL}b)${RST} Back"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
-        case "$choice" in
-            1) set_val transition_duration "1" ;;
-            2) set_val transition_duration "2" ;;
-            3) set_val transition_duration "3" ;;
-            4) set_val transition_duration "4" ;;
-            5) set_val transition_duration "5" ;;
-            b|B) return ;;
-            *) echo -e "${ACC}Invalid choice.${RST}"; sleep 0.5 ;;
-        esac
-    done
-}
-
-submenu_animation_speed() {
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}Animation Speed${RST}"
-        echo -e "${MUT}Current: $(get_val animations.speed)${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} slow"
-        echo -e "  ${SEL}2)${RST} normal"
-        echo -e "  ${SEL}3)${RST} fast"
-        echo -e "  ${SEL}b)${RST} Back"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
-        case "$choice" in
-            1) set_val animations.speed "slow" ;;
-            2) set_val animations.speed "normal" ;;
-            3) set_val animations.speed "fast" ;;
-            b|B) return ;;
-            *) echo -e "${ACC}Invalid choice.${RST}"; sleep 0.5 ;;
-        esac
-    done
-}
-
-submenu_font_size() {
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}UI Font Size${RST}"
-        echo -e "${MUT}Current: $(get_val ui.font_size)${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} 6pt"
-        echo -e "  ${SEL}2)${RST} 8pt"
-        echo -e "  ${SEL}3)${RST} 10pt"
-        echo -e "  ${SEL}4)${RST} 12pt"
-        echo -e "  ${SEL}5)${RST} 14pt"
-        echo -e "  ${SEL}6)${RST} 16pt"
-        echo -e "  ${SEL}7)${RST} 18pt"
-        echo -e "  ${SEL}8)${RST} 20pt"
-        echo -e "  ${SEL}b)${RST} Back"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
-        case "$choice" in
-            1) sed -i "s/^font_size = .*/font_size = 6/" "$SETTINGS" ;;
-            2) sed -i "s/^font_size = .*/font_size = 8/" "$SETTINGS" ;;
-            3) sed -i "s/^font_size = .*/font_size = 10/" "$SETTINGS" ;;
-            4) sed -i "s/^font_size = .*/font_size = 12/" "$SETTINGS" ;;
-            5) sed -i "s/^font_size = .*/font_size = 14/" "$SETTINGS" ;;
-            6) sed -i "s/^font_size = .*/font_size = 16/" "$SETTINGS" ;;
-            7) sed -i "s/^font_size = .*/font_size = 18/" "$SETTINGS" ;;
-            8) sed -i "s/^font_size = .*/font_size = 20/" "$SETTINGS" ;;
-            b|B) return ;;
-            *) echo -e "${ACC}Invalid choice.${RST}"; sleep 0.5 ;;
-        esac
-    done
-}
-
-submenu_opacity() {
-    while true; do
-        draw_header
-        echo -e "${ACC}${BOLD}UI Opacity${RST}"
-        echo -e "${MUT}Current: $(get_val ui.opacity)${RST}"
-        echo ""
-        echo -e "  ${SEL}1)${RST} 0.2"
-        echo -e "  ${SEL}2)${RST} 0.3"
-        echo -e "  ${SEL}3)${RST} 0.4"
-        echo -e "  ${SEL}4)${RST} 0.5"
-        echo -e "  ${SEL}5)${RST} 0.6"
-        echo -e "  ${SEL}6)${RST} 0.7"
-        echo -e "  ${SEL}7)${RST} 0.8"
-        echo -e "  ${SEL}8)${RST} 0.9"
-        echo -e "  ${SEL}9)${RST} 1.0"
-        echo -e "  ${SEL}b)${RST} Back"
-        echo ""
-        echo -ne "${ACC}Choice:${RST} "
-        read -r choice
-        case "$choice" in
-            1) sed -i "s/^opacity = .*/opacity = 0.2/" "$SETTINGS" ;;
-            2) sed -i "s/^opacity = .*/opacity = 0.3/" "$SETTINGS" ;;
-            3) sed -i "s/^opacity = .*/opacity = 0.4/" "$SETTINGS" ;;
-            4) sed -i "s/^opacity = .*/opacity = 0.5/" "$SETTINGS" ;;
-            5) sed -i "s/^opacity = .*/opacity = 0.6/" "$SETTINGS" ;;
-            6) sed -i "s/^opacity = .*/opacity = 0.7/" "$SETTINGS" ;;
-            7) sed -i "s/^opacity = .*/opacity = 0.8/" "$SETTINGS" ;;
-            8) sed -i "s/^opacity = .*/opacity = 0.9/" "$SETTINGS" ;;
-            9) sed -i "s/^opacity = .*/opacity = 1.0/" "$SETTINGS" ;;
-            b|B) return ;;
-            *) echo -e "${ACC}Invalid choice.${RST}"; sleep 0.5 ;;
-        esac
-    done
-}
-
-toggle_bool() {
-    local key="$1" label="$2"
-    local cur
-    cur=$(get_val "$key")
-    if [ "$cur" = "true" ]; then
-        set_bool "$key" "false"
-    else
-        set_bool "$key" "true"
     fi
 }
 
-save_and_reload() {
-    if [ -x ~/.config/matugen/reload-theme.sh ]; then
-        ~/.config/matugen/reload-theme.sh
-        notify-send -a "DEVdots" "Theme reloaded from new settings" 2>/dev/null || true
-    else
-        notify-send -a "DEVdots" "Settings saved. Run reload-theme.sh manually." 2>/dev/null || true
-    fi
+# --- Main loop ---
+run_tui() {
+    load_settings
+    echo -e "${HIDE}${MOUSE_ON}"
+
+    while true; do
+        draw_screen
+
+        # Read input
+        read -rsn1 key 2>/dev/null
+
+        if [ "$key" = $'\e' ]; then
+            read -rsn1 key2 2>/dev/null
+            if [ "$key2" = '[' ]; then
+                read -rsn1 key3 2>/dev/null
+                case "$key3" in
+                    A) # Up
+                        SELECTED=$(( (SELECTED - 1 + NUM_ITEMS) % NUM_ITEMS ))
+                        ;;
+                    B) # Down
+                        SELECTED=$(( (SELECTED + 1) % NUM_ITEMS ))
+                        ;;
+                    M) # Mouse event
+                        read -rsn3 mouse_data 2>/dev/null
+                        handle_mouse "$mouse_data"
+                        ;;
+                esac
+            fi
+        elif [ "$key" = '' ]; then
+            # Enter key
+            local skey
+            skey="$(get_item_setting "$SELECTED")"
+            local itype
+            itype="$(get_item_type "$SELECTED")"
+
+            case "$itype" in
+                bool)
+                    local cur
+                    cur="$(get_current_value "$skey")"
+                    if [ "$cur" = "true" ]; then
+                        set_bool "$skey" "false"
+                    else
+                        set_bool "$skey" "true"
+                    fi
+                    ;;
+                cycle|number)
+                    local opts
+                    opts="$(get_item_options "$SELECTED")"
+                    local -a opt_arr
+                    read -ra opt_arr <<< "$opts"
+                    local cur_val
+                    cur_val="$(get_current_value "$skey")"
+                    local found=-1
+                    local j
+                    for ((j=0; j<${#opt_arr[@]}; j++)); do
+                        if [ "${opt_arr[$j]}" = "$cur_val" ]; then
+                            found=$j
+                            break
+                        fi
+                    done
+                    if [ "$found" -ge 0 ]; then
+                        local next
+                        next=$(( (found + 1) % ${#opt_arr[@]} ))
+                        set_current_value "$skey" "${opt_arr[$next]}"
+                    fi
+                    ;;
+            esac
+        elif [ "$key" = 'q' ] || [ "$key" = 'Q' ]; then
+            break
+        fi
+    done
+
+    echo -e "${SHOW}${MOUSE_OFF}${RST}${CLEAR}${HOME}"
+    echo -e "${FG}Settings saved.${RST}"
 }
 
-edit_settings_manual() {
-    if command -v kitty >/dev/null 2>&1; then
-        kitty -e vim "$SETTINGS" 2>/dev/null ||
-        kitty -e nano "$SETTINGS" 2>/dev/null ||
-        kitty -e vi "$SETTINGS" 2>/dev/null
-    elif command -v nano >/dev/null 2>&1; then
-        nano "$SETTINGS"
-    elif command -v vim >/dev/null 2>&1; then
-        vim "$SETTINGS"
-    else
-        vi "$SETTINGS"
-    fi
-}
-
-# Run
-main_menu
+run_tui
