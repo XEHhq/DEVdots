@@ -533,23 +533,13 @@ detect_config_tui_tag() {
 	esac
 }
 
-# Detect whether the GitHub repo is public or private.
-# Uses the unauthenticated GitHub API; falls back to "public" on any error.
-detect_repo_visibility() {
-	if ! curl -sf "https://api.github.com/repos/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}" 2>/dev/null | grep -q '"private":true'; then
-		echo "public"
-	else
-		echo "private"
-	fi
-}
-
-# Download the quick-shelf binary using the method appropriate for repo visibility:
-#   public  -> plain curl/https to github.com releases (no auth)
-#   private -> gh CLI (authenticated download)
+# Download the quick-shelf binary using smart multi-repo detection:
+#   1. Try xehhq/DEVdots first, then bitzzzdev/DEVdots
+#   2. For each repo: plain HTTPS/curl first (public), gh CLI if private
 install_quick_shelf() {
-	local tag visibility url
+	local tag repo visibility asset
 	tag="$(detect_config_tui_tag)"
-	visibility="$(detect_repo_visibility)"
+	asset="quick-shelf-x86_64-unknown-linux-gnu"
 
 	if command -v quick-shelf &>/dev/null; then
 		ok "quick-shelf already installed"
@@ -558,71 +548,93 @@ install_quick_shelf() {
 
 	mkdir -p "$HOME/.local/bin"
 
-	if [ "$visibility" = "private" ]; then
-		# Private repo: use gh CLI (requires authentication).
-		if ! command -v gh &>/dev/null; then
-			warn "gh CLI not found - cannot download from private repo."
-			warn "  Install gh: https://cli.github.com/"
-			return 1
-		fi
-		log "Downloading quick-shelf from private GitHub release ${tag}..."
-		if gh release download "${tag}" \
-				-R "${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}" \
-				-p "quick-shelf-x86_64-unknown-linux-gnu" \
-				-O "$HOME/.local/bin/quick-shelf" 2>/dev/null || \
-		   gh release download "${tag}" \
-				-R "${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}" \
-				-p "quick-shelf" \
-				-O "$HOME/.local/bin/quick-shelf" 2>/dev/null; then
-			:
-		else
-			warn "gh release download failed for tag ${tag}."
-			warn "  Continue without quick-shelf - install manually later."
-			return 0
-		fi
-	else
-		# Public repo: plain HTTPS via curl (or wget fallback), no auth needed.
-		url="https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/download/${tag}/quick-shelf-x86_64-unknown-linux-gnu"
-		log "Downloading quick-shelf from public GitHub release ${tag}..."
-		if command -v curl &>/dev/null; then
-			if ! curl -fL --retry 3 --connect-timeout 10 \
-			           -o "$HOME/.local/bin/quick-shelf" \
-			           "${url}" 2>/dev/null; then
-				# Fallback to "latest" release if the tag asset is missing.
-				if ! curl -fL --retry 3 --connect-timeout 10 \
-					-o "$HOME/.local/bin/quick-shelf" \
-					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null; then
-					warn "  Continue without quick-shelf - install manually later."
-					return 0
-				fi
+	# Candidate repos in priority order.
+	local repos=(
+		"xehhq/DEVdots"
+		"bitzzzdev/DEVdots"
+	)
+
+	for repo in "${repos[@]}"; do
+		visibility="$(detect_repo_visibility_for "$repo")"
+
+		if [ "$visibility" = "private" ]; then
+			# Private repo: use gh CLI (requires authentication).
+			if ! command -v gh &>/dev/null; then
+				warn "gh CLI not found - cannot download from private repo $repo."
+				warn "  Install gh: https://cli.github.com/"
+				continue
 			fi
-		elif command -v wget &>/dev/null; then
-			if ! wget -q --tries=3 --connect-timeout=10 \
-			           -O "$HOME/.local/bin/quick-shelf" \
-			           "${url}" 2>/dev/null; then
-				if ! wget -q --tries=3 --connect-timeout=10 \
-					-O "$HOME/.local/bin/quick-shelf" \
-					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null; then
-					warn "  Continue without quick-shelf - install manually later."
-					return 0
-				fi
+			log "Downloading quick-shelf from private GitHub release $repo/${tag}..."
+			if gh release download "${tag}" \
+					-R "$repo" \
+					-p "$asset" \
+					-O "$HOME/.local/bin/quick-shelf" 2>/dev/null || \
+			   gh release download "${tag}" \
+					-R "$repo" \
+					-p "quick-shelf" \
+					-O "$HOME/.local/bin/quick-shelf" 2>/dev/null; then
+				:
+			else
+				warn "gh release download failed for $repo/${tag}. Trying next repo..."
+				continue
 			fi
 		else
-			warn "Neither curl nor wget found - cannot download quick-shelf."
-			warn "  Continue without quick-shelf - install manually later."
+			# Public repo: plain HTTPS via curl/wget, no auth needed.
+			log "Downloading quick-shelf from public GitHub release $repo/${tag}..."
+			if try_https_download "$repo" "$tag" "$asset"; then
+				:
+			else
+				warn "HTTPS download failed for $repo/${tag}. Trying next repo..."
+				continue
+			fi
+		fi
+
+		# Download succeeded; verify and install.
+		if [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+			chmod +x "$HOME/.local/bin/quick-shelf"
+			ok "quick-shelf installed to ~/.local/bin/quick-shelf ($repo, tag ${tag})"
 			return 0
 		fi
-	fi
+	done
 
-	if [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
-		chmod +x "$HOME/.local/bin/quick-shelf"
-		ok "quick-shelf installed to ~/.local/bin/quick-shelf (${visibility} repo, tag ${tag})"
-		return 0
-	fi
-
-	warn "Could not download quick-shelf binary from GitHub Releases."
+	warn "Could not download quick-shelf binary from any configured repo."
+	warn "  Tried: xehhq/DEVdots, bitzzzdev/DEVdots"
 	warn "  Build it from source: cargo build --release --manifest-path config-tui/Cargo.toml"
 	warn "  Then copy config-tui/target/release/quick-shelf to ~/.local/bin/"
+	return 0
+}
+
+# Detect whether a specific GitHub repo is public or private.
+detect_repo_visibility_for() {
+	local repo="$1"
+	if ! curl -sf "https://api.github.com/repos/$repo" 2>/dev/null | grep -q '"private":true'; then
+		echo "public"
+	else
+		echo "private"
+	fi
+}
+
+# Try HTTPS download (tag then latest) for a specific repo/tag/asset.
+try_https_download() {
+	local repo="$1" tag="$2" asset="$3"
+	local url
+	for url in \
+		"https://github.com/$repo/releases/download/$tag/$asset" \
+		"https://github.com/$repo/releases/latest/download/$asset"; do
+		if command -v curl &>/dev/null; then
+			if curl -fL --retry 3 --connect-timeout 10 \
+			           -o "$HOME/.local/bin/quick-shelf" \
+			           "$url" 2>/dev/null && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+				return 0
+			fi
+		elif command -v wget &>/dev/null; then
+			if wget -q --tries=3 --connect-timeout=10 \
+			           -O "$HOME/.local/bin/quick-shelf" \
+			           "$url" 2>/dev/null && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+				return 0
+			fi
+		fi
+	done
 	return 1
 }
 

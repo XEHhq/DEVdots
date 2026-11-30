@@ -35,7 +35,17 @@ EOF
 }
 
 cmd_setup() {
-    exec "$REPO_DIR/install.sh" "$@"
+    local installer="$REPO_DIR/install.sh"
+    if [ ! -f "$installer" ]; then
+        # Symlink may point to an old clone location; fall back to CWD.
+        if [ -f "$PWD/install.sh" ]; then
+            installer="$PWD/install.sh"
+        else
+            echo "error: install.sh not found at $REPO_DIR or $PWD" >&2
+            exit 1
+        fi
+    fi
+    exec "$installer" "$@"
 }
 
 cmd_config() {
