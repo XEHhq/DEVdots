@@ -251,7 +251,7 @@ install_scripts() {
     local scripts_dir="$CONFIG_DIR/matugen"
     mkdir -p "$scripts_dir/templates"
 
-    for s in reload-theme.sh wallpaper-select.sh theme-selector.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh; do
+    for s in reload-theme.sh wallpaper-select.sh theme-selector.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh config-tui.sh shelf-tui.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 
@@ -656,35 +656,30 @@ install_qs_container() {
 #   qs config       - Open the DEVdots config TUI (wallpaper fill/fit,
 #                     animations/speed, UI opacity, cache daemon)
 #   qs shelf        - Toggle the Quick Shelf popup window
-#   qs tui          - Launch the Quick Shelf terminal shelf directly
-#   qs status       - Print Waybar-compatible status JSON
+#   qs tui          - Launch the Shelf terminal UI directly
 #   qs help         - Show this help
 #
 # Customize behavior by setting QS_MODE in your shell profile:
 #   export QS_MODE=config   # 'qs' opens the config TUI by default
-#   export QS_MODE=shelf    # 'qs' toggles the shelf by default (default)
+#   export QS_MODE=shelf    # 'qs' toggles the shelf by default
 
 MODE="${QS_MODE:-shelf}"
 
 case "${1:-$MODE}" in
 	config|--config)
-		exec quick-shelf --config
+		exec "$HOME/.config/matugen/config-tui.sh"
 		;;
 	shelf|--shelf|toggle|--toggle|"")
-		exec quick-shelf --toggle
+		exec "$HOME/.config/matugen/shelf-tui.sh"
 		;;
 	tui|--tui)
-		exec quick-shelf --tui
-		;;
-	status|--status)
-		exec quick-shelf --status
+		exec "$HOME/.config/matugen/shelf-tui.sh"
 		;;
 	help|--help|-h)
-		echo "Usage: qs [shelf|config|tui|status|help]"
+		echo "Usage: qs [shelf|config|tui|help]"
 		echo "  shelf   - Toggle shelf popup (default)"
 		echo "  config  - Open DEVdots config TUI"
 		echo "  tui     - Launch terminal shelf"
-		echo "  status  - Check quick-shelf status"
 		echo ""
 		echo "Set QS_MODE environment variable to change default:"
 		echo "  export QS_MODE=config   # make 'qs' open config TUI by default"
@@ -692,7 +687,7 @@ case "${1:-$MODE}" in
 		exit 0
 		;;
 	*)
-		exec quick-shelf "$@"
+		exec "$HOME/.config/matugen/shelf-tui.sh"
 		;;
 esac
 QSEOF
