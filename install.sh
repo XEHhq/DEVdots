@@ -577,7 +577,8 @@ install_quick_shelf() {
 			:
 		else
 			warn "gh release download failed for tag ${tag}."
-			return 1
+			warn "  Continue without quick-shelf - install manually later."
+			return 0
 		fi
 	else
 		# Public repo: plain HTTPS via curl (or wget fallback), no auth needed.
@@ -588,23 +589,28 @@ install_quick_shelf() {
 			           -o "$HOME/.local/bin/quick-shelf" \
 			           "${url}" 2>/dev/null; then
 				# Fallback to "latest" release if the tag asset is missing.
-				curl -fL --retry 3 --connect-timeout 10 \
+				if ! curl -fL --retry 3 --connect-timeout 10 \
 					-o "$HOME/.local/bin/quick-shelf" \
-					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null || \
-				return 1
+					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null; then
+					warn "  Continue without quick-shelf - install manually later."
+					return 0
+				fi
 			fi
 		elif command -v wget &>/dev/null; then
 			if ! wget -q --tries=3 --connect-timeout=10 \
 			           -O "$HOME/.local/bin/quick-shelf" \
 			           "${url}" 2>/dev/null; then
-				wget -q --tries=3 --connect-timeout=10 \
+				if ! wget -q --tries=3 --connect-timeout=10 \
 					-O "$HOME/.local/bin/quick-shelf" \
-					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null || \
-				return 1
+					"https://github.com/${CONFIG_TUI_GITHUB_ORG}/${CONFIG_TUI_GITHUB_REPO}/releases/latest/download/quick-shelf-x86_64-unknown-linux-gnu" 2>/dev/null; then
+					warn "  Continue without quick-shelf - install manually later."
+					return 0
+				fi
 			fi
 		else
 			warn "Neither curl nor wget found - cannot download quick-shelf."
-			return 1
+			warn "  Continue without quick-shelf - install manually later."
+			return 0
 		fi
 	fi
 
@@ -626,6 +632,7 @@ install_quick_shelf() {
 #   export QS_MODE=shelf    # make 'qs' toggle the shelf by default
 install_qs_container() {
 	local qs_bin="$HOME/.local/bin/qs"
+	local mode="${QS_MODE:-shelf}"
 	mkdir -p "$HOME/.local/bin"
 
 	cat > "$qs_bin" <<'QSEOF'
@@ -678,7 +685,7 @@ case "${1:-$MODE}" in
 esac
 QSEOF
 	chmod +x "$qs_bin"
-	ok "qs container installed to ~/.local/bin/qs (default mode: ${MODE})"
+	ok "qs container installed to ~/.local/bin/qs (default mode: ${mode})"
 }
 
 # Legacy name kept for callers that still reference install_config_tui.
