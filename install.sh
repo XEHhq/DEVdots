@@ -875,6 +875,15 @@ if command -v brightnessctl &>/dev/null; then
     fi
 fi
 
+# Set fish as default shell
+if command -v fish &>/dev/null; then
+    if [ "$(command -v fish)" != "$(getent passwd "$USER" | cut -d: -f7)" ]; then
+        log "Setting fish as default shell..."
+        chsh -s "$(command -v fish)" "$USER" 2>/dev/null || true
+        warn "Changed default shell to fish - log out and back in for it to take effect"
+    fi
+fi
+
 if ! $SKIP_DEPS; then
     install_cargo_tools
 fi
