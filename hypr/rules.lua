@@ -108,6 +108,14 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    name   = "float-config-tui",
+    match  = { class = "^devdots-config$" },
+    float  = true,
+    center = true,
+    size   = { 800, 500 },
+})
+
+hl.window_rule({
     name           = "suppress-maximize",
     match          = { class = ".*" },
     suppress_event = "maximize",

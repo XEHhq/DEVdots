@@ -3,7 +3,6 @@
 # DEVdots Config TUI - Bash TUI running inside kitty
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
 # ============================================================
-set -euo pipefail
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 
@@ -46,7 +45,7 @@ BOLD="${ESC}[1m"
 HIDE="${ESC}[?25l"
 SHOW="${ESC}[?25h"
 CLEAR="${ESC}[2J"
-HOME="${ESC}[H"
+HOME_CURSOR="${ESC}[H"
 
 # Mouse protocol
 MOUSE_ON="${ESC}[?1000h"
@@ -103,11 +102,6 @@ MENU_ITEMS=(
 NUM_ITEMS=${#MENU_ITEMS[@]}
 SELECTED=0
 
-get_item_key() {
-    local idx="$1"
-    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f1
-}
-
 get_item_label() {
     local idx="$1"
     echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f2
@@ -141,8 +135,6 @@ set_current_value() {
 
 save_settings() {
     for item in "${MENU_ITEMS[@]}"; do
-        local key
-        key="$(echo "$item" | cut -d'|' -f3)"
         local skey
         skey="$(echo "$item" | cut -d'|' -f3)"
         local itype
@@ -172,12 +164,12 @@ draw_item() {
 }
 
 draw_screen() {
-    echo -e "${CLEAR}${HOME}"
+    echo -e "${CLEAR}${HOME_CURSOR}"
     echo -e "${ACC}${BOLD}╔════════════════════════════════════════════════╗${RST}"
     echo -e "${ACC}${BOLD}║           DEVdots Config TUI           ║${RST}"
-    echo -e "${ACC}$BOLD╠═════════════════════════════════════════════════╣$RST"
-    echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
     echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
+    echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
+    echo -e "${ACC}$BOLD╠═════════════════════════════════════════════════╣$RST"
     echo ""
 
     local i
@@ -186,9 +178,9 @@ draw_screen() {
     done
 
     echo ""
-    echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣${RST}"
-    echo -e "${ACC}${BOLD}║${RST} ${FG}Controls:${MUT} ↑↓ Navigate  ${FG}Enter${MUT} Select/Change  ${FG}q${MUT} Quit${RST}"
-    echo -e "${ACC}${BOLD}╚════════════════════════════════════════════════╝${RST}"
+    echo -e "${ACC}$BOLD╠════════════════════════════════════════════════╣$RST"
+    echo -e "$ACC$BOLD║$RST $FG Controls:$MUT ↑↓ Navigate  $FG Enter$MUT Select/Change  $FG q$MUT Quit$RST"
+    echo -e "$ACC$BOLD╚════════════════════════════════════════════════╝$RST"
 }
 
 # --- Mouse handling ---
@@ -325,7 +317,7 @@ run_tui() {
         fi
     done
 
-    echo -e "${SHOW}${MOUSE_OFF}${RST}${CLEAR}${HOME}"
+    echo -e "${SHOW}${MOUSE_OFF}${RST}${CLEAR}${HOME_CURSOR}"
     echo -e "${FG}Settings saved.${RST}"
 }
 
