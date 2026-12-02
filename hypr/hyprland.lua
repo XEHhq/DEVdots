@@ -1,4 +1,5 @@
 require("variables")
+dofile("devdots.conf")
 require("defaults")
 require("monitors")
 require("input")
