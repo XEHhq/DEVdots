@@ -4,6 +4,7 @@
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
 # Writes hyprland variables to $XDG_CONFIG_HOME/hypr/devdots.conf
 # ============================================================
+set -euo pipefail
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 HYPR_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/devdots.conf"
@@ -35,29 +36,31 @@ enabled = true
 EOF
 fi
 
-# --- ANSI color palette ---
+# --- ANSI color palette (DEVdots theme) ---
 ESC=$'\e'
-BG="${ESC}[48;2;22;13;17m"
-FG="${ESC}[38;2;248;228;223m"
-ACC="${ESC}[38;2;212;100;120m"
-MUT="${ESC}[38;2;212;168;162m"
-SEL_BG="${ESC}[48;2;53;24;44m"
-SEL_FG="${ESC}[38;2;248;228;223m"
+BG="${ESC}[48;2;22;13;17m"      # #160d11 - background
+FG="${ESC}[38;2;248;228;223m"    # #f8e4df - text
+ACC="${ESC}[38;2;212;100;120m"   # #d46478 - accent
+MUT="${ESC}[38;2;212;168;162m"   # #d4a8a2 - muted
+SEL_BG="${ESC}[48;2;53;24;44m"   # #35182c - selected bg
+SEL_FG="${ESC}[38;2;248;228;223m" # #f8e4df - selected fg
 RST="${ESC}[0m"
 BOLD="${ESC}[1m"
 HIDE="${ESC}[?25l"
 SHOW="${ESC}[?25h"
 CLEAR="${ESC}[2J"
 HOME_CURSOR="${ESC}[H"
+
+# Mouse protocol
 MOUSE_ON="${ESC}[?1000h"
 MOUSE_OFF="${ESC}[?1000l"
 
-declare -A SETTINGS_MAP
-
+# --- Menu items ---
+# Each item: key|label|setting_key|type|option1|option2|...|tooltip
 MENU_ITEMS=(
-    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled"
+    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled to fit the screen"
     "wallpaper.transition_type|Transition type|wallpaper.transition_type|cycle|grow|wipe|fade|Transition effect between wallpapers"
-    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take"
+    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take in seconds"
     "animations.enabled|Animations enabled|animations.enabled|bool|true|false|Master switch for all Hyprland animations"
     "animations.speed|Animation speed|animations.speed|cycle|slow|normal|fast|Overall animation speed multiplier"
     "animations.window_animations|Window animations|animations.window_animations|bool|true|false|Enable/disable window open/close/move animations"
@@ -71,18 +74,37 @@ MENU_ITEMS=(
 NUM_ITEMS=${#MENU_ITEMS[@]}
 SELECTED=0
 LAST_DRAWN=-1
-NEEDS_REDRAW=1
+NEEDS_REDRAW=0
 
-get_item_label() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2; }
-get_item_setting() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3; }
-get_item_type() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4; }
-get_item_options() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f5-; }
-get_item_tooltip() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-; }
+declare -A SETTINGS_MAP
+
+get_item_label() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2
+}
+
+get_item_setting() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3
+}
+
+get_item_type() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4
+}
+
+get_item_options() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f5-
+}
+
+get_item_tooltip() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-
+}
 
 get_val() {
     local key="$1"
     local section=""
     local result=""
+    # Split key into section and key_name (e.g., "animations.enabled" -> section="animations", key_name="enabled")
+    local section_name="${key%.*}"
+    local key_name="${key##*.}"
     while IFS= read -r line; do
         [[ "$line" =~ ^[[:space:]]*# ]] && continue
         [[ -z "${line//[[:space:]]/}" ]] && continue
@@ -96,7 +118,7 @@ get_val() {
             local v="${BASH_REMATCH[2]}"
             v="${v//[[:space:]]/}"
             v="${v//\"/}"
-            if [ "${section}.${k}" = "$key" ]; then
+            if [ "$k" = "$key_name" ] && [ "$section" = "$section_name" ]; then
                 result="$v"
                 break
             fi
@@ -116,9 +138,9 @@ set_bool() {
 }
 
 load_settings() {
-    SETTINGS_MAP["wallpaper.fill_mode"]="$(get_val fill_mode)"
-    SETTINGS_MAP["wallpaper.transition_type"]="$(get_val transition_type)"
-    SETTINGS_MAP["wallpaper.transition_duration"]="$(get_val transition_duration)"
+    SETTINGS_MAP["wallpaper.fill_mode"]="$(get_val wallpaper.fill_mode)"
+    SETTINGS_MAP["wallpaper.transition_type"]="$(get_val wallpaper.transition_type)"
+    SETTINGS_MAP["wallpaper.transition_duration"]="$(get_val wallpaper.transition_duration)"
     SETTINGS_MAP["animations.enabled"]="$(get_val animations.enabled)"
     SETTINGS_MAP["animations.speed"]="$(get_val animations.speed)"
     SETTINGS_MAP["animations.window_animations"]="$(get_val animations.window_animations)"
@@ -131,10 +153,11 @@ load_settings() {
 
 write_settings_file() {
     for item in "${MENU_ITEMS[@]}"; do
-        local skey itype val
+        local skey
         skey="$(echo "$item" | cut -d'|' -f3)"
+        local itype
         itype="$(echo "$item" | cut -d'|' -f4)"
-        val="${SETTINGS_MAP[$skey]}"
+        local val="${SETTINGS_MAP[$skey]}"
         case "$itype" in
             bool) set_bool "$skey" "$val" ;;
             *)    set_val "$skey" "$val" ;;
@@ -150,10 +173,11 @@ write_hypr_conf() {
         echo "# Edit via 'devdots config' instead"
         echo ""
         for item in "${MENU_ITEMS[@]}"; do
-            local skey itype val
+            local skey
             skey="$(echo "$item" | cut -d'|' -f3)"
+            local itype
             itype="$(echo "$item" | cut -d'|' -f4)"
-            val="${SETTINGS_MAP[$skey]}"
+            local val="${SETTINGS_MAP[$skey]}"
             case "$itype" in
                 bool)
                     if [ "$val" = "true" ]; then
@@ -177,10 +201,14 @@ apply_settings() {
 }
 
 draw_item() {
-    local idx="$1" label skey value
+    local idx="$1"
+    local label
     label="$(get_item_label "$idx")"
+    local skey
     skey="$(get_item_setting "$idx")"
+    local value
     value="$(get_current_value "$skey")"
+
     if [ "$idx" -eq "$SELECTED" ]; then
         echo -e "${SEL_BG}${SEL_FG}  > ${label}: ${value}  ${RST}"
     else
@@ -194,11 +222,11 @@ draw_screen() {
     fi
 
     echo -e "${CLEAR}${HOME_CURSOR}"
-    echo -e "${ACC}${BOLD}╔═══════════════════════════════════════════════╗${RST}"
+    echo -e "${ACC}${BOLD}╔════════════════════════════════════════════════╗${RST}"
     echo -e "${ACC}${BOLD}║           DEVdots Config TUI           ║${RST}"
-    echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
+    echo -e "${ACC}${BOLD}╠═════════════════════════════════════════════════╣$RST"
     echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
-    echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
+    echo -e "${ACC}${BOLD}╠═════════════════════════════════════════════════╣$RST"
     echo ""
 
     local i
@@ -221,6 +249,7 @@ draw_screen() {
     NEEDS_REDRAW=0
 }
 
+# --- Mouse handling ---
 handle_mouse() {
     local cb cx cy
     cb=$(printf '%d' "'${1:0:1}")
@@ -237,19 +266,16 @@ handle_mouse() {
     if [ "$item_row" -ge 0 ] && [ "$item_row" -lt "$NUM_ITEMS" ]; then
         SELECTED="$item_row"
         NEEDS_REDRAW=1
-        local skey itype
+        local skey
         skey="$(get_item_setting "$SELECTED")"
+        local itype
         itype="$(get_item_type "$SELECTED")"
 
         case "$itype" in
             bool)
                 local cur
                 cur="$(get_current_value "$skey")"
-                if [ "$cur" = "true" ]; then
-                    set_bool "$skey" "false"
-                else
-                    set_bool "$skey" "true"
-                fi
+                if [ "$cur" = "true" ]; then set_bool "$skey" "false"; else set_bool "$skey" "true"; fi
                 save_settings
                 write_hypr_conf
                 hyprctl reload 2>/dev/null || true
@@ -263,10 +289,7 @@ handle_mouse() {
                 cur_val="$(get_current_value "$skey")"
                 local found=-1 j
                 for ((j=0; j<${#opt_arr[@]}; j++)); do
-                    if [ "${opt_arr[$j]}" = "$cur_val" ]; then
-                        found=$j
-                        break
-                    fi
+                    if [ "${opt_arr[$j]}" = "$cur_val" ]; then found=$j; break; fi
                 done
                 if [ "$found" -ge 0 ]; then
                     local next
@@ -276,6 +299,26 @@ handle_mouse() {
                 ;;
         esac
     fi
+}
+
+get_item_label() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2
+}
+
+get_item_setting() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3
+}
+
+get_item_type() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4
+}
+
+get_item_options() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f5-
+}
+
+get_item_tooltip() {
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-
 }
 
 get_current_value() {
@@ -290,6 +333,7 @@ set_current_value() {
     hyprctl reload 2>/dev/null || true
 }
 
+# --- Main loop ---
 run_tui() {
     load_settings
     echo -e "${HIDE}${MOUSE_ON}"
@@ -304,18 +348,27 @@ run_tui() {
             if [ "$key2" = '[' ]; then
                 read -rsn1 key3 2>/dev/null
                 case "$key3" in
-                    A) SELECTED=$(( (SELECTED - 1 + NUM_ITEMS) % NUM_ITEMS )); NEEDS_REDRAW=1 ;;
-                    B) SELECTED=$(( (SELECTED + 1) % NUM_ITEMS )); NEEDS_REDRAW=1 ;;
-                    M)
+                    A) # Up
+                        SELECTED=$(( (SELECTED - 1 + NUM_ITEMS) % NUM_ITEMS ))
+                        NEEDS_REDRAW=1
+                        ;;
+                    B) # Down
+                        SELECTED=$(( (SELECTED + 1) % NUM_ITEMS ))
+                        NEEDS_REDRAW=1
+                        ;;
+                    M) # Mouse event
                         read -rsn3 mouse_data 2>/dev/null
                         handle_mouse "$mouse_data"
                         ;;
                 esac
             fi
         elif [ "$key" = '' ]; then
-            local skey itype
+            # Enter key
+            local skey
             skey="$(get_item_setting "$SELECTED")"
+            local itype
             itype="$(get_item_type "$SELECTED")"
+
             case "$itype" in
                 bool)
                     local cur
