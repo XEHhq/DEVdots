@@ -4,13 +4,36 @@
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
 # Writes hyprland variables to $XDG_CONFIG_HOME/hypr/devdots.conf
 # ============================================================
-set -euo pipefail
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 HYPR_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/devdots.conf"
 
 mkdir -p "$(dirname "$SETTINGS")"
 mkdir -p "$(dirname "$HYPR_CONF")"
+
+# Initialize settings if not exist
+if [ ! -f "$SETTINGS" ]; then
+    cat > "$SETTINGS" <<'EOF'
+[wallpaper]
+fill_mode = "fill"
+transition_type = "grow"
+transition_duration = 1
+
+[animations]
+enabled = true
+speed = "normal"
+window_animations = true
+border_animation = true
+workspace_animation = true
+
+[ui]
+font_size = 10
+opacity = 0.90
+
+[cache_daemon]
+enabled = true
+EOF
+fi
 
 # --- ANSI color palette (DEVdots theme) ---
 ESC=$'\e'
@@ -82,7 +105,7 @@ get_item_tooltip() {
 
 get_val() {
     local key="$1"
-    grep -E "^${key} = " "$SETTINGS" 2>/dev/null | head -1 | sed -E "s/^${key} = //; s/^\"//; s/\"$//"
+    grep -E "^${key} = " "$SETTINGS" 2>/dev/null | head -1 | sed -E "s/^${key} = //; s/^\"//; s/\"$//" || echo ""
 }
 
 set_val() {
@@ -110,7 +133,6 @@ load_settings() {
 }
 
 write_settings_file() {
-    # Write to settings.toml
     for item in "${MENU_ITEMS[@]}"; do
         local key
         skey="$(echo "$item" | cut -d'|' -f3)"
@@ -156,7 +178,6 @@ write_hypr_conf() {
 apply_settings() {
     write_settings_file
     write_hypr_conf
-    # Reload Hyprland to apply changes
     hyprctl reload 2>/dev/null || true
 }
 
@@ -212,17 +233,23 @@ draw_screen() {
 }
 
 # --- Mouse handling ---
+# Mouse events come as ESC [ M <cb> <cx> <cy>
+# cb: 32 = left click release, 35 = left click press
+
 handle_mouse() {
     local cb cx cy
     cb=$(printf '%d' "'${1:0:1}")
     cx=$(printf '%d' "'${1:1:1}")
     cy=$(printf '%d' "'${1:2:1}")
 
+    # Only left click press
     [ "$cb" -ne 35 ] && return
 
+    # Convert to 0-based
     cx=$((cx - 33))
     cy=$((cy - 33))
 
+    # Menu items start at row 6
     local item_row
     item_row=$((cy - 6))
     if [ "$item_row" -ge 0 ] && [ "$item_row" -lt "$NUM_ITEMS" ]; then
@@ -309,6 +336,7 @@ set_current_value() {
     hyprctl reload 2>/dev/null || true
 }
 
+# --- Main loop ---
 run_tui() {
     load_settings
 
@@ -317,7 +345,8 @@ run_tui() {
     while true; do
         draw_screen
 
-        read -rsn1 key 2>/dev/null
+        # Read input
+        read -rsn1 key 2>/dev/null || true
 
         if [ "$key" = $'\e' ]; then
             read -rsn1 key2 2>/dev/null
