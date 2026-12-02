@@ -4,6 +4,8 @@
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
 # Writes hyprland variables to $XDG_CONFIG_HOME/hypr/devdots.conf
 # ============================================================
+set -euo pipefail
+declare -A SETTINGS_MAP
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 HYPR_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/devdots.conf"
@@ -54,9 +56,6 @@ HOME_CURSOR="${ESC}[H"
 MOUSE_ON="${ESC}[?1000h"
 MOUSE_OFF="${ESC}[?1000l"
 
-# --- Settings state ---
-declare -A SETTINGS_MAP
-
 # --- Menu items ---
 # Each item: key|label|setting_key|type|option1|option2|...|tooltip
 MENU_ITEMS=(
@@ -81,17 +80,14 @@ NEEDS_REDRAW=1
 # --- Helper functions ---
 
 get_item_label() {
-    local idx="$1"
-    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f2
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2
 }
 
 get_item_setting() {
-    local idx="$1"
-    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f3
+    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3
 }
 
 get_item_type() {
-    local idx="$1"
     echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4
 }
 
@@ -132,12 +128,16 @@ get_val() {
 
 set_val() {
     local key="$1" val="$2"
-    sed -i "s/^${key} = .*/${key} = \"${val}\"/" "$SETTINGS"
+    local section="${key%.*}"
+    local k="${key#*.}"
+    sed -i "/^\[$section\]/,/^\[/ s/^${k} = .*/${k} = \"${val}\"/" "$SETTINGS"
 }
 
 set_bool() {
     local key="$1" val="$2"
-    sed -i "s/^${key} = .*/${key} = ${val}/" "$SETTINGS"
+    local section="${key%.*}"
+    local k="${key#*.}"
+    sed -i "/^\[$section\]/,/^\[/ s/^${k} = .*/${k} = ${val}/" "$SETTINGS"
 }
 
 load_settings() {
@@ -205,11 +205,9 @@ apply_settings() {
 
 draw_item() {
     local idx="$1"
-    local label
+    local label skey value
     label="$(get_item_label "$idx")"
-    local skey
     skey="$(get_item_setting "$idx")"
-    local value
     value="$(get_current_value "$skey")"
 
     if [ "$idx" -eq "$SELECTED" ]; then
@@ -269,9 +267,8 @@ handle_mouse() {
     if [ "$item_row" -ge 0 ] && [ "$item_row" -lt "$NUM_ITEMS" ]; then
         SELECTED="$item_row"
         NEEDS_REDRAW=1
-        local skey
+        local skey itype
         skey="$(get_item_setting "$SELECTED")"
-        local itype
         itype="$(get_item_type "$SELECTED")"
 
         case "$itype" in
@@ -367,9 +364,8 @@ run_tui() {
             fi
         elif [ "$key" = '' ]; then
             # Enter key
-            local skey
+            local skey itype
             skey="$(get_item_setting "$SELECTED")"
-            local itype
             itype="$(get_item_type "$SELECTED")"
 
             case "$itype" in
