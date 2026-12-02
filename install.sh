@@ -483,9 +483,9 @@ install_systemd_services() {
     if systemctl list-unit-files NetworkManager.service &>/dev/null; then
         sudo systemctl enable --now NetworkManager.service 2>/dev/null || \
             warn "Could not enable NetworkManager.service - WiFi may not auto-connect"
-        sudo systemctl start NetworkManager.service 2>/dev/null || true
-        ok "NetworkManager service enabled"
     fi
+}
+
 CONFIG_TUI_GITHUB_REPO="${CONFIG_TUI_GITHUB_REPO:-DEVdots}"
 
 # Detect the git branch and map it to the appropriate release tag.
