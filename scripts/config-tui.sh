@@ -4,8 +4,6 @@
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
 # Writes hyprland variables to $XDG_CONFIG_HOME/hypr/devdots.conf
 # ============================================================
-set -euo pipefail
-declare -A SETTINGS_MAP
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 HYPR_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/devdots.conf"
@@ -39,37 +37,36 @@ fi
 
 # --- ANSI color palette (DEVdots theme) ---
 ESC=$'\e'
-BG="${ESC}[48;2;22;13;17m"      # #160d11 - background
-FG="${ESC}[38;2;248;228;223m"    # #f8e4df - text
-ACC="${ESC}[38;2;212;100;120m"   # #d46478 - accent
-MUT="${ESC}[38;2;212;168;162m"   # #d4a8a2 - muted
-SEL_BG="${ESC}[48;2;53;24;44m"   # #35182c - selected bg
-SEL_FG="${ESC}[38;2;248;228;223m" # #f8e4df - selected fg
+BG="${ESC}[48;2;22;13;17m"
+FG="${ESC}[38;2;248;228;223m"
+ACC="${ESC}[38;2;212;100;120m"
+MUT="${ESC}[38;2;212;168;162m"
+SEL_BG="${ESC}[48;2;53;24;44m"
+SEL_FG="${ESC}[38;2;248;228;223m"
 RST="${ESC}[0m"
 BOLD="${ESC}[1m"
 HIDE="${ESC}[?25l"
 SHOW="${ESC}[?25h"
 CLEAR="${ESC}[2J"
 HOME_CURSOR="${ESC}[H"
-
-# Mouse protocol
 MOUSE_ON="${ESC}[?1000h"
 MOUSE_OFF="${ESC}[?1000l"
 
-# --- Menu items ---
-# Each item: key|label|setting_key|type|option1|option2|...|tooltip
+declare -A SETTINGS_MAP
+
+# Menu items: key|label|setting_key|type|options...
 MENU_ITEMS=(
-    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled to fit the screen"
-    "wallpaper.transition_type|Transition type|wallpaper.transition_type|cycle|grow|wipe|fade|Transition effect between wallpapers"
-    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take in seconds"
-    "animations.enabled|Animations enabled|animations.enabled|bool|true|false|Master switch for all Hyprland animations"
-    "animations.speed|Animation speed|animations.speed|cycle|slow|normal|fast|Overall animation speed multiplier"
-    "animations.window_animations|Window animations|animations.window_animations|bool|true|false|Enable/disable window open/close/move animations"
-    "animations.border_animation|Border animation|animations.border_animation|bool|true|false|Enable/disable border color animation"
-    "animations.workspace_animation|Workspace animation|animations.workspace_animation|bool|true|false|Enable/disable workspace switch animation"
-    "ui.font_size|UI font size|ui.font_size|number|6|8|10|12|14|16|18|20|22|24|Terminal/UI font size in points"
-    "ui.opacity|UI opacity|ui.opacity|number|0.2|0.3|0.4|0.5|0.6|0.7|0.8|0.9|1.0|Terminal/UI opacity (0.2 = very transparent, 1.0 = opaque)"
-    "cache_daemon.enabled|Cache daemon enabled|cache_daemon.enabled|bool|true|false|Enable/disable matugen palette pre-generation daemon"
+    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile"
+    "wallpaper.transition_type|Transition type|wallpaper.transition_type|cycle|grow|wipe|fade"
+    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10"
+    "animations.enabled|Animations enabled|animations.enabled|bool|true|false"
+    "animations.speed|Animation speed|animations.speed|cycle|slow|normal|fast"
+    "animations.window_animations|Window animations|animations.window_animations|bool|true|false"
+    "animations.border_animation|Border animation|animations.border_animation|bool|true|false"
+    "animations.workspace_animation|Workspace animation|animations.workspace_animation|bool|true|false"
+    "ui.font_size|UI font size|ui.font_size|number|6|8|10|12|14|16|18|20|22|24"
+    "ui.opacity|UI opacity|ui.opacity|number|0.2|0.3|0.4|0.5|0.6|0.7|0.8|0.9|1.0"
+    "cache_daemon.enabled|Cache daemon enabled|cache_daemon.enabled|bool|true|false"
 )
 
 NUM_ITEMS=${#MENU_ITEMS[@]}
@@ -77,29 +74,12 @@ SELECTED=0
 LAST_DRAWN=-1
 NEEDS_REDRAW=1
 
-# --- Helper functions ---
+get_item_label() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2; }
+get_item_setting() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3; }
+get_item_type() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4; }
+get_item_options() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f5-; }
+get_item_tooltip() { echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-; }
 
-get_item_label() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2
-}
-
-get_item_setting() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3
-}
-
-get_item_type() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4
-}
-
-get_item_options() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f5-
-}
-
-get_item_tooltip() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-
-}
-
-# Get value from settings.toml by section.key (e.g. animations.enabled)
 get_val() {
     local key="$1"
     local section=""
@@ -128,16 +108,12 @@ get_val() {
 
 set_val() {
     local key="$1" val="$2"
-    local section="${key%.*}"
-    local k="${key#*.}"
-    sed -i "/^\[$section\]/,/^\[/ s/^${k} = .*/${k} = \"${val}\"/" "$SETTINGS"
+    sed -i "s/^${key} = .*/${key} = \"${val}\"/" "$SETTINGS"
 }
 
 set_bool() {
     local key="$1" val="$2"
-    local section="${key%.*}"
-    local k="${key#*.}"
-    sed -i "/^\[$section\]/,/^\[/ s/^${k} = .*/${k} = ${val}/" "$SETTINGS"
+    sed -i "s/^${key} = .*/${key} = ${val}/" "$SETTINGS"
 }
 
 load_settings() {
@@ -156,11 +132,10 @@ load_settings() {
 
 write_settings_file() {
     for item in "${MENU_ITEMS[@]}"; do
-        local skey
+        local skey itype val
         skey="$(echo "$item" | cut -d'|' -f3)"
-        local itype
         itype="$(echo "$item" | cut -d'|' -f4)"
-        local val="${SETTINGS_MAP[$skey]}"
+        val="${SETTINGS_MAP[$skey]}"
         case "$itype" in
             bool) set_bool "$skey" "$val" ;;
             *)    set_val "$skey" "$val" ;;
@@ -223,7 +198,7 @@ draw_screen() {
     fi
 
     echo -e "${CLEAR}${HOME_CURSOR}"
-    echo -e "${ACC}${BOLD}╔═══════════════════════════════════════════════╗${RST}"
+    echo -e "${ACC}${BOLD}╔══════════════════════════════════════════════╗${RST}"
     echo -e "${ACC}${BOLD}║           DEVdots Config TUI           ║${RST}"
     echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
     echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
@@ -244,13 +219,12 @@ draw_screen() {
     echo ""
 
     echo -e "${ACC}$BOLD║$RST ${FG}Controls:${MUT} ↑↓ Navigate  $FG Enter$MUT Select/Change  $FG q$MUT Quit$RST"
-    echo -e "$ACC$BOLD╚═════════════════════════════════════════════════╝$RST"
+    echo -e "$ACC$BOLD╚════════════════════════════════════════════════╝$RST"
 
     LAST_DRAWN=$SELECTED
     NEEDS_REDRAW=0
 }
 
-# --- Mouse handling ---
 handle_mouse() {
     local cb cx cy
     cb=$(printf '%d' "'${1:0:1}")
@@ -333,7 +307,6 @@ set_current_value() {
     hyprctl reload 2>/dev/null || true
 }
 
-# --- Main loop ---
 run_tui() {
     load_settings
     echo -e "${HIDE}${MOUSE_ON}"
@@ -348,22 +321,15 @@ run_tui() {
             if [ "$key2" = '[' ]; then
                 read -rsn1 key3 2>/dev/null
                 case "$key3" in
-                    A) # Up
-                        SELECTED=$(( (SELECTED - 1 + NUM_ITEMS) % NUM_ITEMS ))
-                        NEEDS_REDRAW=1
-                        ;;
-                    B) # Down
-                        SELECTED=$(( (SELECTED + 1) % NUM_ITEMS ))
-                        NEEDS_REDRAW=1
-                        ;;
-                    M) # Mouse event
+                    A) SELECTED=$(( (SELECTED - 1 + NUM_ITEMS) % NUM_ITEMS )); NEEDS_REDRAW=1 ;;
+                    B) SELECTED=$(( (SELECTED + 1) % NUM_ITEMS )); NEEDS_REDRAW=1 ;;
+                    M)
                         read -rsn3 mouse_data 2>/dev/null
                         handle_mouse "$mouse_data"
                         ;;
                 esac
             fi
         elif [ "$key" = '' ]; then
-            # Enter key
             local skey itype
             skey="$(get_item_setting "$SELECTED")"
             itype="$(get_item_type "$SELECTED")"

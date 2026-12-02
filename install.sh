@@ -54,7 +54,7 @@ install_deps() {
                 power-profiles-daemon breeze inotify-tools fish fastfetch
                 brightnessctl bluez bluez-utils libnotify networkmanager
                 wireplumber pipewire-pulse curl jq imagemagick
-                nautilus wofi papirus-icon-theme rust tesseract
+                nautilus wofi papirus-icon-theme tesseract
                 qt5ct qt6ct matugen
             )
             sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" || \
@@ -485,37 +485,7 @@ install_systemd_services() {
             warn "Could not enable NetworkManager.service - WiFi may not auto-connect"
         sudo systemctl start NetworkManager.service 2>/dev/null || true
         ok "NetworkManager service enabled"
-    else
-        warn "NetworkManager.service unit not found - WiFi TUI (impala) requires it"
     fi
-}
-
-install_cargo_tools() {
-    command -v cargo &>/dev/null || { warn "cargo not found, install rust to enable cargo-based tool installation"; return 0; }
-
-    if ! command -v bluetui &>/dev/null; then
-        log "Installing bluetui via cargo..."
-        cargo install bluetui && ok "  bluetui installed" || warn "  bluetui install failed"
-    fi
-
-    if ! command -v impala &>/dev/null; then
-        log "Installing impala via cargo..."
-        cargo install impala && ok "  impala installed" || warn "  impala install failed"
-    fi
-
-    if ! command -v matugen &>/dev/null; then
-        log "Installing matugen via cargo..."
-        cargo install matugen && ok "  matugen installed" || warn "  matugen install failed"
-    fi
-}
-
-# CONFIG_TUI_RELEASE: GitHub release tag that carries the prebuilt Quick Shelf
-# binary asset (named quick-shelf-x86_64-unknown-linux-gnu).
-# CI on dev publishes this release on every green build. Override with an env
-# var to pin a specific release or point at a private mirror.
-CONFIG_TUI_RELEASE="${CONFIG_TUI_RELEASE:-config-tui-dev}"
-CONFIG_TUI_BIN="quick-shelf"
-CONFIG_TUI_GITHUB_ORG="${CONFIG_TUI_GITHUB_ORG:-bitzzzdev}"
 CONFIG_TUI_GITHUB_REPO="${CONFIG_TUI_GITHUB_REPO:-DEVdots}"
 
 # Detect the git branch and map it to the appropriate release tag.
@@ -884,9 +854,6 @@ if command -v fish &>/dev/null; then
     fi
 fi
 
-if ! $SKIP_DEPS; then
-    install_cargo_tools
-fi
 
 install_config_tui
 install_qs_container
