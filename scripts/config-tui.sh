@@ -54,12 +54,15 @@ HOME_CURSOR="${ESC}[H"
 MOUSE_ON="${ESC}[?1000h"
 MOUSE_OFF="${ESC}[?1000l"
 
+# --- Settings state ---
+declare -A SETTINGS_MAP
+
 # --- Menu items ---
 # Each item: key|label|setting_key|type|option1|option2|...|tooltip
 MENU_ITEMS=(
-    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled"
+    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled to fit the screen"
     "wallpaper.transition_type|Transition type|wallpaper.transition_type|cycle|grow|wipe|fade|Transition effect between wallpapers"
-    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take"
+    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take in seconds"
     "animations.enabled|Animations enabled|animations.enabled|bool|true|false|Master switch for all Hyprland animations"
     "animations.speed|Animation speed|animations.speed|cycle|slow|normal|fast|Overall animation speed multiplier"
     "animations.window_animations|Window animations|animations.window_animations|bool|true|false|Enable/disable window open/close/move animations"
@@ -75,19 +78,20 @@ SELECTED=0
 LAST_DRAWN=-1
 NEEDS_REDRAW=1
 
-declare -A SETTINGS_MAP
-
 # --- Helper functions ---
 
 get_item_label() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f2
 }
 
 get_item_setting() {
-    echo "${MENU_ITEMS[$1]}" | cut -d'|' -f3
+    local idx="$1"
+    echo "${MENU_ITEMS[$idx]}" | cut -d'|' -f3
 }
 
 get_item_type() {
+    local idx="$1"
     echo "${MENU_ITEMS[$1]}" | cut -d'|' -f4
 }
 
@@ -99,7 +103,7 @@ get_item_tooltip() {
     echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-
 }
 
-# Get a value from settings.toml by key name (format: section.key)
+# Get value from settings.toml by section.key (e.g. animations.enabled)
 get_val() {
     local key="$1"
     local section=""
@@ -152,10 +156,11 @@ load_settings() {
 
 write_settings_file() {
     for item in "${MENU_ITEMS[@]}"; do
-        local skey itype val
+        local skey
         skey="$(echo "$item" | cut -d'|' -f3)"
+        local itype
         itype="$(echo "$item" | cut -d'|' -f4)"
-        val="${SETTINGS_MAP[$skey]}"
+        local val="${SETTINGS_MAP[$skey]}"
         case "$itype" in
             bool) set_bool "$skey" "$val" ;;
             *)    set_val "$skey" "$val" ;;
@@ -171,10 +176,11 @@ write_hypr_conf() {
         echo "# Edit via 'devdots config' instead"
         echo ""
         for item in "${MENU_ITEMS[@]}"; do
-            local skey itype val
+            local skey
             skey="$(echo "$item" | cut -d'|' -f3)"
+            local itype
             itype="$(echo "$item" | cut -d'|' -f4)"
-            val="${SETTINGS_MAP[$skey]}"
+            local val="${SETTINGS_MAP[$skey]}"
             case "$itype" in
                 bool)
                     if [ "$val" = "true" ]; then
@@ -199,9 +205,11 @@ apply_settings() {
 
 draw_item() {
     local idx="$1"
-    local label skey value
+    local label
     label="$(get_item_label "$idx")"
+    local skey
     skey="$(get_item_setting "$idx")"
+    local value
     value="$(get_current_value "$skey")"
 
     if [ "$idx" -eq "$SELECTED" ]; then
@@ -217,7 +225,7 @@ draw_screen() {
     fi
 
     echo -e "${CLEAR}${HOME_CURSOR}"
-    echo -e "${ACC}${BOLD}╔══════════════════════════════════════════════╗${RST}"
+    echo -e "${ACC}${BOLD}╔═══════════════════════════════════════════════╗${RST}"
     echo -e "${ACC}${BOLD}║           DEVdots Config TUI           ║${RST}"
     echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
     echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
@@ -238,7 +246,7 @@ draw_screen() {
     echo ""
 
     echo -e "${ACC}$BOLD║$RST ${FG}Controls:${MUT} ↑↓ Navigate  $FG Enter$MUT Select/Change  $FG q$MUT Quit$RST"
-    echo -e "$ACC$BOLD╚════════════════════════════════════════════════╝$RST"
+    echo -e "$ACC$BOLD╚═════════════════════════════════════════════════╝$RST"
 
     LAST_DRAWN=$SELECTED
     NEEDS_REDRAW=0
@@ -261,8 +269,9 @@ handle_mouse() {
     if [ "$item_row" -ge 0 ] && [ "$item_row" -lt "$NUM_ITEMS" ]; then
         SELECTED="$item_row"
         NEEDS_REDRAW=1
-        local skey itype
+        local skey
         skey="$(get_item_setting "$SELECTED")"
+        local itype
         itype="$(get_item_type "$SELECTED")"
 
         case "$itype" in
@@ -358,8 +367,9 @@ run_tui() {
             fi
         elif [ "$key" = '' ]; then
             # Enter key
-            local skey itype
+            local skey
             skey="$(get_item_setting "$SELECTED")"
+            local itype
             itype="$(get_item_type "$SELECTED")"
 
             case "$itype" in
