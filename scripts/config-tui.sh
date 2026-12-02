@@ -4,7 +4,6 @@
 # Edits settings in $XDG_CONFIG_HOME/devdots/settings.toml
 # Writes hyprland variables to $XDG_CONFIG_HOME/hypr/devdots.conf
 # ============================================================
-set -euo pipefail
 
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.toml"
 HYPR_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/devdots.conf"
@@ -58,9 +57,9 @@ MOUSE_OFF="${ESC}[?1000l"
 # --- Menu items ---
 # Each item: key|label|setting_key|type|option1|option2|...|tooltip
 MENU_ITEMS=(
-    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled to fit the screen"
+    "wallpaper.fill_mode|Wallpaper fill mode|wallpaper.fill_mode|cycle|fill|fit|stretch|center|tile|How the wallpaper image is scaled"
     "wallpaper.transition_type|Transition type|wallpaper.transition_type|cycle|grow|wipe|fade|Transition effect between wallpapers"
-    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take in seconds"
+    "wallpaper.transition_duration|Transition duration (sec)|wallpaper.transition_duration|number|1|2|3|4|5|6|7|8|9|10|How long wallpaper transitions take"
     "animations.enabled|Animations enabled|animations.enabled|bool|true|false|Master switch for all Hyprland animations"
     "animations.speed|Animation speed|animations.speed|cycle|slow|normal|fast|Overall animation speed multiplier"
     "animations.window_animations|Window animations|animations.window_animations|bool|true|false|Enable/disable window open/close/move animations"
@@ -74,9 +73,11 @@ MENU_ITEMS=(
 NUM_ITEMS=${#MENU_ITEMS[@]}
 SELECTED=0
 LAST_DRAWN=-1
-NEEDS_REDRAW=0
+NEEDS_REDRAW=1
 
 declare -A SETTINGS_MAP
+
+# --- Helper functions ---
 
 get_item_label() {
     echo "${MENU_ITEMS[$1]}" | cut -d'|' -f2
@@ -98,13 +99,11 @@ get_item_tooltip() {
     echo "${MENU_ITEMS[$1]}" | cut -d'|' -f6-
 }
 
+# Get a value from settings.toml by key name (format: section.key)
 get_val() {
     local key="$1"
     local section=""
     local result=""
-    # Split key into section and key_name (e.g., "animations.enabled" -> section="animations", key_name="enabled")
-    local section_name="${key%.*}"
-    local key_name="${key##*.}"
     while IFS= read -r line; do
         [[ "$line" =~ ^[[:space:]]*# ]] && continue
         [[ -z "${line//[[:space:]]/}" ]] && continue
@@ -118,7 +117,7 @@ get_val() {
             local v="${BASH_REMATCH[2]}"
             v="${v//[[:space:]]/}"
             v="${v//\"/}"
-            if [ "$k" = "$key_name" ] && [ "$section" = "$section_name" ]; then
+            if [ "${section}.${k}" = "$key" ]; then
                 result="$v"
                 break
             fi
@@ -153,11 +152,10 @@ load_settings() {
 
 write_settings_file() {
     for item in "${MENU_ITEMS[@]}"; do
-        local skey
+        local skey itype val
         skey="$(echo "$item" | cut -d'|' -f3)"
-        local itype
         itype="$(echo "$item" | cut -d'|' -f4)"
-        local val="${SETTINGS_MAP[$skey]}"
+        val="${SETTINGS_MAP[$skey]}"
         case "$itype" in
             bool) set_bool "$skey" "$val" ;;
             *)    set_val "$skey" "$val" ;;
@@ -173,11 +171,10 @@ write_hypr_conf() {
         echo "# Edit via 'devdots config' instead"
         echo ""
         for item in "${MENU_ITEMS[@]}"; do
-            local skey
+            local skey itype val
             skey="$(echo "$item" | cut -d'|' -f3)"
-            local itype
             itype="$(echo "$item" | cut -d'|' -f4)"
-            local val="${SETTINGS_MAP[$skey]}"
+            val="${SETTINGS_MAP[$skey]}"
             case "$itype" in
                 bool)
                     if [ "$val" = "true" ]; then
@@ -202,11 +199,9 @@ apply_settings() {
 
 draw_item() {
     local idx="$1"
-    local label
+    local label skey value
     label="$(get_item_label "$idx")"
-    local skey
     skey="$(get_item_setting "$idx")"
-    local value
     value="$(get_current_value "$skey")"
 
     if [ "$idx" -eq "$SELECTED" ]; then
@@ -222,9 +217,9 @@ draw_screen() {
     fi
 
     echo -e "${CLEAR}${HOME_CURSOR}"
-    echo -e "${ACC}${BOLD}╔════════════════════════════════════════════════╗${RST}"
+    echo -e "${ACC}${BOLD}╔══════════════════════════════════════════════╗${RST}"
     echo -e "${ACC}${BOLD}║           DEVdots Config TUI           ║${RST}"
-    echo -e "${ACC}${BOLD}╠═════════════════════════════════════════════════╣$RST"
+    echo -e "${ACC}${BOLD}╠════════════════════════════════════════════════╣$RST"
     echo -e "${ACC}${BOLD}║${RST} ${FG}${SETTINGS}${RST}"
     echo -e "${ACC}${BOLD}╠═════════════════════════════════════════════════╣$RST"
     echo ""
@@ -266,9 +261,8 @@ handle_mouse() {
     if [ "$item_row" -ge 0 ] && [ "$item_row" -lt "$NUM_ITEMS" ]; then
         SELECTED="$item_row"
         NEEDS_REDRAW=1
-        local skey
+        local skey itype
         skey="$(get_item_setting "$SELECTED")"
-        local itype
         itype="$(get_item_type "$SELECTED")"
 
         case "$itype" in
@@ -364,9 +358,8 @@ run_tui() {
             fi
         elif [ "$key" = '' ]; then
             # Enter key
-            local skey
+            local skey itype
             skey="$(get_item_setting "$SELECTED")"
-            local itype
             itype="$(get_item_type "$SELECTED")"
 
             case "$itype" in
