@@ -49,9 +49,16 @@ cmd_setup() {
 }
 
 cmd_config() {
-    # Use the bash-based config TUI (works on any distro, no Rust needed)
-    if [ -x "$HOME/.config/matugen/config-tui.sh" ]; then
-        exec "$HOME/.config/matugen/config-tui.sh"
+    # Use the bash-based config TUI (works on any distro, no Rust needed).
+    # When not attached to a terminal (e.g. launched from a Hyprland keybind),
+    # open it in kitty with the devdots-config class so Hyprland's float rule
+    # (hypr/rules.lua) applies and the TUI has a terminal to run in.
+    local tui_sh="$HOME/.config/matugen/config-tui.sh"
+    if [ ! -t 0 ] && command -v kitty > /dev/null; then
+        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$tui_sh"
+    fi
+    if [ -x "$tui_sh" ]; then
+        exec "$tui_sh"
     fi
     if command -v qs > /dev/null; then
         if qs config 2>/dev/null; then
