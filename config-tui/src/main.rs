@@ -5,7 +5,7 @@
 //! `$XDG_CONFIG_HOME/devdots/settings.toml` and follow dynamic theming from
 //! the matugen palette.
 
-use devdots_config::config_mode::run_config_mode;
+use crate::config_mode::run_config_mode;
 use std::env;
 
 fn print_help() {
