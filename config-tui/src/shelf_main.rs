@@ -2,7 +2,7 @@
 //!
 //! Uses quick-shelf library to provide an image shelf with DEVdots-specific paths.
 
-use devdots_config::config::{DevdotsImageManager, DevdotsImageItem};
+use devdots_config::config::{DevdotsImageItem, DevdotsImageManager};
 use quick_shelf::config::ShelfConfig;
 use quick_shelf::ipc::send_command;
 use quick_shelf::tui::run_tui;
