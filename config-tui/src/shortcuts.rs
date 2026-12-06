@@ -1,4 +1,4 @@
-use crate::config::shortcuts_file;
+use crate::shortcuts_file;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};

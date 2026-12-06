@@ -1,7 +1,7 @@
-use crate::config::{ShelfConfig, TuiLayout, TuiStyle};
 use crate::images::ImageManager;
 use crate::ipc::{start_server, IpcMessage};
 use crate::shortcuts::{Shortcut, ShortcutManager};
+use crate::{ShelfConfig, TuiLayout, TuiStyle};
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,

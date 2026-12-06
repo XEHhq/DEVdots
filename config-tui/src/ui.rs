@@ -1,7 +1,7 @@
-use crate::config::ShelfConfig;
 use crate::images::{ImageItem, ImageManager};
 use crate::shortcuts::ShortcutManager;
 use crate::themes;
+use crate::ShelfConfig;
 use gdk::prelude::*;
 use gdk_pixbuf::Pixbuf;
 use gtk::pango;

@@ -1,4 +1,4 @@
-use crate::config::{colors_file, style_file, themes_dir};
+use crate::{colors_file, style_file, themes_dir};
 use std::fs;
 
 pub const BITZDOTS_PALETTE: &str = r#"

@@ -1,4 +1,4 @@
-use crate::config::ipc_socket_path;
+use crate::ipc_socket_path;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
