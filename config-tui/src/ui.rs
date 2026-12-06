@@ -202,32 +202,39 @@ impl MainWindow {
         let preview_box = self.preview_box.clone();
         let window_clone = self.window.clone();
 
-        self.window.connect_drag_data_received(move |_win, _ctx, _x, _y, data, _info, _time| {
-            let uris = data.uris();
-            let mut changed = false;
+        self.window
+            .connect_drag_data_received(move |_win, _ctx, _x, _y, data, _info, _time| {
+                let uris = data.uris();
+                let mut changed = false;
 
-            for uri in uris {
-                if let Ok((path, _)) = glib::filename_from_uri(&uri) {
-                    if path.extension().and_then(|e| e.to_str()) == Some("desktop") {
-                        if let Some(sc) = ShortcutManager::from_desktop_file(&path) {
+                for uri in uris {
+                    if let Ok((path, _)) = glib::filename_from_uri(&uri) {
+                        if path.extension().and_then(|e| e.to_str()) == Some("desktop") {
+                            if let Some(sc) = ShortcutManager::from_desktop_file(&path) {
+                                let mut st = state.borrow_mut();
+                                if st.shortcuts.add(sc) {
+                                    changed = true;
+                                }
+                            }
+                        } else if ImageManager::is_image_path(&path) {
                             let mut st = state.borrow_mut();
-                            if st.shortcuts.add(sc) {
+                            if st.images.add_from_path(&path).is_ok() {
                                 changed = true;
                             }
                         }
-                    } else if ImageManager::is_image_path(&path) {
-                        let mut st = state.borrow_mut();
-                        if st.images.add_from_path(&path).is_ok() {
-                            changed = true;
-                        }
                     }
                 }
-            }
 
-            if changed {
-                Self::rebuild_content(&content_box, &preview_box, &stack, &state, &window_clone);
-            }
-        });
+                if changed {
+                    Self::rebuild_content(
+                        &content_box,
+                        &preview_box,
+                        &stack,
+                        &state,
+                        &window_clone,
+                    );
+                }
+            });
     }
 
     pub fn render(&self) {
@@ -553,11 +560,12 @@ impl MainWindow {
                 card.style_context().add_class("qs-image-card");
 
                 let thumb_path = item.path.clone();
-                let image_widget = if let Ok(pb) = Pixbuf::from_file_at_scale(&thumb_path, 76, 76, true) {
-                    gtk::Image::from_pixbuf(Some(&pb))
-                } else {
-                    gtk::Image::from_icon_name(Some("image-missing"), gtk::IconSize::Dialog)
-                };
+                let image_widget =
+                    if let Ok(pb) = Pixbuf::from_file_at_scale(&thumb_path, 76, 76, true) {
+                        gtk::Image::from_pixbuf(Some(&pb))
+                    } else {
+                        gtk::Image::from_icon_name(Some("image-missing"), gtk::IconSize::Dialog)
+                    };
 
                 card.add(&image_widget);
                 card.set_tooltip_text(Some(&format!(
@@ -586,7 +594,11 @@ impl MainWindow {
                     gtk::TargetFlags::OTHER_APP,
                     0,
                 )];
-                card.drag_source_set(gdk::ModifierType::BUTTON1_MASK, &targets, gdk::DragAction::COPY);
+                card.drag_source_set(
+                    gdk::ModifierType::BUTTON1_MASK,
+                    &targets,
+                    gdk::DragAction::COPY,
+                );
 
                 let d_path = drag_path.clone();
                 card.connect_drag_data_get(move |_widget, _ctx, data, _info, _time| {

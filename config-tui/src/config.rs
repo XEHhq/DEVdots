@@ -1,6 +1,9 @@
-use quick_shelf::config::{config_dir, data_dir, images_dir, shortcuts_file, images_file, config_file, style_file, colors_file, themes_dir, ipc_socket_path, ShelfConfig};
-use quick_shelf::shortcuts::ShortcutManager;
+use quick_shelf::config::{
+    colors_file, config_dir, config_file, data_dir, images_dir, images_file, ipc_socket_path,
+    shortcuts_file, style_file, themes_dir, ShelfConfig,
+};
 use quick_shelf::images::ImageManager;
+use quick_shelf::shortcuts::ShortcutManager;
 use quick_shelf::themes::list_available_themes;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -361,9 +364,13 @@ fn sanitize_filename(name: &str) -> String {
 }
 
 // Re-export quick-shelf types for convenience
-pub use quick_shelf::config::{config_dir, data_dir, images_dir as qs_images_dir, shortcuts_file, images_file as qs_images_file, config_file, style_file, colors_file, themes_dir, ipc_socket_path, ShelfConfig};
-pub use quick_shelf::shortcuts::ShortcutManager;
+pub use quick_shelf::config::{
+    colors_file, config_dir, config_file, data_dir, images_dir as qs_images_dir,
+    images_file as qs_images_file, ipc_socket_path, shortcuts_file, style_file, themes_dir,
+    ShelfConfig,
+};
 pub use quick_shelf::images::ImageManager;
+pub use quick_shelf::shortcuts::ShortcutManager;
 pub use quick_shelf::themes::list_available_themes;
 
 #[cfg(test)]
@@ -380,12 +387,24 @@ mod tests {
 
     #[test]
     fn recognizes_supported_image_extensions() {
-        assert!(DevdotsImageManager::is_image_path(std::path::Path::new("photo.png")));
-        assert!(DevdotsImageManager::is_image_path(std::path::Path::new("photo.JPG")));
-        assert!(DevdotsImageManager::is_image_path(std::path::Path::new("image.webp")));
-        assert!(DevdotsImageManager::is_image_path(std::path::Path::new("vector.svg")));
-        assert!(!DevdotsImageManager::is_image_path(std::path::Path::new("document.pdf")));
-        assert!(!DevdotsImageManager::is_image_path(std::path::Path::new("script.sh")));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "photo.png"
+        )));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "photo.JPG"
+        )));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "image.webp"
+        )));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "vector.svg"
+        )));
+        assert!(!DevdotsImageManager::is_image_path(std::path::Path::new(
+            "document.pdf"
+        )));
+        assert!(!DevdotsImageManager::is_image_path(std::path::Path::new(
+            "script.sh"
+        )));
     }
 
     #[test]

@@ -5,7 +5,10 @@
 //! `$XDG_CONFIG_HOME/devdots/settings.toml` and follow dynamic theming from
 //! the matugen palette.
 
-use crate::config::{load_devdots_settings, save_devdots_settings, devdots_settings_path, DevdotsSettings, ThemeColors};
+use crate::config::{
+    devdots_settings_path, load_devdots_settings, save_devdots_settings, DevdotsSettings,
+    ThemeColors,
+};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -255,8 +258,12 @@ impl ConfigApp {
             "animations_enabled" => self.settings.animations.enabled = value == "true",
             "animation_speed" => self.settings.animations.speed = value.to_string(),
             "window_animations" => self.settings.animations.window_animations = value == "true",
-            "border_animation" => self.settings.animations.border_animation = value.to_string() == "true",
-            "workspace_animation" => self.settings.animations.workspace_animation = value.to_string() == "true",
+            "border_animation" => {
+                self.settings.animations.border_animation = value.to_string() == "true"
+            }
+            "workspace_animation" => {
+                self.settings.animations.workspace_animation = value.to_string() == "true"
+            }
             "font_size" => self.settings.ui.font_size = value.parse().unwrap_or(10),
             "opacity" => self.settings.ui.opacity = value.parse().unwrap_or(0.90),
             "cache_daemon_enabled" => self.settings.cache_daemon.enabled = value == "true",
