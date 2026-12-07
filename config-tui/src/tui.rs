@@ -1,4 +1,4 @@
-use crate::images::ImageManager;
+use crate::ImageManager;
 use crate::ipc::{start_server, IpcMessage};
 use crate::shortcuts::{Shortcut, ShortcutManager};
 use crate::{ShelfConfig, TuiLayout, TuiStyle};
@@ -27,7 +27,7 @@ use std::time::Duration;
 #[derive(Clone)]
 enum ShelfItem {
     Shortcut(Shortcut),
-    Image(crate::images::ImageItem),
+    Image(crate::config::DevdotsImageItem),
 }
 
 pub fn run_tui() -> io::Result<()> {
