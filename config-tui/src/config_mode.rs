@@ -6,12 +6,8 @@
 //! the matugen palette.
 
 use crate::config::{
-    devdots_settings_path, load_devdots_settings, save_devdots_settings, DevdotsSettings,
-    ThemeColors,
+    load_devdots_settings, save_devdots_settings, DevdotsSettings, ThemeColors,
 };
-use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
 
 use crossterm::{
     event::{
