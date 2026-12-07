@@ -2,7 +2,7 @@
 //!
 //! Uses quick-shelf library to provide an image shelf with DEVdots-specific paths.
 
-use crate::config::{DevdotsImageItem, DevdotsImageManager};
+use crate::config::DevdotsImageManager;
 use quick_shelf::ipc::send_command;
 use quick_shelf::tui::run_tui;
 use std::env;
