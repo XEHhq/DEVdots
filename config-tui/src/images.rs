@@ -1,8 +1,6 @@
 //! DEVdots-specific image shelf using quick-shelf's ImageManager.
 //! This module provides the image management for DEVdots with DEVdots-specific paths.
 
-use std::path::Path;
-
 #[cfg(test)]
 mod tests {
     use super::*;

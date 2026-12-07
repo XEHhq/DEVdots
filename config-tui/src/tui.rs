@@ -27,7 +27,7 @@ use std::time::Duration;
 #[derive(Clone)]
 enum ShelfItem {
     Shortcut(Shortcut),
-    Image(crate::config::DevdotsImageItem),
+    Image(quick_shelf::images::ImageItem),
 }
 
 pub fn run_tui() -> io::Result<()> {
