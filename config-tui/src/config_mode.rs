@@ -5,9 +5,7 @@
 //! `$XDG_CONFIG_HOME/devdots/settings.toml` and follow dynamic theming from
 //! the matugen palette.
 
-use crate::config::{
-    load_devdots_settings, save_devdots_settings, DevdotsSettings, ThemeColors,
-};
+use crate::config::{load_devdots_settings, save_devdots_settings, DevdotsSettings, ThemeColors};
 
 use crossterm::{
     event::{
