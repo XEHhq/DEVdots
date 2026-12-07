@@ -4,8 +4,6 @@
 use crate::config::{DevdotsImageItem, DevdotsImageManager};
 use std::path::Path;
 
-pub use crate::config::{DevdotsImageItem, DevdotsImageManager};
-
 #[cfg(test)]
 mod tests {
     use super::*;
