@@ -1,3 +1,5 @@
+use glib;
+use quick_shelf::config::colors_file;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
