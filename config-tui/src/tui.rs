@@ -1,6 +1,6 @@
-use crate::ImageManager;
 use crate::ipc::{start_server, IpcMessage};
 use crate::shortcuts::{Shortcut, ShortcutManager};
+use crate::ImageManager;
 use crate::{ShelfConfig, TuiLayout, TuiStyle};
 use crossterm::{
     event::{
