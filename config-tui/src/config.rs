@@ -24,14 +24,14 @@ pub struct DevdotsSettings {
     pub cache_daemon: CacheDaemonSettings,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct WallpaperSettings {
     pub fill_mode: String,
     pub transition_type: String,
     pub transition_duration: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct AnimationSettings {
     pub enabled: bool,
     pub speed: String,
@@ -40,13 +40,13 @@ pub struct AnimationSettings {
     pub workspace_animation: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct UISettings {
     pub font_size: u32,
     pub opacity: f32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct CacheDaemonSettings {
     pub enabled: bool,
 }

@@ -49,6 +49,7 @@ pub struct SettingRow {
 }
 
 /// The config TUI application state.
+#[derive(Default)]
 pub struct ConfigApp {
     pub settings: DevdotsSettings,
     pub theme: ThemeColors,
@@ -226,7 +227,7 @@ impl ConfigApp {
         if let Some(row) = self.rows.get_mut(self.selected) {
             row.value = new_value.clone();
         }
-        self.apply_row_value(&label, &new_value);
+        self.apply_row_value(label, &new_value);
     }
 
     pub fn set_digit(&mut self, digit: u32) {
@@ -253,10 +254,10 @@ impl ConfigApp {
             "animation_speed" => self.settings.animations.speed = value.to_string(),
             "window_animations" => self.settings.animations.window_animations = value == "true",
             "border_animation" => {
-                self.settings.animations.border_animation = value.to_string() == "true"
+                self.settings.animations.border_animation = value == "true"
             }
             "workspace_animation" => {
-                self.settings.animations.workspace_animation = value.to_string() == "true"
+                self.settings.animations.workspace_animation = value == "true"
             }
             "font_size" => self.settings.ui.font_size = value.parse().unwrap_or(10),
             "opacity" => self.settings.ui.opacity = value.parse().unwrap_or(0.90),
@@ -478,9 +479,7 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
     f.render_widget(list, chunks[1]);
 
     // Footer
-    let footer_text = format!(
-        " j/k or arrows: navigate  •  h/l or +/-: change  •  enter/space: cycle  •  s: save  •  q: quit and save"
-    );
+    let footer_text = " j/k or arrows: navigate  •  h/l or +/-: change  •  enter/space: cycle  •  s: save  •  q: quit and save".to_string();
     let footer = Paragraph::new(Span::styled(footer_text, hint_style)).alignment(Alignment::Center);
     f.render_widget(footer, chunks[2]);
 
