@@ -253,12 +253,8 @@ impl ConfigApp {
             "animations_enabled" => self.settings.animations.enabled = value == "true",
             "animation_speed" => self.settings.animations.speed = value.to_string(),
             "window_animations" => self.settings.animations.window_animations = value == "true",
-            "border_animation" => {
-                self.settings.animations.border_animation = value == "true"
-            }
-            "workspace_animation" => {
-                self.settings.animations.workspace_animation = value == "true"
-            }
+            "border_animation" => self.settings.animations.border_animation = value == "true",
+            "workspace_animation" => self.settings.animations.workspace_animation = value == "true",
             "font_size" => self.settings.ui.font_size = value.parse().unwrap_or(10),
             "opacity" => self.settings.ui.opacity = value.parse().unwrap_or(0.90),
             "cache_daemon_enabled" => self.settings.cache_daemon.enabled = value == "true",
