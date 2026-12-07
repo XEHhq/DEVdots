@@ -8,7 +8,7 @@ license = "LicenseRef-QuickShelf-Custom"
 repository = "https://github.com/XEHhq/DEVdots"
 
 [dependencies]
-quick-shelf = { git = "https://github.com/XEHhq/quickShelf", branch = "main", features = [] }
+quick-shelf = { git = "https://github.com/XEHhq/quickShelf", branch = "main", default-features = false }
 glib = "0.18"
 ratatui = "0.29"
 crossterm = { version = "0.28", features = ["bracketed-paste"] }
