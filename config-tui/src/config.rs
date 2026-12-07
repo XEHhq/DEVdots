@@ -1,10 +1,3 @@
-use quick_shelf::config::{
-    colors_file, config_dir, config_file, data_dir, images_dir, images_file, ipc_socket_path,
-    shortcuts_file, style_file, themes_dir, ShelfConfig,
-};
-use quick_shelf::images::ImageManager;
-use quick_shelf::shortcuts::ShortcutManager;
-use quick_shelf::themes::list_available_themes;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
