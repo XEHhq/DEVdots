@@ -10,7 +10,7 @@ use std::env;
 
 fn print_help() {
     println!(
-        r#"devdots-config v{}
+        "devdots-config v{}
 DEVdots Configuration TUI
 
 USAGE:
@@ -20,7 +20,7 @@ OPTIONS:
     --config, --tui    Run the DEVdots configuration TUI
     --version, -v      Print version information
     --help, -h         Print this help message
-"#,
+",
         env!("CARGO_PKG_VERSION")
     );
 }

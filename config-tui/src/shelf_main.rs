@@ -10,7 +10,7 @@ use std::path::Path;
 
 fn print_help() {
     println!(
-        r#"devdots-shelf v{}
+        "devdots-shelf v{}
 DEVdots Image Shelf - Mouse-enabled terminal shelf for images
 
 USAGE:
@@ -23,7 +23,7 @@ OPTIONS:
     --status           Output Waybar-compatible JSON status
     --version, -v      Print version information
     --help, -h         Print this help message
-"#,
+",
         env!("CARGO_PKG_VERSION")
     );
 }

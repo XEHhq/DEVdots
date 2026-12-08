@@ -1,7 +1,5 @@
 //! DEVdots Configuration TUI Library
 
-#![warn(clippy::all, clippy::pedantic, clippy::nursery)]
-
 pub mod config;
 pub mod config_mode;
 pub mod images;
