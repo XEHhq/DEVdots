@@ -1,7 +1,7 @@
 use crate::{colors_file, style_file, themes_dir};
 use std::fs;
 
-pub const BITZDOTS_PALETTE: &str = r#"
+pub const BITZDOTS_PALETTE: &str = "
 @define-color bg rgba(22, 13, 17, 0.92);
 @define-color bg-alt rgba(38, 20, 32, 0.6);
 @define-color fg #f8e4df;
@@ -12,11 +12,11 @@ pub const BITZDOTS_PALETTE: &str = r#"
 @define-color border-color rgba(110, 68, 80, 0.45);
 @define-color card-bg rgba(38, 20, 32, 0.6);
 @define-color card-hover rgba(53, 24, 44, 0.85);
-"#;
+";
 
 pub const DEFAULT_PALETTE: &str = BITZDOTS_PALETTE;
 
-pub const TOKYONIGHT_PALETTE: &str = r#"
+pub const TOKYONIGHT_PALETTE: &str = "
 @define-color bg rgba(21, 22, 30, 0.94);
 @define-color bg-alt rgba(26, 27, 38, 0.75);
 @define-color fg #c0caf5;
@@ -27,9 +27,9 @@ pub const TOKYONIGHT_PALETTE: &str = r#"
 @define-color border-color rgba(65, 72, 104, 0.55);
 @define-color card-bg rgba(26, 27, 38, 0.65);
 @define-color card-hover rgba(65, 72, 104, 0.85);
-"#;
+";
 
-pub const CATPPUCCIN_PALETTE: &str = r#"
+pub const CATPPUCCIN_PALETTE: &str = "
 @define-color bg rgba(30, 29, 47, 0.94);
 @define-color bg-alt rgba(40, 40, 57, 0.75);
 @define-color fg #d9e0ee;
@@ -40,9 +40,9 @@ pub const CATPPUCCIN_PALETTE: &str = r#"
 @define-color border-color rgba(88, 91, 112, 0.55);
 @define-color card-bg rgba(40, 40, 57, 0.65);
 @define-color card-hover rgba(69, 71, 90, 0.85);
-"#;
+";
 
-pub const NORD_PALETTE: &str = r#"
+pub const NORD_PALETTE: &str = "
 @define-color bg rgba(46, 52, 64, 0.94);
 @define-color bg-alt rgba(56, 62, 74, 0.75);
 @define-color fg #eceff4;
@@ -53,9 +53,9 @@ pub const NORD_PALETTE: &str = r#"
 @define-color border-color rgba(76, 86, 106, 0.55);
 @define-color card-bg rgba(56, 62, 74, 0.65);
 @define-color card-hover rgba(76, 86, 106, 0.85);
-"#;
+";
 
-pub const DRACULA_PALETTE: &str = r#"
+pub const DRACULA_PALETTE: &str = "
 @define-color bg rgba(30, 31, 41, 0.94);
 @define-color bg-alt rgba(40, 42, 54, 0.75);
 @define-color fg #f8f8f2;
@@ -66,9 +66,9 @@ pub const DRACULA_PALETTE: &str = r#"
 @define-color border-color rgba(98, 114, 164, 0.55);
 @define-color card-bg rgba(40, 42, 54, 0.65);
 @define-color card-hover rgba(68, 71, 90, 0.85);
-"#;
+";
 
-pub const GRUVBOX_PALETTE: &str = r#"
+pub const GRUVBOX_PALETTE: &str = "
 @define-color bg rgba(40, 40, 40, 0.94);
 @define-color bg-alt rgba(53, 53, 53, 0.75);
 @define-color fg #ebdbb2;
@@ -79,9 +79,9 @@ pub const GRUVBOX_PALETTE: &str = r#"
 @define-color border-color rgba(102, 92, 84, 0.55);
 @define-color card-bg rgba(53, 53, 53, 0.65);
 @define-color card-hover rgba(80, 73, 69, 0.85);
-"#;
+";
 
-pub const EVERFOREST_PALETTE: &str = r#"
+pub const EVERFOREST_PALETTE: &str = "
 @define-color bg rgba(50, 61, 67, 0.94);
 @define-color bg-alt rgba(60, 71, 77, 0.75);
 @define-color fg #dad1be;
@@ -92,9 +92,9 @@ pub const EVERFOREST_PALETTE: &str = r#"
 @define-color border-color rgba(79, 90, 96, 0.55);
 @define-color card-bg rgba(60, 71, 77, 0.65);
 @define-color card-hover rgba(79, 90, 96, 0.85);
-"#;
+";
 
-pub const ROSE_PINE_PALETTE: &str = r#"
+pub const ROSE_PINE_PALETTE: &str = "
 @define-color bg rgba(25, 23, 36, 0.94);
 @define-color bg-alt rgba(31, 29, 46, 0.75);
 @define-color fg #e0def4;
@@ -105,9 +105,9 @@ pub const ROSE_PINE_PALETTE: &str = r#"
 @define-color border-color rgba(110, 106, 134, 0.55);
 @define-color card-bg rgba(31, 29, 46, 0.65);
 @define-color card-hover rgba(64, 61, 82, 0.85);
-"#;
+";
 
-pub const BASE_RULES_CSS: &str = r#"
+pub const BASE_RULES_CSS: &str = "
 .quick-shelf-window {
     background-color: @bg;
     border: 2px solid @selected;
@@ -225,7 +225,7 @@ pub const BASE_RULES_CSS: &str = r#"
     color: @bg;
     font-weight: bold;
 }
-"#;
+";
 
 pub fn builtin_theme_palette(name: &str) -> Option<&'static str> {
     match name.to_lowercase().as_str() {
