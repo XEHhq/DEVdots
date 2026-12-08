@@ -68,7 +68,7 @@ struct TuiApp {
     content_area: Rect,
     visible: bool,
     message: String,
-    thumbnail_cache: HashMap<String, Vec<Vec<(char, Color, Color)>>>,
+    thumbnail_cache: ThumbnailCache,
     app_picker_open: bool,
     app_picker_search: String,
     app_picker_selected: usize,
@@ -92,7 +92,7 @@ impl TuiApp {
             content_area: Rect::default(),
             visible: true,
             message: "Ready".to_string(),
-            thumbnail_cache: HashMap::new(),
+            thumbnail_cache: ThumbnailCache::new(),
             app_picker_open: false,
             app_picker_search: String::new(),
             app_picker_selected: 0,
@@ -495,7 +495,7 @@ impl TuiApp {
         path: &Path,
         cols: u16,
         rows: u16,
-    ) -> Vec<Vec<(char, Color, Color)>> {
+    ) -> Vec<ThumbnailRow> {
         if let Some(cached) = self.thumbnail_cache.get(key) {
             return cached.clone();
         }
@@ -920,6 +920,9 @@ struct Palette {
     selected: Color,
     card: Color,
 }
+
+type ThumbnailRow = Vec<(char, Color, Color)>;
+type ThumbnailCache = HashMap<String, Vec<ThumbnailRow>>;
 
 impl From<&TuiStyle> for Palette {
     fn from(style: &TuiStyle) -> Self {

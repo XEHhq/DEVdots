@@ -57,9 +57,9 @@ pub fn start_server(sender: Sender<IpcMessage>) -> Result<(), std::io::Error> {
     let listener = UnixListener::bind(&socket_path)?;
 
     thread::spawn(move || {
-        for stream in listener.incoming() {
-            if let Ok(mut stream) = stream {
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
+        for stream in listener.incoming().filter_map(Result::ok) {
+            if let Ok(mut stream) = stream.try_clone() {
+                let mut reader = BufReader::new(stream);
                 let mut line = String::new();
                 if reader.read_line(&mut line).is_ok() {
                     let trimmed = line.trim();
