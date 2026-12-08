@@ -21,7 +21,7 @@ impl ShortcutManager {
     pub fn load() -> Self {
         let path = shortcuts_file();
         if path.exists() {
-            if let Ok(list) = fs::read_to_string(&path)
+            if let Some(list) = fs::read_to_string(&path)
                 .ok()
                 .and_then(|content| serde_json::from_str::<Vec<Shortcut>>(&content).ok())
             {

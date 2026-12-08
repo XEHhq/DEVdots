@@ -177,7 +177,7 @@ impl DevdotsImageManager {
     pub fn load() -> Self {
         let path = devdots_images_file();
         if path.exists() {
-            if let Ok(mut list) = fs::read_to_string(&path)
+            if let Some(mut list) = fs::read_to_string(&path)
                 .ok()
                 .and_then(|content| serde_json::from_str::<Vec<DevdotsImageItem>>(&content).ok())
             {
