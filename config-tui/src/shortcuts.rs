@@ -21,10 +21,11 @@ impl ShortcutManager {
     pub fn load() -> Self {
         let path = shortcuts_file();
         if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(list) = serde_json::from_str::<Vec<Shortcut>>(&content) {
-                    return Self { shortcuts: list };
-                }
+            if let Ok(list) = fs::read_to_string(&path)
+                .ok()
+                .and_then(|content| serde_json::from_str::<Vec<Shortcut>>(&content).ok())
+            {
+                return Self { shortcuts: list };
             }
         }
         let defaults = Self::default_shortcuts();
