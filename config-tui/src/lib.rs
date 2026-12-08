@@ -1,7 +1,5 @@
 //! DEVdots Configuration TUI Library
 
-#![allow(clippy::let_underscore_must_use)]
-
 pub mod config;
 pub mod config_mode;
 pub mod images;
