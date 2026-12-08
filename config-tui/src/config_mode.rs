@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn theme_dark_default_when_no_css() {
         // Remove any matugen colors file so we hit the default path.
-        let _ = std::env::remove_var("XDG_CONFIG_HOME");
+        let _ = std::env::remove_var("XDG_CONFIG_HOME").ok();
         let theme = ThemeColors::current();
         assert!(!theme.background.is_empty());
         assert!(!theme.foreground.is_empty());

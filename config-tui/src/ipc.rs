@@ -37,12 +37,12 @@ pub fn is_running() -> bool {
     }
     match UnixStream::connect(socket_path) {
         Ok(mut stream) => {
-            let _ = writeln!(stream, "ping");
-            let _ = stream.flush();
+            let _ = writeln!(stream, "ping").ok();
+            let _ = stream.flush().ok();
             true
         }
         Err(_) => {
-            let _ = fs::remove_file(ipc_socket_path());
+            let _ = fs::remove_file(ipc_socket_path()).ok();
             false
         }
     }
@@ -51,7 +51,7 @@ pub fn is_running() -> bool {
 pub fn start_server(sender: Sender<IpcMessage>) -> Result<(), std::io::Error> {
     let socket_path = ipc_socket_path();
     if socket_path.exists() {
-        let _ = fs::remove_file(&socket_path);
+        let _ = fs::remove_file(&socket_path).ok();
     }
 
     let listener = UnixListener::bind(&socket_path)?;
@@ -66,48 +66,48 @@ pub fn start_server(sender: Sender<IpcMessage>) -> Result<(), std::io::Error> {
                     let response = match trimmed {
                         "ping" => "pong\n".to_string(),
                         "toggle" => {
-                            let _ = sender.send(IpcMessage::Toggle);
+                            let _ = sender.send(IpcMessage::Toggle).ok();
                             "ok\n".to_string()
                         }
                         "show" => {
-                            let _ = sender.send(IpcMessage::Show);
+                            let _ = sender.send(IpcMessage::Show).ok();
                             "ok\n".to_string()
                         }
                         "hide" => {
-                            let _ = sender.send(IpcMessage::Hide);
+                            let _ = sender.send(IpcMessage::Hide).ok();
                             "ok\n".to_string()
                         }
                         "reload-style" => {
-                            let _ = sender.send(IpcMessage::ReloadStyle);
+                            let _ = sender.send(IpcMessage::ReloadStyle).ok();
                             "ok\n".to_string()
                         }
                         s if s.starts_with("set-theme ") => {
                             let theme = s.trim_start_matches("set-theme ").trim().to_string();
-                            let _ = sender.send(IpcMessage::SetTheme(theme));
+                            let _ = sender.send(IpcMessage::SetTheme(theme)).ok();
                             "ok\n".to_string()
                         }
                         s if s.starts_with("theme ") => {
                             let theme = s.trim_start_matches("theme ").trim().to_string();
-                            let _ = sender.send(IpcMessage::SetTheme(theme));
+                            let _ = sender.send(IpcMessage::SetTheme(theme)).ok();
                             "ok\n".to_string()
                         }
                         "refresh" => {
-                            let _ = sender.send(IpcMessage::Refresh);
+                            let _ = sender.send(IpcMessage::Refresh).ok();
                             "ok\n".to_string()
                         }
                         s if s.starts_with("add-image ") => {
                             let path = s.trim_start_matches("add-image ").trim().to_string();
-                            let _ = sender.send(IpcMessage::AddImage(path));
+                            let _ = sender.send(IpcMessage::AddImage(path)).ok();
                             "ok\n".to_string()
                         }
                         s if s.starts_with("add-shortcut ") => {
                             let path = s.trim_start_matches("add-shortcut ").trim().to_string();
-                            let _ = sender.send(IpcMessage::AddShortcut(path));
+                            let _ = sender.send(IpcMessage::AddShortcut(path)).ok();
                             "ok\n".to_string()
                         }
                         _ => "unknown\n".to_string(),
                     };
-                    let _ = stream.write_all(response.as_bytes());
+                    let _ = stream.write_all(response.as_bytes()).ok();
                 }
             }
         }

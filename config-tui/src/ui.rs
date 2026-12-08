@@ -168,14 +168,14 @@ impl MainWindow {
         {
             let mut st = self.state.borrow_mut();
             st.config.theme = theme.to_string();
-            let _ = st.config.save();
+            let _ = st.config.save().ok();
         }
         self.reload_style();
     }
 
     fn load_style(provider: &gtk::CssProvider, theme: &str) {
         let css = themes::load_effective_css(theme);
-        let _ = provider.load_from_data(css.as_bytes());
+        let _ = provider.load_from_data(css.as_bytes()).ok();
     }
 
     pub fn refresh(&self) {
@@ -408,7 +408,7 @@ impl MainWindow {
 
             let exec_cmd = item.exec.clone();
             card.connect_clicked(move |_| {
-                let _ = ShortcutManager::launch_exec(&exec_cmd);
+                let _ = ShortcutManager::launch_exec(&exec_cmd).ok();
             });
 
             // Right-click context menu
@@ -426,7 +426,7 @@ impl MainWindow {
                     let mi_launch = gtk::MenuItem::with_label("Launch");
                     let e_launch = item_exec.clone();
                     mi_launch.connect_activate(move |_| {
-                        let _ = ShortcutManager::launch_exec(&e_launch);
+                        let _ = ShortcutManager::launch_exec(&e_launch).ok();
                     });
 
                     let mi_copy = gtk::MenuItem::with_label("Copy Command");
@@ -515,7 +515,7 @@ impl MainWindow {
             if dialog.run() == gtk::ResponseType::Accept {
                 if let Some(filename) = dialog.filename() {
                     let mut st = s_pick.borrow_mut();
-                    let _ = st.images.add_from_path(&filename);
+                    let _ = st.images.add_from_path(&filename).ok();
                     drop(st);
                     Self::rebuild_content(&c_pick, &p_pick, &st_pick, &s_pick, &w_pick);
                 }

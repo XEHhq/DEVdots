@@ -114,7 +114,7 @@ impl TuiApp {
                         self.reload()
                     }
                     IpcMessage::AddImage(path) => {
-                        let _ = self.images.add_from_path(Path::new(&path));
+                        let _ = self.images.add_from_path(Path::new(&path)).ok();
                         self.reload();
                     }
                     IpcMessage::AddShortcut(path) => {
@@ -241,7 +241,7 @@ impl TuiApp {
                     let matching = self.filtered_system_apps();
                     if let Some(app) = matching.get(self.app_picker_selected) {
                         self.shortcuts.add(app.clone());
-                        let _ = self.shortcuts.save();
+                        let _ = self.shortcuts.save().ok();
                         self.app_picker_open = false;
                         self.reload();
                         self.message = format!("Added shortcut: {}", app.name);
@@ -265,7 +265,7 @@ impl TuiApp {
                     "bento".to_string()
                 };
                 self.config.tui.layout.view_mode = new_mode.clone();
-                let _ = self.config.save();
+                let _ = self.config.save().ok();
                 self.message = format!("View format switched to {}", new_mode);
             }
             KeyCode::Char('a') | KeyCode::Char('s') => {

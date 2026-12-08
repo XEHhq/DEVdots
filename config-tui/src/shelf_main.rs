@@ -71,7 +71,7 @@ fn main() {
                 let mut mgr = DevdotsImageManager::load();
                 match mgr.add_from_path(path) {
                     Ok(item) => {
-                        let _ = send_command("refresh");
+                        let _ = send_command("refresh").ok();
                         println!("Image added to shelf: {}", item.name);
                     }
                     Err(e) => eprintln!("Failed to add image: {}", e),
@@ -84,7 +84,7 @@ fn main() {
         "--clear-images" => {
             let mut images = DevdotsImageManager::load();
             images.clear_all();
-            let _ = send_command("refresh");
+            let _ = send_command("refresh").ok();
             println!("Cleared all images from shelf.");
             return;
         }

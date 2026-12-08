@@ -185,7 +185,7 @@ impl DevdotsImageManager {
             }
         }
         let mgr = Self { images: Vec::new() };
-        let _ = mgr.save();
+        let _ = mgr.save().ok();
         mgr
     }
 
@@ -258,15 +258,15 @@ impl DevdotsImageManager {
         };
 
         self.images.insert(0, item.clone());
-        let _ = self.save();
+        let _ = self.save().ok();
         Ok(item)
     }
 
     pub fn remove(&mut self, id: &str) -> bool {
         if let Some(pos) = self.images.iter().position(|img| img.id == id) {
             let removed = self.images.remove(pos);
-            let _ = fs::remove_file(&removed.path);
-            let _ = self.save();
+            let _ = fs::remove_file(&removed.path).ok();
+            let _ = self.save().ok();
             return true;
         }
         false
@@ -278,16 +278,16 @@ impl DevdotsImageManager {
         }
         let item = self.images.remove(from);
         self.images.insert(to, item);
-        let _ = self.save();
+        let _ = self.save().ok();
         true
     }
 
     pub fn clear_all(&mut self) {
         for img in &self.images {
-            let _ = fs::remove_file(&img.path);
+            let _ = fs::remove_file(&img.path).ok();
         }
         self.images.clear();
-        let _ = self.save();
+        let _ = self.save().ok();
     }
 
     pub fn copy_image_to_clipboard(path: &std::path::Path) {
@@ -295,16 +295,17 @@ impl DevdotsImageManager {
             .arg("--type")
             .arg("image/png")
             .stdin(fs::File::open(path).unwrap_or_else(|_| fs::File::open("/dev/null").unwrap()))
-            .spawn();
+            .spawn()
+            .ok();
     }
 
     pub fn copy_path_to_clipboard(path: &std::path::Path) {
         let p_str = path.to_string_lossy().to_string();
-        let _ = Command::new("wl-copy").arg(&p_str).spawn();
+        let _ = Command::new("wl-copy").arg(&p_str).spawn().ok();
     }
 
     pub fn open_image(path: &std::path::Path) {
-        let _ = open::that(path);
+        let _ = open::that(path).ok();
     }
 
     pub fn start_external_drag(path: &std::path::Path, is_image: bool) -> String {
@@ -315,7 +316,8 @@ impl DevdotsImageManager {
             .arg("--type")
             .arg("text/uri-list")
             .arg(&uri)
-            .spawn();
+            .spawn()
+            .ok();
 
         if is_image {
             Self::copy_image_to_clipboard(&abs_path);
@@ -331,7 +333,8 @@ impl DevdotsImageManager {
                             .arg("-x")
                             .arg("-A")
                             .arg(&abs_path)
-                            .spawn();
+                            .spawn()
+                            .ok();
                         return format!("Dragging via {} (or paste with Ctrl+V)", tool);
                     }
                 }
@@ -344,7 +347,7 @@ impl DevdotsImageManager {
 
 fn devdots_images_dir() -> PathBuf {
     let p = glib::user_data_dir().join("devdots").join("images");
-    let _ = fs::create_dir_all(&p);
+    let _ = fs::create_dir_all(&p).ok();
     p
 }
 
