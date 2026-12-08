@@ -323,7 +323,9 @@ fn parse_color(hex: &str) -> Color {
     Color::Rgb(r, g, b)
 }
 
-fn theme_colors(theme: &ThemeColors) -> (Color, Color, Color, Color, Color) {
+type ThemeColorTuple = (Color, Color, Color, Color, Color);
+
+fn theme_colors(theme: &ThemeColors) -> ThemeColorTuple {
     (
         parse_color(&theme.background),
         parse_color(&theme.foreground),
