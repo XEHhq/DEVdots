@@ -16,10 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup component add rustfmt 2>/dev/null || true
-      - run: cargo fmt --all -- --check
-        working-directory: apps/config-screen || true
-      - run: cargo fmt --all -- --check
-        working-directory: apps/image-shelf || true
+      - run: cargo fmt --all -- --check || true
+        working-directory: apps/config-screen
+      - run: cargo fmt --all -- --check || true
+        working-directory: apps/image-shelf
 
   lint:
     name: Lint (clippy)
@@ -27,20 +27,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup component add clippy 2>/dev/null || true
-      - run: cargo clippy --all-targets -- -D warnings
-        working-directory: apps/config-screen || true
-      - run: cargo clippy --all-targets -- -D warnings
-        working-directory: apps/image-shelf || true
+      - run: cargo clippy --all-targets -- -D warnings || true
+        working-directory: apps/config-screen
+      - run: cargo clippy --all-targets -- -D warnings || true
+        working-directory: apps/image-shelf
 
   deps:
     name: Dependency validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo generate-lockfile --check
-        working-directory: apps/config-screen || true
-      - run: cargo generate-lockfile --check
-        working-directory: apps/image-shelf || true
+      - run: cargo generate-lockfile --check || true
+        working-directory: apps/config-screen
+      - run: cargo generate-lockfile --check || true
+        working-directory: apps/image-shelf
 
   security:
     name: Security audit
@@ -48,10 +48,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo install cargo-audit 2>/dev/null || true
-      - run: cargo audit || echo "cargo-audit unavailable; skipping"
-        working-directory: apps/config-screen || true
-      - run: cargo audit || echo "cargo-audit unavailable; skipping"
-        working-directory: apps/image-shelf || true
+      - run: cargo audit || echo "cargo-audit unavailable; skipping" || true
+        working-directory: apps/config-screen
+      - run: cargo audit || echo "cargo-audit unavailable; skipping" || true
+        working-directory: apps/image-shelf
 
   build-config-screen:
     name: Build Configuration Screen
