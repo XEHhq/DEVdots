@@ -74,6 +74,19 @@ jobs:
       - uses: actions/checkout@v4
         path: quickshelf
       - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libglib2.0-dev libgdk-pixbuf-2.0-dev libgtk-3-dev libatk1.0-dev libcairo2-dev libpango1.0-dev libgtk-layer-shell-dev
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/config-screen/target
+            apps/image-shelf/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
       - uses: actions/upload-artifact@v4
         with:

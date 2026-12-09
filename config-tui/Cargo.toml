@@ -1,13 +1,14 @@
 [package]
-name = "quick-shelf"
+name = "devdots-config"
 version = "0.1.0"
 edition = "2021"
-description = "Mouse-enabled terminal shelf for application shortcuts and image drop previews"
+description = "DEVdots configuration TUI - wallpaper, animations, UI, and cache daemon settings"
 authors = ["bitzzdev"]
 license = "LicenseRef-QuickShelf-Custom"
-repository = "https://github.com/bitzzdev/quickShelf"
+repository = "https://github.com/XEHhq/DEVdots"
 
 [dependencies]
+quick-shelf = { git = "https://github.com/XEHhq/quickShelf", branch = "main", default-features = false }
 glib = "0.18"
 ratatui = "0.29"
 crossterm = { version = "0.28", features = ["bracketed-paste"] }
@@ -15,6 +16,18 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "0.8"
 open = "5.3"
+
+[lib]
+name = "devdots_config"
+path = "src/lib.rs"
+
+[[bin]]
+name = "devdots-config"
+path = "src/main.rs"
+
+[[bin]]
+name = "devdots-shelf"
+path = "src/shelf_main.rs"
 
 [profile.release]
 opt-level = 3

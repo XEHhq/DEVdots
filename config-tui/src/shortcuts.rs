@@ -1,4 +1,4 @@
-use crate::config::shortcuts_file;
+use crate::shortcuts_file;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,17 +21,18 @@ impl ShortcutManager {
     pub fn load() -> Self {
         let path = shortcuts_file();
         if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(list) = serde_json::from_str::<Vec<Shortcut>>(&content) {
-                    return Self { shortcuts: list };
-                }
+            if let Some(list) = fs::read_to_string(&path)
+                .ok()
+                .and_then(|content| serde_json::from_str::<Vec<Shortcut>>(&content).ok())
+            {
+                return Self { shortcuts: list };
             }
         }
         let defaults = Self::default_shortcuts();
         let mgr = Self {
             shortcuts: defaults,
         };
-        let _ = mgr.save();
+        let _ = mgr.save().ok();
         mgr
     }
 
@@ -59,7 +60,7 @@ impl ShortcutManager {
             return false;
         }
         self.shortcuts.push(shortcut);
-        let _ = self.save();
+        let _ = self.save().ok();
         true
     }
 
@@ -68,7 +69,7 @@ impl ShortcutManager {
         self.shortcuts.retain(|s| s.id != id);
         let removed = self.shortcuts.len() < len;
         if removed {
-            let _ = self.save();
+            let _ = self.save().ok();
         }
         removed
     }
@@ -79,7 +80,7 @@ impl ShortcutManager {
         }
         let item = self.shortcuts.remove(from);
         self.shortcuts.insert(to, item);
-        let _ = self.save();
+        let _ = self.save().ok();
         true
     }
 
@@ -225,7 +226,7 @@ impl ShortcutManager {
             }
         }
 
-        apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        apps.sort_by_key(|a| a.name.to_lowercase());
         apps
     }
 
@@ -369,7 +370,7 @@ mod tests {
         fs::write(&path, content).unwrap();
 
         let shortcut = ShortcutManager::from_desktop_file(&path);
-        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&path).ok();
 
         assert!(shortcut.is_some());
         let s = shortcut.unwrap();
@@ -387,7 +388,7 @@ mod tests {
         fs::write(&path, content).unwrap();
 
         let shortcut = ShortcutManager::from_desktop_file(&path);
-        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&path).ok();
 
         assert!(shortcut.is_none());
     }

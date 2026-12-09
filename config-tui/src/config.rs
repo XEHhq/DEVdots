@@ -1,332 +1,404 @@
+use glib;
+use quick_shelf::config::colors_file;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ShelfConfig {
-    pub homescreen_anchor: String,
-    pub margin_top: i32,
-    pub margin_right: i32,
-    pub margin_bottom: i32,
-    pub margin_left: i32,
-    pub width: i32,
-    pub max_height: i32,
-    pub default_view: String,
-    pub layer: String,
-    #[serde(default = "default_theme")]
-    pub theme: String,
-    #[serde(default)]
-    pub tui: TuiStyle,
+/// DEVdots settings file path: `$XDG_CONFIG_HOME/devdots/settings.toml`.
+pub fn devdots_settings_path() -> PathBuf {
+    if let Ok(p) = std::env::var("DEVDOTS_SETTINGS_PATH") {
+        return PathBuf::from(p);
+    }
+    let config_home = glib::user_config_dir();
+    config_home.join("devdots").join("settings.toml")
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TuiStyle {
-    #[serde(default = "default_accent")]
-    pub accent: String,
-    #[serde(default = "default_background")]
+/// DEVdots settings structure.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DevdotsSettings {
+    pub wallpaper: WallpaperSettings,
+    pub animations: AnimationSettings,
+    pub ui: UISettings,
+    pub cache_daemon: CacheDaemonSettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct WallpaperSettings {
+    pub fill_mode: String,
+    pub transition_type: String,
+    pub transition_duration: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct AnimationSettings {
+    pub enabled: bool,
+    pub speed: String,
+    pub window_animations: bool,
+    pub border_animation: bool,
+    pub workspace_animation: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct UISettings {
+    pub font_size: u32,
+    pub opacity: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct CacheDaemonSettings {
+    pub enabled: bool,
+}
+
+impl Default for DevdotsSettings {
+    fn default() -> Self {
+        Self {
+            wallpaper: WallpaperSettings {
+                fill_mode: "fill".into(),
+                transition_type: "grow".into(),
+                transition_duration: 1,
+            },
+            animations: AnimationSettings {
+                enabled: true,
+                speed: "normal".into(),
+                window_animations: true,
+                border_animation: true,
+                workspace_animation: true,
+            },
+            ui: UISettings {
+                font_size: 10,
+                opacity: 0.90,
+            },
+            cache_daemon: CacheDaemonSettings { enabled: true },
+        }
+    }
+}
+
+/// Load DEVdots settings.
+pub fn load_devdots_settings() -> DevdotsSettings {
+    let path = devdots_settings_path();
+    match fs::read_to_string(&path) {
+        Ok(text) => match toml::from_str(&text) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("warn: failed to parse {}: {}", path.display(), e);
+                DevdotsSettings::default()
+            }
+        },
+        Err(_) => DevdotsSettings::default(),
+    }
+}
+
+/// Save DEVdots settings.
+pub fn save_devdots_settings(settings: &DevdotsSettings) -> std::io::Result<()> {
+    let path = devdots_settings_path();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let text = toml::to_string_pretty(settings).expect("settings serialize");
+    fs::write(path, text)
+}
+
+/// Colors from the matugen env file, with dark defaults.
+#[derive(Debug, Clone, Default)]
+pub struct ThemeColors {
     pub background: String,
-    #[serde(default = "default_foreground")]
     pub foreground: String,
-    #[serde(default = "default_muted")]
+    pub accent: String,
     pub muted: String,
-    #[serde(default = "default_selected")]
     pub selected: String,
-    #[serde(default = "default_card")]
     pub card: String,
-    #[serde(default)]
-    pub layout: TuiLayout,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TuiLayout {
-    #[serde(default = "default_width_percent")]
-    pub width_percent: u16,
-    #[serde(default = "default_height_percent")]
-    pub height_percent: u16,
-    #[serde(default = "default_header_height")]
-    pub header_height: u16,
-    #[serde(default = "default_footer_height")]
-    pub footer_height: u16,
-    #[serde(default = "default_content_padding")]
-    pub content_padding: u16,
-    #[serde(default = "default_detail_width")]
-    pub detail_width: u16,
-    #[serde(default = "default_title")]
-    pub title: String,
-    #[serde(default = "default_subtitle")]
-    pub subtitle: String,
-    #[serde(default = "default_footer_hint")]
-    pub footer_hint: String,
-    #[serde(default = "default_section_order")]
-    pub section_order: Vec<String>,
-    #[serde(default = "default_show_header")]
-    pub show_header: bool,
-    #[serde(default = "default_show_footer")]
-    pub show_footer: bool,
-    #[serde(default = "default_show_details")]
-    pub show_details: bool,
-    #[serde(default = "default_aspect_ratio")]
-    pub aspect_ratio: String,
-    #[serde(default = "default_view_mode")]
-    pub view_mode: String,
-}
-
-fn default_accent() -> String {
-    "#d46478".to_string()
-}
-fn default_background() -> String {
-    "#160d11".to_string()
-}
-fn default_foreground() -> String {
-    "#f8e4df".to_string()
-}
-fn default_muted() -> String {
-    "#d4a8a2".to_string()
-}
-fn default_selected() -> String {
-    "#35182c".to_string()
-}
-fn default_card() -> String {
-    "#261420".to_string()
-}
-fn default_width_percent() -> u16 {
-    92
-}
-fn default_height_percent() -> u16 {
-    92
-}
-fn default_header_height() -> u16 {
-    3
-}
-fn default_footer_height() -> u16 {
-    2
-}
-fn default_content_padding() -> u16 {
-    1
-}
-fn default_detail_width() -> u16 {
-    42
-}
-fn default_title() -> String {
-    "QUICK SHELF".to_string()
-}
-fn default_subtitle() -> String {
-    "Keyboard-first, mouse-enabled, and drop-friendly".to_string()
-}
-fn default_footer_hint() -> String {
-    "q quit  enter open  a add app  x drag out  v view  d del  drag reorder".to_string()
-}
-fn default_section_order() -> Vec<String> {
-    vec!["apps".to_string(), "images".to_string()]
-}
-fn default_show_header() -> bool {
-    true
-}
-fn default_show_footer() -> bool {
-    true
-}
-fn default_show_details() -> bool {
-    true
-}
-fn default_aspect_ratio() -> String {
-    "1:1".to_string()
-}
-fn default_view_mode() -> String {
-    "bento".to_string()
-}
-
-impl Default for TuiStyle {
-    fn default() -> Self {
-        Self {
-            accent: default_accent(),
-            background: default_background(),
-            foreground: default_foreground(),
-            muted: default_muted(),
-            selected: default_selected(),
-            card: default_card(),
-            layout: TuiLayout::default(),
+impl ThemeColors {
+    pub fn current() -> Self {
+        let path = colors_file();
+        match fs::read_to_string(&path) {
+            Ok(text) => Self::from_css(&text),
+            Err(_) => Self::dark_default(),
         }
     }
-}
 
-impl Default for TuiLayout {
-    fn default() -> Self {
-        Self {
-            width_percent: default_width_percent(),
-            height_percent: default_height_percent(),
-            header_height: default_header_height(),
-            footer_height: default_footer_height(),
-            content_padding: default_content_padding(),
-            detail_width: default_detail_width(),
-            title: default_title(),
-            subtitle: default_subtitle(),
-            footer_hint: default_footer_hint(),
-            section_order: default_section_order(),
-            show_header: default_show_header(),
-            show_footer: default_show_footer(),
-            show_details: default_show_details(),
-            aspect_ratio: default_aspect_ratio(),
-            view_mode: default_view_mode(),
-        }
-    }
-}
-
-fn default_theme() -> String {
-    "bitzdots".to_string()
-}
-
-impl Default for ShelfConfig {
-    fn default() -> Self {
-        Self {
-            homescreen_anchor: "top-right".to_string(),
-            margin_top: 40,
-            margin_right: 24,
-            margin_bottom: 24,
-            margin_left: 24,
-            width: 580,
-            max_height: 580,
-            default_view: "both".to_string(),
-            layer: "bottom".to_string(),
-            theme: default_theme(),
-            tui: TuiStyle::default(),
-        }
-    }
-}
-
-pub fn config_dir() -> PathBuf {
-    let p = glib::user_config_dir().join("quick").join("shelf");
-    let _ = fs::create_dir_all(&p);
-    migrate_legacy_config(&p);
-    p
-}
-
-fn migrate_legacy_config(target: &PathBuf) {
-    if target.join("config.json").exists() {
-        return;
-    }
-
-    let config_root = glib::user_config_dir();
-    for legacy in [config_root.join("qshelf"), config_root.join("quick-shelf")] {
-        if !legacy.is_dir() {
-            continue;
-        }
-
-        if let Ok(entries) = fs::read_dir(&legacy) {
-            for entry in entries.flatten() {
-                let source = entry.path();
-                let destination = target.join(entry.file_name());
-                if source.is_file() && !destination.exists() {
-                    if let Err(error) = fs::copy(&source, &destination) {
-                        eprintln!(
-                            "Failed to migrate Quick Shelf config {}: {}",
-                            source.display(),
-                            error
-                        );
-                    }
-                }
-            }
-        }
-
-        if target.join("config.json").exists() {
-            break;
-        }
-    }
-}
-
-pub fn data_dir() -> PathBuf {
-    let p = glib::user_data_dir().join("quick-shelf");
-    let _ = fs::create_dir_all(&p);
-    p
-}
-
-pub fn images_dir() -> PathBuf {
-    let p = data_dir().join("images");
-    let _ = fs::create_dir_all(&p);
-    p
-}
-
-pub fn shortcuts_file() -> PathBuf {
-    data_dir().join("shortcuts.json")
-}
-
-pub fn images_file() -> PathBuf {
-    data_dir().join("images.json")
-}
-
-pub fn config_file() -> PathBuf {
-    config_dir().join("config.json")
-}
-
-pub fn style_file() -> PathBuf {
-    config_dir().join("style.css")
-}
-
-pub fn colors_file() -> PathBuf {
-    config_dir().join("colors.css")
-}
-
-pub fn themes_dir() -> PathBuf {
-    let p = config_dir().join("themes");
-    let _ = fs::create_dir_all(&p);
-    p
-}
-
-pub fn ipc_socket_path() -> PathBuf {
-    if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-        PathBuf::from(runtime_dir).join("quick-shelf.sock")
-    } else {
-        let user = glib::user_name().to_string_lossy().to_string();
-        PathBuf::from(format!("/tmp/quick-shelf-{}.sock", user))
-    }
-}
-
-impl ShelfConfig {
-    pub fn load() -> Self {
-        let path = config_file();
-        if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(cfg) = serde_json::from_str::<ShelfConfig>(&content) {
-                    return cfg.with_generated_palette();
-                }
-            }
-        }
-        let cfg = ShelfConfig::default();
-        let _ = cfg.save();
-        cfg.with_generated_palette()
-    }
-
-    fn with_generated_palette(mut self) -> Self {
-        let palette_path = colors_file();
-        let Ok(content) = fs::read_to_string(palette_path) else {
-            return self;
-        };
-
-        for line in content.lines() {
+    fn from_css(css: &str) -> Self {
+        let mut theme = Self::dark_default();
+        for line in css.lines() {
+            let line = line.trim();
             let Some((name, value)) = line
-                .trim()
                 .strip_prefix("@define-color ")
-                .and_then(|line| line.split_once(' '))
+                .and_then(|l| l.split_once(' '))
             else {
                 continue;
             };
             let value = value.trim().trim_end_matches(';');
             match name {
-                "bg" => self.tui.background = value.to_string(),
-                "fg" => self.tui.foreground = value.to_string(),
-                "fg-muted" => self.tui.muted = value.to_string(),
-                "selected" => self.tui.selected = value.to_string(),
-                "border-color" => self.tui.accent = value.to_string(),
-                "card-bg" => self.tui.card = value.to_string(),
+                "bg" => theme.background = value.to_string(),
+                "fg" => theme.foreground = value.to_string(),
+                "fg-muted" => theme.muted = value.to_string(),
+                "selected" | "border-color" => theme.accent = value.to_string(),
+                "card-bg" => theme.card = value.to_string(),
                 _ => {}
             }
         }
-        self
+        theme
+    }
+
+    fn dark_default() -> Self {
+        Self {
+            background: "#160d11".into(),
+            foreground: "#f8e4df".into(),
+            accent: "#d46478".into(),
+            muted: "#d4a8a2".into(),
+            selected: "#35182c".into(),
+            card: "#261420".into(),
+        }
+    }
+}
+
+/// Image item for DEVdots image shelf (uses quick-shelf's ImageManager but with DEVdots paths).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DevdotsImageItem {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub added_at: u64,
+    pub width: i32,
+    pub height: i32,
+    pub size_bytes: u64,
+}
+
+/// DEVdots image manager with DEVdots-specific paths.
+#[derive(Debug, Clone, Default)]
+pub struct DevdotsImageManager {
+    images: Vec<DevdotsImageItem>,
+}
+
+impl DevdotsImageManager {
+    pub fn load() -> Self {
+        let path = devdots_images_file();
+        if path.exists() {
+            if let Some(mut list) = fs::read_to_string(&path)
+                .ok()
+                .and_then(|content| serde_json::from_str::<Vec<DevdotsImageItem>>(&content).ok())
+            {
+                list.retain(|img| std::path::Path::new(&img.path).exists());
+                return Self { images: list };
+            }
+        }
+        let mgr = Self { images: Vec::new() };
+        let _ = mgr.save().ok();
+        mgr
     }
 
     pub fn save(&self) -> Result<(), Box<dyn std::error::Error>> {
-        let path = config_file();
-        let content = serde_json::to_string_pretty(self)?;
-        fs::write(path, content)?;
+        let path = devdots_images_file();
+        let json = serde_json::to_string_pretty(&self.images)?;
+        fs::write(path, json)?;
         Ok(())
+    }
+
+    pub fn list(&self) -> &[DevdotsImageItem] {
+        &self.images
+    }
+
+    pub fn count(&self) -> usize {
+        self.images.len()
+    }
+
+    pub fn is_image_path(path: &std::path::Path) -> bool {
+        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+            let lower = ext.to_lowercase();
+            matches!(
+                lower.as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" | "bmp" | "avif" | "ico"
+            )
+        } else {
+            false
+        }
+    }
+
+    pub fn add_from_path(
+        &mut self,
+        source_path: &std::path::Path,
+    ) -> Result<DevdotsImageItem, Box<dyn std::error::Error>> {
+        if !source_path.exists() {
+            return Err(format!("File does not exist: {}", source_path.display()).into());
+        }
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        let filename = source_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("image.png");
+
+        let ext = source_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("png");
+
+        let dest_filename = format!("{}_{}.{}", now, sanitize_filename(filename), ext);
+        let dest_path = devdots_images_dir().join(&dest_filename);
+
+        fs::copy(source_path, &dest_path)?;
+
+        let size_bytes = fs::metadata(&dest_path).map(|m| m.len()).unwrap_or(0);
+        let (width, height) = (0, 0);
+
+        let item = DevdotsImageItem {
+            id: format!("img_{}", now),
+            name: filename.to_string(),
+            path: dest_path.to_string_lossy().to_string(),
+            added_at: now,
+            width,
+            height,
+            size_bytes,
+        };
+
+        self.images.insert(0, item.clone());
+        let _ = self.save().ok();
+        Ok(item)
+    }
+
+    pub fn remove(&mut self, id: &str) -> bool {
+        if let Some(pos) = self.images.iter().position(|img| img.id == id) {
+            let removed = self.images.remove(pos);
+            let _ = fs::remove_file(&removed.path).ok();
+            let _ = self.save().ok();
+            return true;
+        }
+        false
+    }
+
+    pub fn move_item(&mut self, from: usize, to: usize) -> bool {
+        if from >= self.images.len() || to >= self.images.len() || from == to {
+            return false;
+        }
+        let item = self.images.remove(from);
+        self.images.insert(to, item);
+        let _ = self.save().ok();
+        true
+    }
+
+    pub fn clear_all(&mut self) {
+        for img in &self.images {
+            let _ = fs::remove_file(&img.path).ok();
+        }
+        self.images.clear();
+        let _ = self.save().ok();
+    }
+
+    pub fn copy_image_to_clipboard(path: &std::path::Path) {
+        let _ = Command::new("wl-copy")
+            .arg("--type")
+            .arg("image/png")
+            .stdin(fs::File::open(path).unwrap_or_else(|_| fs::File::open("/dev/null").unwrap()))
+            .spawn()
+            .ok();
+    }
+
+    pub fn copy_path_to_clipboard(path: &std::path::Path) {
+        let p_str = path.to_string_lossy().to_string();
+        let _ = Command::new("wl-copy").arg(&p_str).spawn().ok();
+    }
+
+    pub fn open_image(path: &std::path::Path) {
+        let _ = open::that(path).ok();
+    }
+
+    pub fn start_external_drag(path: &std::path::Path, is_image: bool) -> String {
+        let abs_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let uri = format!("file://{}", abs_path.to_string_lossy());
+
+        let _ = Command::new("wl-copy")
+            .arg("--type")
+            .arg("text/uri-list")
+            .arg(&uri)
+            .spawn()
+            .ok();
+
+        if is_image {
+            Self::copy_image_to_clipboard(&abs_path);
+        }
+
+        let drag_tools = ["ripdrag", "dragon", "dragon-drop"];
+        for tool in drag_tools {
+            if let Ok(path_var) = std::env::var("PATH") {
+                for dir in path_var.split(':') {
+                    let bin = std::path::Path::new(dir).join(tool);
+                    if bin.is_file() {
+                        let _ = Command::new(tool)
+                            .arg("-x")
+                            .arg("-A")
+                            .arg(&abs_path)
+                            .spawn()
+                            .ok();
+                        return format!("Dragging via {} (or paste with Ctrl+V)", tool);
+                    }
+                }
+            }
+        }
+
+        "Copied to clipboard (Ctrl+V into any app, install ripdrag for direct drag)".to_string()
+    }
+}
+
+fn devdots_images_dir() -> PathBuf {
+    let p = glib::user_data_dir().join("devdots").join("images");
+    let _ = fs::create_dir_all(&p).ok();
+    p
+}
+
+fn devdots_images_file() -> PathBuf {
+    devdots_images_dir().join("images.json")
+}
+
+fn sanitize_filename(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
+        .collect::<String>()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_devdots_settings_round_trip() {
+        let s = DevdotsSettings::default();
+        let toml_str = toml::to_string(&s).unwrap();
+        let back: DevdotsSettings = toml::from_str(&toml_str).unwrap();
+        assert_eq!(s, back);
+    }
+
+    #[test]
+    fn recognizes_supported_image_extensions() {
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "photo.png"
+        )));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "photo.JPG"
+        )));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "image.webp"
+        )));
+        assert!(DevdotsImageManager::is_image_path(std::path::Path::new(
+            "vector.svg"
+        )));
+        assert!(!DevdotsImageManager::is_image_path(std::path::Path::new(
+            "document.pdf"
+        )));
+        assert!(!DevdotsImageManager::is_image_path(std::path::Path::new(
+            "script.sh"
+        )));
+    }
+
+    #[test]
+    fn sanitizes_file_names() {
+        assert_eq!(sanitize_filename("my photo (1)!.png"), "myphoto1png");
+        assert_eq!(sanitize_filename("valid-name_123"), "valid-name_123");
     }
 }

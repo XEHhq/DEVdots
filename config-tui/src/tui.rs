@@ -1,7 +1,7 @@
-use crate::config::{ShelfConfig, TuiLayout, TuiStyle};
-use crate::images::ImageManager;
 use crate::ipc::{start_server, IpcMessage};
 use crate::shortcuts::{Shortcut, ShortcutManager};
+use crate::ImageManager;
+use crate::{ShelfConfig, TuiLayout, TuiStyle};
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
@@ -27,7 +27,7 @@ use std::time::Duration;
 #[derive(Clone)]
 enum ShelfItem {
     Shortcut(Shortcut),
-    Image(crate::images::ImageItem),
+    Image(quick_shelf::images::ImageItem),
 }
 
 pub fn run_tui() -> io::Result<()> {
@@ -68,7 +68,7 @@ struct TuiApp {
     content_area: Rect,
     visible: bool,
     message: String,
-    thumbnail_cache: HashMap<String, Vec<Vec<(char, Color, Color)>>>,
+    thumbnail_cache: ThumbnailCache,
     app_picker_open: bool,
     app_picker_search: String,
     app_picker_selected: usize,
@@ -92,7 +92,7 @@ impl TuiApp {
             content_area: Rect::default(),
             visible: true,
             message: "Ready".to_string(),
-            thumbnail_cache: HashMap::new(),
+            thumbnail_cache: ThumbnailCache::new(),
             app_picker_open: false,
             app_picker_search: String::new(),
             app_picker_selected: 0,
@@ -114,7 +114,7 @@ impl TuiApp {
                         self.reload()
                     }
                     IpcMessage::AddImage(path) => {
-                        let _ = self.images.add_from_path(Path::new(&path));
+                        let _ = self.images.add_from_path(Path::new(&path)).ok();
                         self.reload();
                     }
                     IpcMessage::AddShortcut(path) => {
@@ -241,7 +241,7 @@ impl TuiApp {
                     let matching = self.filtered_system_apps();
                     if let Some(app) = matching.get(self.app_picker_selected) {
                         self.shortcuts.add(app.clone());
-                        let _ = self.shortcuts.save();
+                        let _ = self.shortcuts.save().ok();
                         self.app_picker_open = false;
                         self.reload();
                         self.message = format!("Added shortcut: {}", app.name);
@@ -265,7 +265,7 @@ impl TuiApp {
                     "bento".to_string()
                 };
                 self.config.tui.layout.view_mode = new_mode.clone();
-                let _ = self.config.save();
+                let _ = self.config.save().ok();
                 self.message = format!("View format switched to {}", new_mode);
             }
             KeyCode::Char('a') | KeyCode::Char('s') => {
@@ -495,7 +495,7 @@ impl TuiApp {
         path: &Path,
         cols: u16,
         rows: u16,
-    ) -> Vec<Vec<(char, Color, Color)>> {
+    ) -> Vec<ThumbnailRow> {
         if let Some(cached) = self.thumbnail_cache.get(key) {
             return cached.clone();
         }
@@ -920,6 +920,9 @@ struct Palette {
     selected: Color,
     card: Color,
 }
+
+type ThumbnailRow = Vec<(char, Color, Color)>;
+type ThumbnailCache = HashMap<String, Vec<ThumbnailRow>>;
 
 impl From<&TuiStyle> for Palette {
     fn from(style: &TuiStyle) -> Self {

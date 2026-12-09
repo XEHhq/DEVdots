@@ -95,7 +95,7 @@ hl.bind(SS .. " + space", hl.dsp.exec_cmd("wofi --show drun"))
 hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium --force-dark-mode"))
 
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
-hl.bind(SA .. " + C", hl.dsp.exec_cmd("kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 $HOME/.config/matugen/config-tui.sh"))
+hl.bind(SA .. " + C", hl.dsp.exec_cmd("~/.local/bin/devdots config"))
 
 -- Wallpaper selector
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/.config/matugen/wallpaper-select.sh"))

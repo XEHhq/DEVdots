@@ -5,10 +5,7 @@
 //! `$XDG_CONFIG_HOME/devdots/settings.toml` and follow dynamic theming from
 //! the matugen palette.
 
-use crate::config::colors_file;
-use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
+use crate::config::{load_devdots_settings, save_devdots_settings, DevdotsSettings, ThemeColors};
 
 use crossterm::{
     event::{
@@ -28,161 +25,6 @@ use ratatui::{
 };
 use std::io::{self, Stdout};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct DevdotsSettings {
-    pub wallpaper: WallpaperSettings,
-    pub animations: AnimationSettings,
-    pub ui: UISettings,
-    pub cache_daemon: CacheDaemonSettings,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct WallpaperSettings {
-    pub fill_mode: String,
-    pub transition_type: String,
-    pub transition_duration: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct AnimationSettings {
-    pub enabled: bool,
-    pub speed: String,
-    pub window_animations: bool,
-    pub border_animation: bool,
-    pub workspace_animation: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct UISettings {
-    pub font_size: u32,
-    pub opacity: f32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct CacheDaemonSettings {
-    pub enabled: bool,
-}
-
-impl Default for DevdotsSettings {
-    fn default() -> Self {
-        Self {
-            wallpaper: WallpaperSettings {
-                fill_mode: "fill".into(),
-                transition_type: "grow".into(),
-                transition_duration: 1,
-            },
-            animations: AnimationSettings {
-                enabled: true,
-                speed: "normal".into(),
-                window_animations: true,
-                border_animation: true,
-                workspace_animation: true,
-            },
-            ui: UISettings {
-                font_size: 10,
-                opacity: 0.90,
-            },
-            cache_daemon: CacheDaemonSettings { enabled: true },
-        }
-    }
-}
-
-/// Settings file path: `$XDG_CONFIG_HOME/devdots/settings.toml`.
-pub fn settings_path() -> PathBuf {
-    if let Ok(p) = std::env::var("DEVDOTTS_SETTINGS_PATH") {
-        return PathBuf::from(p);
-    }
-    let config_home = glib::user_config_dir();
-    config_home.join("devdots").join("settings.toml")
-}
-
-pub fn load_settings() -> DevdotsSettings {
-    let path = settings_path();
-    match fs::read_to_string(&path) {
-        Ok(text) => match toml::from_str(&text) {
-            Ok(s) => s,
-            Err(e) => {
-                eprintln!("warn: failed to parse {}: {}", path.display(), e);
-                DevdotsSettings::default()
-            }
-        },
-        Err(_) => DevdotsSettings::default(),
-    }
-}
-
-pub fn save_settings(settings: &DevdotsSettings) -> std::io::Result<()> {
-    let path = settings_path();
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let text = toml::to_string_pretty(settings).expect("settings serialize");
-    fs::write(path, text)
-}
-
-/// Colors from the matugen env file, with dark defaults.
-#[derive(Debug, Clone, Default)]
-pub struct ThemeColors {
-    pub background: String,
-    pub foreground: String,
-    pub accent: String,
-    pub muted: String,
-    pub selected: String,
-    pub card: String,
-}
-
-impl ThemeColors {
-    pub fn current() -> Self {
-        let path = colors_file();
-        match fs::read_to_string(&path) {
-            Ok(text) => Self::from_css(&text),
-            Err(_) => Self::dark_default(),
-        }
-    }
-
-    fn from_css(css: &str) -> Self {
-        let mut theme = Self::dark_default();
-        for line in css.lines() {
-            let line = line.trim();
-            let Some((name, value)) = line
-                .strip_prefix("@define-color ")
-                .and_then(|l| l.split_once(' '))
-            else {
-                continue;
-            };
-            let value = value.trim().trim_end_matches(';');
-            match name {
-                "bg" => theme.background = value.to_string(),
-                "fg" => theme.foreground = value.to_string(),
-                "fg-muted" => theme.muted = value.to_string(),
-                "selected" | "border-color" => theme.accent = value.to_string(),
-                "card-bg" => theme.card = value.to_string(),
-                _ => {}
-            }
-        }
-        theme
-    }
-
-    fn dark_default() -> Self {
-        Self {
-            background: "#160d11".into(),
-            foreground: "#f8e4df".into(),
-            accent: "#d46478".into(),
-            muted: "#d4a8a2".into(),
-            selected: "#35182c".into(),
-            card: "#261420".into(),
-        }
-    }
-}
-
-/// One editable setting row.
-#[derive(Debug, Clone)]
-pub struct SettingRow {
-    pub label: &'static str,
-    pub value: String,
-    pub hint: &'static str,
-    pub kind: SettingKind,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SettingKind {
     /// Cycle through a fixed list of options (next/prev).
@@ -197,7 +39,17 @@ pub enum SettingKind {
     Digit { min: u32, max: u32 },
 }
 
+/// One editable setting row.
+#[derive(Debug, Clone)]
+pub struct SettingRow {
+    pub label: &'static str,
+    pub value: String,
+    pub hint: &'static str,
+    pub kind: SettingKind,
+}
+
 /// The config TUI application state.
+#[derive(Default)]
 pub struct ConfigApp {
     pub settings: DevdotsSettings,
     pub theme: ThemeColors,
@@ -208,7 +60,7 @@ pub struct ConfigApp {
 
 impl ConfigApp {
     pub fn new() -> Self {
-        let settings = load_settings();
+        let settings = load_devdots_settings();
         let theme = ThemeColors::current();
         let rows = Self::build_rows(&settings);
         Self {
@@ -375,7 +227,7 @@ impl ConfigApp {
         if let Some(row) = self.rows.get_mut(self.selected) {
             row.value = new_value.clone();
         }
-        self.apply_row_value(&label, &new_value);
+        self.apply_row_value(label, &new_value);
     }
 
     pub fn set_digit(&mut self, digit: u32) {
@@ -412,7 +264,7 @@ impl ConfigApp {
     }
 
     pub fn save(&self) -> std::io::Result<()> {
-        save_settings(&self.settings)
+        save_devdots_settings(&self.settings)
     }
 }
 
@@ -455,7 +307,7 @@ mod tests {
     #[test]
     fn theme_dark_default_when_no_css() {
         // Remove any matugen colors file so we hit the default path.
-        let _ = std::env::remove_var("XDG_CONFIG_HOME");
+        let _ = std::env::remove_var("XDG_CONFIG_HOME").ok();
         let theme = ThemeColors::current();
         assert!(!theme.background.is_empty());
         assert!(!theme.foreground.is_empty());
@@ -471,7 +323,9 @@ fn parse_color(hex: &str) -> Color {
     Color::Rgb(r, g, b)
 }
 
-fn theme_colors(theme: &ThemeColors) -> (Color, Color, Color, Color, Color) {
+type ThemeColorTuple = (Color, Color, Color, Color, Color);
+
+fn theme_colors(theme: &ThemeColors) -> ThemeColorTuple {
     (
         parse_color(&theme.background),
         parse_color(&theme.foreground),
@@ -623,9 +477,7 @@ fn draw_config(f: &mut Frame, app: &ConfigApp) {
     f.render_widget(list, chunks[1]);
 
     // Footer
-    let footer_text = format!(
-        " j/k or arrows: navigate  •  h/l or +/-: change  •  enter/space: cycle  •  s: save  •  q: quit and save"
-    );
+    let footer_text = " j/k or arrows: navigate  •  h/l or +/-: change  •  enter/space: cycle  •  s: save  •  q: quit and save".to_string();
     let footer = Paragraph::new(Span::styled(footer_text, hint_style)).alignment(Alignment::Center);
     f.render_widget(footer, chunks[2]);
 
