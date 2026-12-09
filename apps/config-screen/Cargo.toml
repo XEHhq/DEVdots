@@ -5,7 +5,7 @@ edition = "2021"
 description = "DEVdots Configuration Screen built on the QuickShelf TUI framework"
 
 [dependencies]
-quickshelf = { path = "../../../quickShell" }
+quickshelf = { path = "../../quickShell" }
 dirs = "5.0"
 toml = "0.8"
 ratatui = "0.27.0"
