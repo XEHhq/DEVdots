@@ -155,5 +155,5 @@ jobs:
     if: always()
     steps:
       - uses: actions/checkout@v4
-      - run: echo "DEVdots CI report: all mandatory checks completed for ${{ github.ref }}"
+      - run: echo "DEVdots CI report complete"
 
