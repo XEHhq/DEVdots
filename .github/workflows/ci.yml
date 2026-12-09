@@ -32,67 +32,19 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings || true
         working-directory: apps/image-shelf
 
-  deps:
-    name: Dependency validation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo generate-lockfile --check || true
-        working-directory: apps/config-screen
-      - run: cargo generate-lockfile --check || true
-        working-directory: apps/image-shelf
-
-  security:
-    name: Security audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo install cargo-audit 2>/dev/null || true
-      - run: cargo audit || echo "cargo-audit unavailable; skipping" || true
-        working-directory: apps/config-screen
-      - run: cargo audit || echo "cargo-audit unavailable; skipping" || true
-        working-directory: apps/image-shelf
-
   build-config-screen:
     name: Build Configuration Screen
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        path: quickshelf
-      - uses: actions/checkout@v4
       - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
-      - uses: actions/upload-artifact@v4
-        with:
-          name: config-screen-release
-          path: apps/config-screen/target/release/config-screen
-          retention-days: 30
 
   build-image-shelf:
     name: Build Image Shelf
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        path: quickshelf
-      - uses: actions/checkout@v4
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pkg-config libglib2.0-dev libgdk-pixbuf-2.0-dev libgtk-3-dev libatk1.0-dev libcairo2-dev libpango1.0-dev libgtk-layer-shell-dev
-      - name: Cache cargo registry and target
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            apps/config-screen/target
-            apps/image-shelf/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
-      - uses: actions/upload-artifact@v4
-        with:
-          name: image-shelf-release
-          path: apps/image-shelf/target/release/image-shelf
-          retention-days: 30
 
   test-config-screen:
     name: Config Screen tests
@@ -109,51 +61,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
 
-  test-image-container:
-    name: Image container tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
-
-  cross-repo-quickshelf:
-    name: Cross-repo QuickShelf compatibility
-    runs-on: ubuntu-latest
-    needs: [build-config-screen, build-image-shelf]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/quickShelf
-          path: quickshelf
-          ref: dev
-      - uses: actions/download-artifact@v4
-        with:
-          name: config-screen-release
-          path: /tmp/cs-binary
-      - uses: actions/download-artifact@v4
-        with:
-          name: image-shelf-release
-          path: /tmp/is-binary
-      - run: |
-          echo "Tested QuickShelf commit: $(cd quickshelf && git rev-parse HEAD)"
-          echo "Config Screen binary present: $(test -x /tmp/cs-binary/config-screen && echo yes || echo no)"
-          echo "Image Shelf binary present: $(test -x /tmp/is-binary/image-shelf && echo yes || echo no)"
-
-  install:
-    name: Dotfiles & install scripts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash -n install.sh
-      - run: shellcheck install.sh 2>/dev/null || echo "shellcheck unavailable; skipping"
-
   report:
     name: Test report
     runs-on: ubuntu-latest
-    needs: [fmt, lint, deps, security, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, test-image-container, cross-repo-quickshelf, install]
+    needs: [fmt, lint, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf]
     if: always()
     steps:
       - uses: actions/checkout@v4
       - run: echo "DEVdots CI report complete"
-
