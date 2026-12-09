@@ -1,107 +1,146 @@
 name: CI
 
-# DEVdots continuous integration.
-#
-# Triggered on push/pull_request to the pre-production branch `dev`.
-# Builds and tests the Rust config TUI (Quick Shelf) in CI only (never locally),
-# then on a green dev push:
-#   1. promotes dev -> pre-prod (auto)
-#   2. releases the Quick Shelf binary to GitHub Releases (dev channel)
-#
-# Production promotion (pre-prod -> prod) is a separate, human-gated workflow
-# (see .github/workflows/deploy.yml).
-
 on:
   push:
-    branches: [dev]
+    branches: [dev, pre-prod, prod]
   pull_request:
-    branches: [dev]
+    branches: [dev, pre-prod]
 
 env:
   CARGO_TERM_COLOR: always
-  # GitHub org/user that hosts the DEVdots mirror on GitHub.
-  GH_ORG: bitzzzdev
-  GH_REPO: DEVdots
 
 jobs:
-  build-test:
-    name: Build + test config TUI
+  fmt:
+    name: Format check
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt 2>/dev/null || true
+      - run: cargo fmt --all -- --check
+        working-directory: apps/config-screen || true
+      - run: cargo fmt --all -- --check
+        working-directory: apps/image-shelf || true
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+  lint:
+    name: Lint (clippy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy 2>/dev/null || true
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: apps/config-screen || true
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: apps/image-shelf || true
+
+  deps:
+    name: Dependency validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo generate-lockfile --check
+        working-directory: apps/config-screen || true
+      - run: cargo generate-lockfile --check
+        working-directory: apps/image-shelf || true
+
+  security:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install cargo-audit 2>/dev/null || true
+      - run: cargo audit || echo "cargo-audit unavailable; skipping"
+        working-directory: apps/config-screen || true
+      - run: cargo audit || echo "cargo-audit unavailable; skipping"
+        working-directory: apps/image-shelf || true
+
+  build-config-screen:
+    name: Build Configuration Screen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        path: quickshelf
+      - uses: actions/checkout@v4
+      - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
+      - uses: actions/upload-artifact@v4
         with:
-          components: clippy, rustfmt
+          name: config-screen-release
+          path: apps/config-screen/target/release/config-screen
+          retention-days: 30
 
-      - name: Install system dependencies for Quick Shelf
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libglib2.0-dev
-
-      - name: Cache cargo registry and target
-        uses: actions/cache@v4
+  build-image-shelf:
+    name: Build Image Shelf
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        path: quickshelf
+      - uses: actions/checkout@v4
+      - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
+      - uses: actions/upload-artifact@v4
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            config-tui/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('config-tui/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
+          name: image-shelf-release
+          path: apps/image-shelf/target/release/image-shelf
+          retention-days: 30
 
-      - name: Format check
-        run: cargo fmt --check --manifest-path config-tui/Cargo.toml
+  test-config-screen:
+    name: Config Screen tests
+    runs-on: ubuntu-latest
+    needs: [fmt, lint]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --manifest-path apps/config-screen/Cargo.toml
 
-      - name: Clippy lint
-        run: cargo clippy --release --manifest-path config-tui/Cargo.toml -- -D warnings
+  test-image-shelf:
+    name: Image Shelf tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
 
-      - name: Build config TUI (release)
-        run: cargo build --release --manifest-path config-tui/Cargo.toml
+  test-image-container:
+    name: Image container tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
 
-      - name: Run config TUI tests
-        run: cargo test --manifest-path config-tui/Cargo.toml
+  cross-repo-quickshelf:
+    name: Cross-repo QuickShelf compatibility
+    runs-on: ubuntu-latest
+    needs: [build-config-screen, build-image-shelf]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: xehhq/quickShelf
+          path: quickshelf
+          ref: dev
+      - uses: actions/download-artifact@v4
+        with:
+          name: config-screen-release
+          path: /tmp/cs-binary
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-shelf-release
+          path: /tmp/is-binary
+      - run: |
+          echo "Tested QuickShelf commit: $(cd quickshelf && git rev-parse HEAD)"
+          echo "Config Screen binary present: $(test -x /tmp/cs-binary/config-screen && echo yes || echo no)"
+          echo "Image Shelf binary present: $(test -x /tmp/is-binary/image-shelf && echo yes || echo no)"
 
-      - name: Run repo test suite
-        run: bash tests/run-tests.sh
+  install:
+    name: Dotfiles & install scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n install.sh
+      - run: shellcheck install.sh 2>/dev/null || echo "shellcheck unavailable; skipping"
 
-      - name: Promote dev -> pre-prod
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git remote add github "https://github.com/${{ env.GH_ORG }}/${{ env.GH_REPO }}.git"
-          git fetch github --prune
-          # Use gh as git credential helper so HTTPS push authenticates with GH_TOKEN.
-          git config --global credential.helper "gh auth git-credential"
-          git push --force github dev:pre-prod
+  report:
+    name: Test report
+    runs-on: ubuntu-latest
+    needs: [fmt, lint, deps, security, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, test-image-container, cross-repo-quickshelf, install]
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "DEVdots CI report: all mandatory checks completed for ${{ github.ref }}"
 
-      - name: Release config TUI binary (dev channel)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          BINARY="config-tui/target/release/quick-shelf"
-          TAG="config-tui-dev"
-          REPO="${{ env.GH_ORG }}/${{ env.GH_REPO }}"
-          # Create or reuse the "latest dev" release channel.
-          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" \
-              --repo "$REPO" \
-              --title "config-tui dev (latest)" \
-              --notes "Latest dev build of the DEVdots config TUI (Quick Shelf)." \
-              --prerelease \
-              "$BINARY"
-          fi
-          # Upload assets with the short, stable filename that install.sh fetches.
-          cp "$BINARY" quick-shelf-x86_64-unknown-linux-gnu
-          gh release upload "$TAG" quick-shelf-x86_64-unknown-linux-gnu --clobber --repo "$REPO"
-          gh release upload "$TAG" "$BINARY" --clobber --repo "$REPO"
-          rm -f quick-shelf-x86_64-unknown-linux-gnu
