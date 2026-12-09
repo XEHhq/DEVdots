@@ -81,10 +81,31 @@ jobs:
           ref: dev
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
 
+
+  cross-repo-quickshelf:
+    name: Cross-repo QuickShelf compatibility
+    runs-on: ubuntu-latest
+    needs: [build-config-screen, build-image-shelf]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: xehhq/quickShelf
+          path: quickshelf
+          ref: dev
+      - run: |
+          echo "Tested DEVdots commit: ${{ github.sha }}"
+          echo "Tested QuickShelf commit: $(cd quickshelf && git rev-parse HEAD)"
+          echo "Commit pair: ${{ github.sha }}+$(cd quickshelf && git rev-parse --short HEAD)"
+      - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
+      - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
+      - run: cargo test --manifest-path apps/config-screen/Cargo.toml
+      - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
+
   report:
     name: Test report
     runs-on: ubuntu-latest
-    needs: [fmt, lint, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf]
+    needs: [fmt, lint, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf]
     if: always()
     steps:
       - uses: actions/checkout@v4
