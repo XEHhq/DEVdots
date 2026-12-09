@@ -1,0 +1,19 @@
+[package]
+name = "image-shelf"
+version = "0.1.0"
+edition = "2021"
+description = "DEVdots Image Shelf built on the QuickShelf TUI framework"
+
+[dependencies]
+quickshelf = { path = "../../../quickShell" }
+ratatui = "0.27.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+dirs = "5.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
