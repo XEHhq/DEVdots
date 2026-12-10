@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - run: rustup component add clippy 2>/dev/null || true
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: apps/config-screen
@@ -43,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - run: rustup component add clippy 2>/dev/null || true
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: apps/image-shelf
