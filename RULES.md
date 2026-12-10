@@ -1,22 +1,38 @@
 # Workspace rules
 
 ## Code style
-- Bash scripts must pass `bash -n` before committing (install.sh had a missing `}` that broke CI).
-- Rust code must pass `cargo fmt --check` and `cargo clippy --release -D warnings`.
+- Bash scripts must pass `bash -n` before committing.
+- Rust code must pass `cargo fmt --check` and `cargo clippy --all-targets -D warnings`.
+- TOML configs must be valid and parseable.
 
 ## Tests
 - `tests/run-tests.sh` must pass completely before pushing to dev; it includes a sandboxed `install.sh --skip-deps` run and keybind guards (SUPER+ALT+C must bind to `~/.local/bin/devdots config`).
 - Run `tests/run-tests.sh` locally before every push; keep watching CI until green.
+- `cargo test` must pass for both `apps/config-screen` and `apps/image-shelf`.
 
 ## Branch and push
-- Commits go to `dev` first; CI auto-promotes `dev → pre-prod` on green.
-- Never push directly to `pre-prod` or `matugenExtended` unless CI is green for the exact commit.
+- Commits go to `dev` first; CI auto-promotes `dev -> pre-prod` on green.
+- Never push directly to `pre-prod` or `prod` unless CI is green for the exact commit.
 - Fix CI failures on `dev` and re-push; do not skip the repo test suite.
+- `prod` is not promoted without explicit user approval.
 
 ## Installer
-- `install_quick_shelf()` fetches the prebuilt `quick-shelf-x86_64-unknown-linux-gnu` binary from GitHub Releases (public → curl/HTTPS, private → gh CLI), tag resolved by `detect_config_tui_tag()` (`dev`/`pre-prod`/`matugenExtended` → `config-tui-dev`).
-- `qs` container at `~/.local/bin/qs` uses `QS_MODE` (default `shelf`; `export QS_MODE=config` opens the config TUI).
-- `dev dots config` launches the config TUI; when not attached to a terminal it opens in `kitty --class devdots-config`.
+- `install_quick_shelf()` fetches the prebuilt `quick-shelf-x86_64-unknown-linux-gnu` binary from `xehhq/quickShelf` GitHub Releases (public → curl/HTTPS, private → gh CLI).
+- `install_config_screen()` fetches/builds `devdots-config-screen-x86_64-unknown-linux-gnu` from `xehhq/DEVdots` releases.
+- `install_image_shelf()` fetches/builds `devdots-image-shelf-x86_64-unknown-linux-gnu` from `xehhq/DEVdots` releases.
+- `ripgdrag` is installed as an AUR package (with cargo fallback) in `install.sh` Stage 2.
+- `qs` container at `~/.local/bin/qs` uses `QS_MODE` (default `shelf`; `export QS_MODE=config` opens the config screen).
+- `devdots config` launches the QuickShelf config screen via `devdots-config-screen`.
 
-## Config TUI keybind
-- `SUPER + ALT + C` (`SA .. " + C"`) binds to `~/.local/bin/devdots config` in `hypr/keybinds.lua`; `cmd_config()` launches `config-tui.sh` in kitty when stdin is not a terminal so the `devdots-config` float rule in `hypr/rules.lua` still applies.
+## Configuration
+- All defaults exported as environment variables in `environment.d/devdots.conf` (DEVDOTS_TERMINAL, DEVDOTS_WALLPAPER_*, DEVDOTS_ANIMATIONS_*, DEVDOTS_UI_*, DEVDOTS_CACHE_DAEMON_*).
+- Settings are configured via env vars, not static config files.
+
+## Keybinds
+- `SUPER + ALT + C` (`SA .. " + C"`) binds to `$HOME/.local/bin/devdots config` in `hypr/keybinds.lua`; Hyprland `exec_cmd` does not expand `~`, so `$HOME` is required.
+- `devdots-config` float rule in `hypr/rules.lua` applies to kitty with class `devdots-config`.
+
+## Framework boundary
+- QuickShelf is application-agnostic: no DEVdots-specific code in core.
+- All DEVdots-specific functionality lives in `DEVdots/` (plugins, themes, assets, app logic).
+- Config screen and Image Shelf are separate binaries built on QuickShelf; `qs` is only the container.

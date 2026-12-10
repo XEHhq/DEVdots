@@ -8,33 +8,59 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
 
 jobs:
-  fmt:
-    name: Format check
+  fmt-config-screen:
+    name: Format check (config-screen)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup component add rustfmt 2>/dev/null || true
-      - run: cargo fmt --all -- --check || true
+      - run: cargo fmt --all -- --check
         working-directory: apps/config-screen
-      - run: cargo fmt --all -- --check || true
+
+  fmt-image-shelf:
+    name: Format check (image-shelf)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt 2>/dev/null || true
+      - run: cargo fmt --all -- --check
         working-directory: apps/image-shelf
 
-  lint:
-    name: Lint (clippy)
+  lint-config-screen:
+    name: Lint (clippy) config-screen
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup component add clippy 2>/dev/null || true
-      - run: cargo clippy --all-targets -- -D warnings || true
+      - run: cargo clippy --all-targets -- -D warnings
         working-directory: apps/config-screen
-      - run: cargo clippy --all-targets -- -D warnings || true
+
+  lint-image-shelf:
+    name: Lint (clippy) image-shelf
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy 2>/dev/null || true
+      - run: cargo clippy --all-targets -- -D warnings
         working-directory: apps/image-shelf
 
-  build-config-screen:
-    name: Build Configuration Screen
+  security-scan:
+    name: Security audit
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install cargo-audit 2>/dev/null || true
+      - run: cargo audit 2>/dev/null || echo "cargo-audit not available, skipping"
+      - run: cd apps/config-screen && cargo audit 2>/dev/null || echo "cargo-audit not available for config-screen, skipping"
+      - run: cd apps/image-shelf && cargo audit 2>/dev/null || echo "cargo-audit not available for image-shelf, skipping"
+
+  build-config-screen:
+    name: Build Configuration Screen (release)
+    runs-on: ubuntu-24.04
+    needs: [fmt-config-screen, lint-config-screen]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -42,11 +68,29 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
-      - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-dev libgdk-pixbuf-2.0-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml --verbose
+      - run: |
+          mkdir -p dist
+          cp target/release/config-screen dist/devdots-config-screen-x86_64-unknown-linux-gnu
+          chmod +x dist/devdots-config-screen-x86_64-unknown-linux-gnu
+          cd dist
+          sha256sum devdots-config-screen-x86_64-unknown-linux-gnu > devdots-config-screen-x86_64-unknown-linux-gnu.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devdots-config-screen-x86_64
+          path: dist/*
+          retention-days: 30
 
   build-image-shelf:
-    name: Build Image Shelf
-    runs-on: ubuntu-latest
+    name: Build Image Shelf (release)
+    runs-on: ubuntu-24.04
+    needs: [fmt-image-shelf, lint-image-shelf]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -54,12 +98,29 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
-      - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-dev libgdk-pixbuf-2.0-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml --verbose
+      - run: |
+          mkdir -p dist
+          cp target/release/image-shelf dist/devdots-image-shelf-x86_64-unknown-linux-gnu
+          chmod +x dist/devdots-image-shelf-x86_64-unknown-linux-gnu
+          cd dist
+          sha256sum devdots-image-shelf-x86_64-unknown-linux-gnu > devdots-image-shelf-x86_64-unknown-linux-gnu.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devdots-image-shelf-x86_64
+          path: dist/*
+          retention-days: 30
 
   test-config-screen:
     name: Config Screen tests
     runs-on: ubuntu-latest
-    needs: [fmt, lint]
+    needs: [fmt-config-screen, lint-config-screen]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -67,11 +128,12 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
-      - run: cargo test --manifest-path apps/config-screen/Cargo.toml
+      - run: cargo test --manifest-path apps/config-screen/Cargo.toml --verbose
 
   test-image-shelf:
     name: Image Shelf tests
     runs-on: ubuntu-latest
+    needs: [fmt-image-shelf, lint-image-shelf]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -79,13 +141,12 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
-      - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
-
+      - run: cargo test --manifest-path apps/image-shelf/Cargo.toml --verbose
 
   cross-repo-quickshelf:
     name: Cross-repo QuickShelf compatibility
     runs-on: ubuntu-latest
-    needs: [build-config-screen, build-image-shelf]
+    needs: [build-config-screen, build-image-shelf, test-config-screen, test-image-shelf]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -93,20 +154,21 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
-      - run: |
-          echo "Tested DEVdots commit: ${{ github.sha }}"
-          echo "Tested QuickShelf commit: $(cd quickShell && git rev-parse HEAD)"
-          echo "Commit pair: ${{ github.sha }}+$(cd quickShell && git rev-parse --short HEAD)"
       - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
+      - run: |
+          echo "Tested DEVdots commit: ${{ github.sha }}"
+          echo "Tested QuickShelf commit: $(cd quickShell && git rev-parse HEAD)"
+          echo "Commit pair: ${{ github.sha }}+$(cd quickShell && git rev-parse --short HEAD)"
 
   report:
     name: Test report
     runs-on: ubuntu-latest
-    needs: [fmt, lint, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf]
+    needs: [fmt-config-screen, fmt-image-shelf, lint-config-screen, lint-image-shelf, security-scan, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf]
     if: always()
     steps:
       - uses: actions/checkout@v4
       - run: echo "DEVdots CI report complete"
+

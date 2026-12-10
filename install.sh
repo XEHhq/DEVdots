@@ -74,7 +74,7 @@ install_deps() {
                 fi
             }
 
-            for pkg in wlogout bluetui awww impala matugen; do
+            for pkg in wlogout bluetui awww impala matugen ripdrag; do
                 if command -v "$pkg" &>/dev/null; then
                     continue
                 fi
@@ -90,6 +90,9 @@ install_deps() {
                 elif [ "$pkg" = impala ] && command -v cargo &>/dev/null; then
                     warn "  $pkg AUR build failed - trying cargo..."
                     cargo install impala && ok "  impala installed via cargo" || warn "  impala install failed"
+                elif [ "$pkg" = ripdrag ] && command -v cargo &>/dev/null; then
+                    warn "  $pkg AUR build failed - trying cargo..."
+                    cargo install ripdrag && ok "  ripdrag installed via cargo" || warn "  ripdrag install failed"
                 else
                     warn "  $pkg not installed - install manually if needed"
                 fi
@@ -598,7 +601,7 @@ install_config_screen() {
 	local tag asset repo
 	tag="$(detect_quick_shelf_tag)"
 	asset="devdots-config-screen-x86_64-unknown-linux-gnu"
-	repo="xehhq/quickShelf"
+	repo="xehhq/DEVdots"
 
 	mkdir -p "$HOME/.local/bin"
 
@@ -616,7 +619,7 @@ install_config_screen() {
 		warn "Source build failed, falling back to prebuilt binary."
 	fi
 
-	# Fall back to downloading the prebuilt binary from xehhq/quickShelf releases.
+	# Download the prebuilt binary from xehhq/DEVdots releases.
 	log "Downloading devdots-config-screen from GitHub release $repo/${tag}..."
 	if try_https_download "$repo" "$tag" "$asset"; then
 		:
@@ -625,13 +628,43 @@ install_config_screen() {
 	else
 		warn "Could not download devdots-config-screen from $repo."
 		warn "  Tried tag ${tag} with asset ${asset}."
-		warn "  devdots config will fall back to the legacy bash TUI."
+		warn "  devdots config will not work without this binary."
 		return 0
 	fi
 
 	if [ -f "$bin" ] && [ -s "$bin" ]; then
 		chmod +x "$bin"
 		ok "devdots-config-screen installed to $bin ($repo, tag ${tag})"
+	else
+		warn "Downloaded file is missing or empty for $repo/${tag}."
+	fi
+}
+
+# install_image_shelf() downloads the Image Shelf binary from xehhq/DEVdots releases.
+install_image_shelf() {
+	local bin="$HOME/.local/bin/devdots-image-shelf"
+	local tag asset repo
+	tag="$(detect_quick_shelf_tag)"
+	asset="devdots-image-shelf-x86_64-unknown-linux-gnu"
+	repo="xehhq/DEVdots"
+
+	mkdir -p "$HOME/.local/bin"
+
+	log "Downloading devdots-image-shelf from GitHub release $repo/${tag}..."
+	if try_https_download "$repo" "$tag" "$asset"; then
+		:
+	elif command -v gh &>/dev/null && gh release download "${tag}" 			-R "$repo" 			-p "$asset" 			-O "$bin" 2>/dev/null; then
+		:
+	else
+		warn "Could not download devdots-image-shelf from $repo."
+		warn "  Tried tag ${tag} with asset ${asset}."
+		warn "  Image shelf will not work without this binary."
+		return 0
+	fi
+
+	if [ -f "$bin" ] && [ -s "$bin" ]; then
+		chmod +x "$bin"
+		ok "devdots-image-shelf installed to $bin ($repo, tag ${tag})"
 	else
 		warn "Downloaded file is missing or empty for $repo/${tag}."
 	fi
@@ -885,6 +918,7 @@ fi
 
 
 install_config_screen
+install_image_shelf
 install_qs_container
 
 # Generate initial devdots.conf so Hyprland doesn't fail on first run
