@@ -95,7 +95,17 @@ hl.bind(SS .. " + space", hl.dsp.exec_cmd("wofi --show drun"))
 hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium --force-dark-mode"))
 
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
+-- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
 hl.bind(SA .. " + C", hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))
+
+-- QS app menu (select which app to launch)
+hl.bind(SA .. " + M", hl.dsp.exec_cmd("$HOME/.local/bin/devdots menu"))
+
+-- Settings UI (config screen)
+hl.bind(SA .. " + S", hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))
+
+-- Image and App Shelf
+hl.bind(SA .. " + H", hl.dsp.exec_cmd("$HOME/.local/bin/devdots shelf"))
 
 -- Wallpaper selector
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/.config/matugen/wallpaper-select.sh"))

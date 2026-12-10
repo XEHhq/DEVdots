@@ -30,6 +30,9 @@
 
 ## Keybinds
 - `SUPER + ALT + C` (`SA .. " + C"`) binds to `$HOME/.local/bin/devdots config` in `hypr/keybinds.lua`; Hyprland `exec_cmd` does not expand `~`, so `$HOME` is required.
+- `SUPER + ALT + M` (`SA .. " + M"`) binds to `$HOME/.local/bin/devdots menu` — shows installed QS app menu (config-screen, image-shelf, shelf-tui, config).
+- `SUPER + ALT + S` (`SA .. " + S"`) binds to `$HOME/.local/bin/devdots config` — opens the QuickShelf Configuration Screen.
+- `SUPER + ALT + H` (`SA .. " + H"`) binds to `$HOME/.local/bin/devdots shelf` — launches Image Shelf + App Shelf.
 - `devdots-config` float rule in `hypr/rules.lua` applies to kitty with class `devdots-config`.
 
 ## Framework boundary
