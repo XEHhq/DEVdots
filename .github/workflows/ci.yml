@@ -68,6 +68,7 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -98,6 +99,7 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -128,6 +130,7 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml --verbose
 
   test-image-shelf:
@@ -141,6 +144,7 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml --verbose
 
   cross-repo-quickshelf:
@@ -154,6 +158,7 @@ jobs:
           repository: xehhq/quickShelf
           path: quickShell
           ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
       - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml
