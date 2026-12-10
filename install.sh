@@ -387,6 +387,7 @@ link_dotfiles() {
     link_config "$DOTFILES_DIR/kitty/kitty.conf" "$CONFIG_DIR/kitty/kitty.conf" "kitty"
     mkdir -p "$CONFIG_DIR/environment.d"
     link_config "$DOTFILES_DIR/environment.d/qt.conf" "$CONFIG_DIR/environment.d/qt.conf" "qt"
+    link_config "$DOTFILES_DIR/environment.d/devdots.conf" "$CONFIG_DIR/environment.d/devdots.conf" "devdots"
     mkdir -p "$CONFIG_DIR/fish"
     link_config "$DOTFILES_DIR/fish/config.fish" "$CONFIG_DIR/fish/config.fish" "fish"
     mkdir -p "$CONFIG_DIR/fastfetch"
@@ -586,6 +587,54 @@ try_https_download() {
 		fi
 	done
 	return 1
+}
+
+# install_config_screen() builds and installs the QuickShelf-based
+# Configuration Screen app as ~/.local/bin/devdots-config-screen.
+# It builds from source when cargo is available; otherwise it downloads
+# the prebuilt release asset from xehhq/quickShelf.
+install_config_screen() {
+	local bin="$HOME/.local/bin/devdots-config-screen"
+	local tag asset repo
+	tag="$(detect_quick_shelf_tag)"
+	asset="devdots-config-screen-x86_64-unknown-linux-gnu"
+	repo="xehhq/quickShelf"
+
+	mkdir -p "$HOME/.local/bin"
+
+	# Try building from source first if cargo + quickshelf source are present.
+	if command -v cargo &>/dev/null && [ -d "$DOTFILES_DIR/apps/config-screen" ]; then
+		log "Building devdots-config-screen from source..."
+		if cargo build --release --manifest-path "$DOTFILES_DIR/apps/config-screen/Cargo.toml" 2>/dev/null; then
+			cp "$DOTFILES_DIR/apps/config-screen/target/release/config-screen" "$bin" 2>/dev/null || true
+			if [ -x "$bin" ] && [ -s "$bin" ]; then
+				chmod +x "$bin"
+				ok "devdots-config-screen built from source at $bin"
+				return 0
+			fi
+		fi
+		warn "Source build failed, falling back to prebuilt binary."
+	fi
+
+	# Fall back to downloading the prebuilt binary from xehhq/quickShelf releases.
+	log "Downloading devdots-config-screen from GitHub release $repo/${tag}..."
+	if try_https_download "$repo" "$tag" "$asset"; then
+		:
+	elif command -v gh &>/dev/null && gh release download "${tag}" 			-R "$repo" 			-p "$asset" 			-O "$bin" 2>/dev/null; then
+		:
+	else
+		warn "Could not download devdots-config-screen from $repo."
+		warn "  Tried tag ${tag} with asset ${asset}."
+		warn "  devdots config will fall back to the legacy bash TUI."
+		return 0
+	fi
+
+	if [ -f "$bin" ] && [ -s "$bin" ]; then
+		chmod +x "$bin"
+		ok "devdots-config-screen installed to $bin ($repo, tag ${tag})"
+	else
+		warn "Downloaded file is missing or empty for $repo/${tag}."
+	fi
 }
 
 # qs is a customizable container that runs quick-shelf as shelf or config TUI.
@@ -835,7 +884,7 @@ if command -v fish &>/dev/null; then
 fi
 
 
-install_config_tui
+install_config_screen
 install_qs_container
 
 # Generate initial devdots.conf so Hyprland doesn't fail on first run

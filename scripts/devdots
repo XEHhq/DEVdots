@@ -49,10 +49,21 @@ cmd_setup() {
 }
 
 cmd_config() {
-    # Use the bash-based config TUI (works on any distro, no Rust needed).
+    # Launch the QuickShelf-based Configuration Screen app.
     # When not attached to a terminal (e.g. launched from a Hyprland keybind),
     # open it in kitty with the devdots-config class so Hyprland's float rule
     # (hypr/rules.lua) applies and the TUI has a terminal to run in.
+    local cfg_bin="$HOME/.local/bin/devdots-config-screen"
+
+    if [ -x "$cfg_bin" ]; then
+        if [ ! -t 0 ] && command -v kitty > /dev/null; then
+            exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin"
+        else
+            exec "$cfg_bin"
+        fi
+    fi
+
+    # Fall back to legacy bash TUI if config-screen binary is not installed.
     local tui_sh="$HOME/.config/matugen/config-tui.sh"
     if [ ! -t 0 ] && command -v kitty > /dev/null; then
         exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$tui_sh"
@@ -74,106 +85,18 @@ cmd_config() {
         exit 1
     fi
     local candidate
-    for candidate in "$HOME/.local/bin/qs" \
-                     "$HOME/.local/bin/quick-shelf" \
-                     "$REPO_DIR/config-tui/target/release/quick-shelf"; do
+    for candidate in                 "$HOME/.local/bin/qs"                 "$HOME/.local/bin/quick-shelf"                 "$REPO_DIR/config-tui/target/release/quick-shelf"; do
         if [ -x "$candidate" ]; then
-            exec "$candidate" --config
+            if [ ! -t 0 ] && command -v kitty > /dev/null; then
+                exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$candidate" --config
+            else
+                exec "$candidate" --config
+            fi
         fi
     done
-    echo "error: quick-shelf binary not found or too old" >&2
-    echo "  Install it via the DEVdots installer (fetches from GitHub Releases), or" >&2
-    echo "  build it in CI: cargo build --release --manifest-path config-tui/Cargo.toml" >&2
+    echo "error: devdots-config-screen not found and no fallback available." >&2
+    echo "  Run: dev setup" >&2
     exit 1
-}
-
-cmd_update() {
-    if [ ! -d "$REPO_DIR/.git" ]; then
-        echo "error: $REPO_DIR is not a git checkout of DEVdots" >&2
-        exit 1
-    fi
-    git -C "$REPO_DIR" fetch origin dev
-    local local_head remote_head
-    local_head="$(git -C "$REPO_DIR" rev-parse HEAD)"
-    remote_head="$(git -C "$REPO_DIR" rev-parse origin/dev)"
-    if [ "$local_head" = "$remote_head" ]; then
-        echo "Already up to date at $(git -C "$REPO_DIR" rev-parse --short HEAD)."
-    else
-        git -C "$REPO_DIR" pull --ff-only origin dev
-    fi
-    exec "$REPO_DIR/install.sh" --skip-deps
-}
-
-cmd_doctor() {
-    local failures=0
-
-    if [ ! -f /etc/arch-release ] && ! grep -qE '^ID(_LIKE)?=.*arch' /etc/os-release 2>/dev/null; then
-        echo "fail: not an Arch Linux or Arch-based system" >&2
-        failures=$((failures + 1))
-    else
-        echo "ok:   Arch-based system detected"
-    fi
-
-    local tools=(
-        brightnessctl matugen swaync notify-send bluetoothctl playerctl
-        rofi waybar kitty fish
-    )
-    local t
-    for t in "${tools[@]}"; do
-        if command -v "$t" > /dev/null; then
-            echo "ok:   $t"
-        else
-            echo "miss: $t" >&2
-            failures=$((failures + 1))
-        fi
-    done
-
-    local links=(
-        "$HOME/.config/hypr/hyprland.lua"
-        "$HOME/.config/waybar/config.jsonc"
-        "$HOME/.config/matugen/config.toml"
-        "$HOME/.config/fish/config.fish"
-    )
-    local l
-    for l in "${links[@]}"; do
-        if [ -L "$l" ]; then
-            echo "ok:   $l"
-        elif [ -e "$l" ]; then
-            echo "warn: $l exists but is not a symlink (left in place by the installer)"
-        else
-            echo "miss: $l" >&2
-            failures=$((failures + 1))
-        fi
-    done
-
-    if [ -d "$REPO_DIR/matugen/templates" ]; then
-        local count
-        count="$(find "$REPO_DIR/matugen/templates" -maxdepth 1 -type f | wc -l)"
-        echo "ok:   $count matugen templates present"
-    else
-        echo "miss: $REPO_DIR/matugen/templates" >&2
-        failures=$((failures + 1))
-    fi
-
-    if [ -n "$(ls "$HOME/Pictures/Wallpapers/matugen"/*.{png,jpg,jpeg,webp} 2>/dev/null)" ]; then
-        echo "ok:   default matugen theme installed"
-    else
-        echo "warn: ~/Pictures/Wallpapers/matugen has no wallpapers yet"
-    fi
-
-    if [ "$failures" -gt 0 ]; then
-        echo "doctor: $failures problem(s) found" >&2
-        exit 1
-    fi
-    echo "doctor: all checks passed"
-}
-
-cmd_version() {
-    if [ -d "$REPO_DIR/.git" ]; then
-        git -C "$REPO_DIR" log -1 --format='DEVdots %h on branch %D' | head -n1
-    else
-        echo "DEVdots (not a git checkout)"
-    fi
 }
 
 case "${1:-}" in
