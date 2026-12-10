@@ -76,7 +76,7 @@ jobs:
       - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml --verbose
       - run: |
           mkdir -p dist
-          cp target/release/config-screen dist/devdots-config-screen-x86_64-unknown-linux-gnu
+          cp apps/config-screen/target/release/config-screen dist/devdots-config-screen-x86_64-unknown-linux-gnu
           chmod +x dist/devdots-config-screen-x86_64-unknown-linux-gnu
           cd dist
           sha256sum devdots-config-screen-x86_64-unknown-linux-gnu > devdots-config-screen-x86_64-unknown-linux-gnu.sha256
@@ -103,7 +103,7 @@ jobs:
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml --verbose
       - run: |
           mkdir -p dist
-          cp target/release/image-shelf dist/devdots-image-shelf-x86_64-unknown-linux-gnu
+          cp apps/image-shelf/target/release/image-shelf dist/devdots-image-shelf-x86_64-unknown-linux-gnu
           chmod +x dist/devdots-image-shelf-x86_64-unknown-linux-gnu
           cd dist
           sha256sum devdots-image-shelf-x86_64-unknown-linux-gnu > devdots-image-shelf-x86_64-unknown-linux-gnu.sha256
