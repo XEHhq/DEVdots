@@ -63,12 +63,8 @@ jobs:
     needs: [fmt-config-screen, lint-config-screen]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/quickShelf
-          path: quickShell
-          ref: dev
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -94,12 +90,8 @@ jobs:
     needs: [fmt-image-shelf, lint-image-shelf]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/quickShelf
-          path: quickShell
-          ref: dev
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -125,12 +117,8 @@ jobs:
     needs: [fmt-config-screen, lint-config-screen]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/quickShelf
-          path: quickShell
-          ref: dev
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml --verbose
 
   test-image-shelf:
@@ -139,12 +127,8 @@ jobs:
     needs: [fmt-image-shelf, lint-image-shelf]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/quickShelf
-          path: quickShell
-          ref: dev
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml --verbose
 
   cross-repo-quickshelf:
@@ -153,12 +137,8 @@ jobs:
     needs: [build-config-screen, build-image-shelf, test-config-screen, test-image-shelf]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/quickShelf
-          path: quickShell
-          ref: dev
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml
