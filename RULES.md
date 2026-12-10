@@ -35,6 +35,10 @@
 - `SUPER + ALT + H` (`SA .. " + H"`) binds to `$HOME/.local/bin/devdots shelf` — launches Image Shelf + App Shelf.
 - `devdots-config` float rule in `hypr/rules.lua` applies to kitty with class `devdots-config`.
 
+## Banner
+- `fastfetch/devdots.txt` is the DEVdots ASCII banner art, linked to `~/.config/fastfetch/devdots.txt` during install.
+- fastfetch config `config.jsonc` uses it as the logo source.
+
 ## Framework boundary
 - QuickShelf is application-agnostic: no DEVdots-specific code in core.
 - All DEVdots-specific functionality lives in `DEVdots/` (plugins, themes, assets, app logic).
