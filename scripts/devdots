@@ -5,7 +5,6 @@ set -euo pipefail
 
 resolve_repo_dir() {
     local src
-    src="${BASH_SOURCE[0]}"
     if command -v readlink > /dev/null; then
         src="$(readlink -f "$src")"
     fi
@@ -63,39 +62,10 @@ cmd_config() {
         fi
     fi
 
-    # Fall back to legacy bash TUI if config-screen binary is not installed.
-    local tui_sh="$HOME/.config/matugen/config-tui.sh"
-    if [ ! -t 0 ] && command -v kitty > /dev/null; then
-        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$tui_sh"
-    fi
-    if [ -x "$tui_sh" ]; then
-        exec "$tui_sh"
-    fi
-    if command -v qs > /dev/null; then
-        if qs config 2>/dev/null; then
-            exit 0
-        fi
-    fi
-    if command -v quick-shelf > /dev/null; then
-        if quick-shelf --config 2>/dev/null; then
-            exit 0
-        fi
-        echo "error: installed quick-shelf is too old and does not support --config" >&2
-        echo "  Update it: dev shelf fetch   (or re-run: dev setup)" >&2
-        exit 1
-    fi
-    local candidate
-    for candidate in                 "$HOME/.local/bin/qs"                 "$HOME/.local/bin/quick-shelf"                 "$REPO_DIR/config-tui/target/release/quick-shelf"; do
-        if [ -x "$candidate" ]; then
-            if [ ! -t 0 ] && command -v kitty > /dev/null; then
-                exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$candidate" --config
-            else
-                exec "$candidate" --config
-            fi
-        fi
-    done
-    echo "error: devdots-config-screen not found and no fallback available." >&2
-    echo "  Run: dev setup" >&2
+    echo "error: devdots-config-screen not installed." >&2
+    echo "  Run: dev setup   (installs devdots-config-screen from xehhq/quickShelf)" >&2
+    echo "  Or build: cargo build --release --manifest-path apps/config-screen/Cargo.toml" >&2
+    echo "  Then: cp apps/config-screen/target/release/config-screen ~/.local/bin/devdots-config-screen" >&2
     exit 1
 }
 
