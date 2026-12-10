@@ -503,12 +503,30 @@ detect_config_tui_tag() {
 	esac
 }
 
-# Download the quick-shelf binary using smart multi-repo detection:
-#   1. Try xehhq/DEVdots first, then bitzzzdev/DEVdots
-#   2. For each repo: plain HTTPS/curl first (public), gh CLI if private
+
+# Detect the QuickShelf release tag for the current branch.
+# dev      -> config-tui-dev
+# pre-prod -> config-tui-pre-prod
+# prod     -> config-tui-prod
+# matugenExtended / anything else -> config-tui-dev
+detect_quick_shelf_tag() {
+    local branch
+    branch="$(git -C "$DOTFILES_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo dev)"
+    case "$branch" in
+        dev)        echo "config-tui-dev" ;;
+        pre-prod)   echo "config-tui-pre-prod" ;;
+        prod)       echo "config-tui-prod" ;;
+        matugenExtended) echo "config-tui-dev" ;;
+        *)          echo "config-tui-dev" ;;
+    esac
+}
+
+# Download the quick-shelf binary from xehhq/quickShelf releases:
+#   1. Plain HTTPS/curl (public repo, no auth needed)
+#   2. gh CLI fallback if repo is private and gh is authenticated
 install_quick_shelf() {
 	local tag repo visibility asset
-	tag="$(detect_config_tui_tag)"
+	tag="$(detect_quick_shelf_tag)"
 	asset="quick-shelf-x86_64-unknown-linux-gnu"
 
 	if command -v quick-shelf &>/dev/null; then
@@ -518,72 +536,34 @@ install_quick_shelf() {
 
 	mkdir -p "$HOME/.local/bin"
 
-	# Candidate repos in priority order.
-	local repos=(
-		"xehhq/DEVdots"
-		"bitzzzdev/DEVdots"
-	)
+	# QuickShelf binary lives in the xehhq/quickShelf repo.
+	local repo="xehhq/quickShelf"
 
-	for repo in "${repos[@]}"; do
-		visibility="$(detect_repo_visibility_for "$repo")"
+	log "Downloading quick-shelf from GitHub release $repo/${tag}..."
+	if try_https_download "$repo" "$tag" "$asset"; then
+		:
+	elif command -v gh &>/dev/null && gh release download "${tag}" \
+			-R "$repo" \
+			-p "$asset" \
+			-O "$HOME/.local/bin/quick-shelf" 2>/dev/null; then
+		:
+	else
+		warn "Could not download quick-shelf binary from $repo."
+		warn "  Tried tag ${tag} with asset ${asset}."
+		warn "  Ensure GitHub Actions has published a release for this tag."
+		warn "  Or build from source: cargo build --release --manifest-path quickShell/Cargo.toml"
+		return 0
+	fi
 
-		if [ "$visibility" = "private" ]; then
-			# Private repo: use gh CLI (requires authentication).
-			if ! command -v gh &>/dev/null; then
-				warn "gh CLI not found - cannot download from private repo $repo."
-				warn "  Install gh: https://cli.github.com/"
-				continue
-			fi
-			log "Downloading quick-shelf from private GitHub release $repo/${tag}..."
-			if gh release download "${tag}" \
-					-R "$repo" \
-					-p "$asset" \
-					-O "$HOME/.local/bin/quick-shelf" 2>/dev/null || \
-			   gh release download "${tag}" \
-					-R "$repo" \
-					-p "quick-shelf" \
-					-O "$HOME/.local/bin/quick-shelf" 2>/dev/null; then
-				:
-			else
-				warn "gh release download failed for $repo/${tag}. Trying next repo..."
-				continue
-			fi
-		else
-			# Public repo: plain HTTPS via curl/wget, no auth needed.
-			log "Downloading quick-shelf from public GitHub release $repo/${tag}..."
-			if try_https_download "$repo" "$tag" "$asset"; then
-				:
-			else
-				warn "HTTPS download failed for $repo/${tag}. Trying next repo..."
-				continue
-			fi
-		fi
+	if [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+		chmod +x "$HOME/.local/bin/quick-shelf"
+		ok "quick-shelf installed to ~/.local/bin/quick-shelf ($repo, tag ${tag})"
+		return 0
+	fi
 
-		# Download succeeded; verify and install.
-		if [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
-			chmod +x "$HOME/.local/bin/quick-shelf"
-			ok "quick-shelf installed to ~/.local/bin/quick-shelf ($repo, tag ${tag})"
-			return 0
-		fi
-	done
-
-	warn "Could not download quick-shelf binary from any configured repo."
-	warn "  Tried: xehhq/DEVdots, bitzzzdev/DEVdots"
-	warn "  Build it from source: cargo build --release --manifest-path config-tui/Cargo.toml"
-	warn "  Then copy config-tui/target/release/quick-shelf to ~/.local/bin/"
+	warn "Downloaded file is missing or empty for $repo/${tag}."
 	return 0
 }
-
-# Detect whether a specific GitHub repo is public or private.
-detect_repo_visibility_for() {
-	local repo="$1"
-	if ! curl -sf "https://api.github.com/repos/$repo" 2>/dev/null | grep -q '"private":true'; then
-		echo "public"
-	else
-		echo "private"
-	fi
-}
-
 # Try HTTPS download (tag then latest) for a specific repo/tag/asset.
 try_https_download() {
 	local repo="$1" tag="$2" asset="$3"

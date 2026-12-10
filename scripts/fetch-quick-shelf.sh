@@ -12,8 +12,7 @@ DEST_BIN="$BIN_DIR/quick-shelf"
 
 # Try repos in priority order: xehhq/DEVdots first, then bitzzzdev/DEVdots
 REPO_CANDIDATES=(
-    "xehhq/DEVdots"
-    "bitzzzdev/DEVdots"
+    "xehhq/quickShelf"
 )
 TAG="config-tui-dev"
 
@@ -27,7 +26,7 @@ trap cleanup EXIT
 
 fetch_success=false
 
-# Try downloading a specific repo/tag/asset via HTTPS.
+# Try downloading the QuickShelf binary from xehhq/quickShelf releases via HTTPS.
 # Returns 0 if a valid ELF binary was downloaded.
 try_https() {
     local repo="$1" tag="$2" asset="$3"
@@ -100,6 +99,6 @@ if [ "$fetch_success" = true ] && [ -s "$TEMP_FILE" ]; then
 fi
 
 echo "   Could not fetch binary from any configured repo."
-echo "   Tried: ${REPO_CANDIDATES[*]}"
+echo "   Tried: xehhq/quickShelf"
 echo "   Ensure GitHub Actions build workflow has completed."
 exit 1
