@@ -6,6 +6,7 @@ set -euo pipefail
 resolve_repo_dir() {
     local src
     if command -v readlink > /dev/null; then
+        src="${BASH_SOURCE[0]}"
         src="$(readlink -f "$src")"
     fi
     cd "$(dirname "$src")" && pwd
@@ -145,6 +146,31 @@ cmd_shelf() {
     fi
 }
 
+
+
+
+cmd_update() {
+    shift || true
+    git -C "$REPO_DIR" pull --ff-only || true
+    exec "$REPO_DIR/install.sh" --skip-deps "$@"
+}
+
+cmd_doctor() {
+    echo "DEVdots doctor"
+    echo "  REPO_DIR: $REPO_DIR"
+    echo "  devdots: $(command -v devdots 2>/dev/null || echo not-installed)"
+    echo "  quick-shelf: $(command -v quick-shelf 2>/dev/null || echo not-installed)"
+    echo "  devdots-config-screen: $(command -v devdots-config-screen 2>/dev/null || echo not-installed)"
+    echo "  devdots-image-shelf: $(command -v devdots-image-shelf 2>/dev/null || echo not-installed)"
+    echo "  kitty: $(command -v kitty 2>/dev/null || echo not-installed)"
+    echo "  fish: $(command -v fish 2>/dev/null || echo not-installed)"
+    echo "  rofi: $(command -v rofi 2>/dev/null || echo not-installed)"
+}
+
+cmd_version() {
+    echo "devdots $(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    echo "  branch: $(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+}
 
 case "${1:-}" in
     setup)        shift; cmd_setup "$@" ;;
