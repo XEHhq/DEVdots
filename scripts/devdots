@@ -75,16 +75,47 @@ cmd_config() {
 
 cmd_menu() {
     # Show an installed QS app menu so the user can select which app to launch.
-    # Uses rofi if available, otherwise falls back to a simple select menu.
-    local options="config-screen
+    # Uses rofi if available, otherwise prints the menu and exits.
+    # When not attached to a terminal (e.g. launched from a Hyprland keybind),
+    # open it in kitty with the devdots-config class so Hyprland's float rule
+    # (hypr/rules.lua) applies and the menu has a terminal to run in.
+    local cfg_bin="$HOME/.local/bin/devdots"
+
+    if [ ! -t 0 ] && command -v kitty > /dev/null; then
+        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin" menu
+    fi
+
+    if command -v rofi > /dev/null 2>&1; then
+        local options="config-screen
 image-shelf
 shelf-tui
 config
 help"
-    local choice
-
-    if command -v rofi > /dev/null 2>&1; then
+        local choice
         choice="$(printf '%s' "$options" | rofi -dmenu -p 'QS Apps' -theme-str 'window {width: 25%;} listview {lines: 5;}')" || true
+
+        case "$choice" in
+            "config-screen"|"1")
+                exec "$cfg_bin" config
+                ;;
+            "image-shelf"|"2")
+                if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
+                    exec "$HOME/.local/bin/devdots-image-shelf"
+                else
+                    echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
+                    exit 1
+                fi
+                ;;
+            "shelf-tui"|"3")
+                exec "$HOME/.config/matugen/shelf-tui.sh"
+                ;;
+            "config"|"4")
+                exec "$cfg_bin" config
+                ;;
+            "help"|"5"|*)
+                "$cfg_bin" --help
+                ;;
+        esac
     else
         echo "Installed QS apps:"
         echo "  1) config-screen   - Configuration Screen (QuickShelf TUI)"
@@ -92,35 +123,10 @@ help"
         echo "  3) shelf-tui       - Shelf terminal UI"
         echo "  4) config          - Settings UI"
         echo "  5) help            - Show help"
-        read -rp "Select app [1-5]: " choice
+        echo ""
+        echo "Run: devdots menu   (with rofi installed for the interactive picker)"
+        exit 0
     fi
-
-    case "$choice" in
-        "config-screen"|"1")
-            devdots config
-            ;;
-        "image-shelf"|"2")
-            if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-                if [ ! -t 0 ] && command -v kitty > /dev/null; then
-                    exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$HOME/.local/bin/devdots-image-shelf"
-                else
-                    exec "$HOME/.local/bin/devdots-image-shelf"
-                fi
-            else
-                echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
-                exit 1
-            fi
-            ;;
-        "shelf-tui"|"3")
-            exec "$HOME/.config/matugen/shelf-tui.sh"
-            ;;
-        "config"|"4")
-            cmd_config
-            ;;
-        "help"|"5"|*)
-            devdots --help
-            ;;
-    esac
 }
 
 cmd_shelf() {
