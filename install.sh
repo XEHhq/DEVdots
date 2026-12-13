@@ -575,7 +575,7 @@ install_quick_shelf() {
 	local repo="xehhq/quickShelf"
 
 	log "Downloading quick-shelf from GitHub release $repo/${tag}..."
-	if try_https_download "$repo" "$tag" "$asset"; then
+	if try_https_download "$repo" "$tag" "$asset" "$HOME/.local/bin/quick-shelf"; then
 		:
 	elif command -v gh &>/dev/null && gh release download "${tag}" \
 			-R "$repo" \
@@ -601,21 +601,15 @@ install_quick_shelf() {
 }
 # Try HTTPS download (tag then latest) for a specific repo/tag/asset.
 try_https_download() {
-	local repo="$1" tag="$2" asset="$3"
+	local repo="$1" tag="$2" asset="$3" output="$4"
 	local url
-	for url in \
-		"https://github.com/$repo/releases/download/$tag/$asset" \
-		"https://github.com/$repo/releases/latest/download/$asset"; do
+	for url in 		"https://github.com/$repo/releases/download/$tag/$asset" 		"https://github.com/$repo/releases/latest/download/$asset"; do
 		if command -v curl &>/dev/null; then
-			if curl -fL --retry 3 --connect-timeout 10 \
-			           -o "$HOME/.local/bin/quick-shelf" \
-			           "$url" 2>/dev/null && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+			if curl -fL --retry 3 --connect-timeout 10 			           -o "$output" 			           "$url" 2>/dev/null && [ -s "$output" ]; then
 				return 0
 			fi
 		elif command -v wget &>/dev/null; then
-			if wget -q --tries=3 --connect-timeout=10 \
-			           -O "$HOME/.local/bin/quick-shelf" \
-			           "$url" 2>/dev/null && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+			if wget -q --tries=3 --connect-timeout 10 			           -O "$output" 			           "$url" 2>/dev/null && [ -s "$output" ]; then
 				return 0
 			fi
 		fi
@@ -652,7 +646,7 @@ install_config_screen() {
 
 	# Download the prebuilt binary from xehhq/DEVdots releases.
 	log "Downloading devdots-config-screen from GitHub release $repo/${tag}..."
-	if try_https_download "$repo" "$tag" "$asset"; then
+	if try_https_download "$repo" "$tag" "$asset" "$bin"; then
 		:
 	elif command -v gh &>/dev/null && gh release download "${tag}" 			-R "$repo" 			-p "$asset" 			-O "$bin" 2>/dev/null; then
 		:
@@ -682,7 +676,7 @@ install_image_shelf() {
 	mkdir -p "$HOME/.local/bin"
 
 	log "Downloading devdots-image-shelf from GitHub release $repo/${tag}..."
-	if try_https_download "$repo" "$tag" "$asset"; then
+	if try_https_download "$repo" "$tag" "$asset" "$bin"; then
 		:
 	elif command -v gh &>/dev/null && gh release download "${tag}" 			-R "$repo" 			-p "$asset" 			-O "$bin" 2>/dev/null; then
 		:
