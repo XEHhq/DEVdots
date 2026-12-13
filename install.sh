@@ -745,6 +745,90 @@ install_config_tui() {
 	install_quick_shelf "$@"
 }
 
+
+# qs is a customizable container that runs quick-shelf as shelf or config TUI.
+# Default mode is "shelf" (toggle popup). Override with QS_MODE env var:
+#   export QS_MODE=config   # make 'qs' open the config TUI by default
+#   export QS_MODE=shelf    # make 'qs' toggle the shelf by default
+install_qs_container() {
+	local qs_bin="$HOME/.local/bin/qs"
+	local mode="${QS_MODE:-shelf}"
+	mkdir -p "$HOME/.local/bin"
+cat > "$qs_bin" <<'QSEOF'
+#!/bin/bash
+# qs - Quick Shelf container for DEVdots
+#
+# Runs the QuickShelf-based applications distributed via DEVdots releases:
+#   devdots-config-screen  (Configuration Screen)
+#   devdots-image-shelf    (Image Shelf)
+#
+# Usage:
+#   qs              - Run in default mode (set by QS_MODE, default: shelf)
+#   qs config       - Open the QuickShelf Configuration Screen TUI
+#   qs shelf        - Open the QuickShelf Image Shelf TUI
+#   qs menu         - Show the installed QS app menu
+#   qs help         - Show this help
+#
+# Customize behavior by setting QS_MODE in your shell profile:
+#   export QS_MODE=config   # 'qs' opens config TUI by default
+#   export QS_MODE=shelf    # make 'qs' open image shelf by default
+
+MODE="${QS_MODE:-shelf}"
+
+case "${1:-$MODE}" in
+	config|--config)
+		if [ -x "$HOME/.local/bin/devdots-config-screen" ]; then
+			exec "$HOME/.local/bin/devdots-config-screen"
+		else
+			echo "error: devdots-config-screen not installed. Run: dev setup" >&2
+			exit 1
+		fi
+		;;
+	shelf|--shelf|toggle|--toggle|"")
+		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
+			exec "$HOME/.local/bin/devdots-image-shelf"
+		else
+			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
+			exit 1
+		fi
+		;;
+	tui|--tui)
+		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
+			exec "$HOME/.local/bin/devdots-image-shelf"
+		else
+			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
+			exit 1
+		fi
+		;;
+	menu|--menu)
+		exec "$HOME/.local/bin/devdots" menu
+		;;
+	help|--help|-h)
+		echo "Usage: qs [shelf|config|menu|tui|help]"
+		echo "  shelf   - Open Image Shelf (QuickShelf TUI) (default)"
+		echo "  config  - Open Configuration Screen (QuickShelf TUI)"
+		echo "  menu    - Show installed QS app menu"
+		echo "  tui     - Same as shelf"
+		echo ""
+		echo "Set QS_MODE environment variable to change default:"
+		echo "  export QS_MODE=config   # make 'qs' open config TUI by default"
+		echo "  export QS_MODE=shelf    # make 'qs' open image shelf by default"
+		exit 0
+		;;
+	*)
+		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
+			exec "$HOME/.local/bin/devdots-image-shelf"
+		else
+			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
+			exit 1
+		fi
+		;;
+esac
+QSEOF
+	chmod +x "$qs_bin"
+	ok "qs container installed to ~/.local/bin/qs (default mode: ${mode})"
+}
+
 verify_critical_tools() {
     log "Verifying critical tools..."
     local missing=()
