@@ -619,11 +619,11 @@ try_https_download() {
 	local url
 	for url in 		"https://github.com/$repo/releases/download/$tag/$asset" 		"https://github.com/$repo/releases/latest/download/$asset"; do
 		if command -v curl &>/dev/null; then
-			if curl -fL --retry 3 --connect-timeout 10 			           -o "$output" 			           "$url" 2>/dev/null && [ -s "$output" ]; then
+			if curl -fL --retry 3 --connect-timeout 10 --user-agent "DEVdots-install/1.0" -o "$output" "$url" 2>/dev/null && [ -s "$output" ]; then
 				return 0
 			fi
 		elif command -v wget &>/dev/null; then
-			if wget -q --tries=3 --connect-timeout 10 			           -O "$output" 			           "$url" 2>/dev/null && [ -s "$output" ]; then
+			if wget -q --tries=3 --connect-timeout 10 --user-agent="DEVdots-install/1.0" -O "$output" "$url" 2>/dev/null && [ -s "$output" ]; then
 				return 0
 			fi
 		fi
@@ -682,6 +682,7 @@ install_config_screen() {
 			downloaded=1
 			break
 		fi
+		sleep 1
 	done
 
 	if [ "$downloaded" -eq 1 ] && [ -f "$bin" ] && [ -s "$bin" ]; then
@@ -728,6 +729,7 @@ install_image_shelf() {
 			downloaded=1
 			break
 		fi
+		sleep 1
 	done
 
 	if [ "$downloaded" -eq 1 ] && [ -f "$bin" ] && [ -s "$bin" ]; then
