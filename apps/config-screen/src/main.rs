@@ -6,10 +6,13 @@
 
 use quickshelf::{
     components::{Button, Container, Input, List, Panel},
+    layout::BoxModel,
     state::AppState,
     App, Component, ComponentId, Event, EventOutcome,
 };
 use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
+use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -142,7 +145,7 @@ impl ConfigScreen {
         let back_btn = Button::new("back", "Back").on_click(|state| {
             state.set_message("Returning to main menu.");
         });
-        Ok(Self {
+        let mut this = Self {
             cfg,
             view: "main".into(),
             fields: Vec::new(),
@@ -150,7 +153,9 @@ impl ConfigScreen {
             save_btn,
             back_btn,
             focus_idx: 0,
-        })
+        };
+        this.build_fields();
+        Ok(this)
     }
 
     fn build_fields(&mut self) {
@@ -199,27 +204,75 @@ impl Component for ConfigScreen {
         ComponentId::new("config-screen")
     }
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
+        // Render a root container with title.
         let root = Container::new("root")
             .title(" DEVdots Configuration Screen ")
             .padding(1);
-        let _ = root;
-        let _ = state;
-        // Render the active view's components directly into area.
+        root.render(frame, area, state);
+
+        // Inner content area (account for padding).
+        let inner = BoxModel::none().inner(area);
+        let content = Rect {
+            x: inner.x.saturating_add(1),
+            y: inner.y.saturating_add(1),
+            width: inner.width.saturating_sub(2),
+            height: inner.height.saturating_sub(2),
+        };
+
+        // Render the active view's components.
         match self.view.as_str() {
             "main" => {
-                let _ = &self.save_btn;
-                let _ = &self.back_btn;
+                // Save button on left, back button on right.
+                let half = content.width / 2;
+                let save_area = Rect {
+                    x: content.x,
+                    y: content.y + content.height / 2,
+                    width: half.saturating_sub(1),
+                    height: 3,
+                };
+                let back_area = Rect {
+                    x: content.x + half,
+                    y: content.y + content.height / 2,
+                    width: content.width.saturating_sub(half),
+                    height: 3,
+                };
+                self.save_btn.render(frame, save_area, state);
+                self.back_btn.render(frame, back_area, state);
+
+                // Instructions.
+                let instr = Paragraph::new("Press 1: Fields   2: Themes   3: Main   q: Quit")
+                    .style(Style::default().fg(Color::Rgb(139, 148, 158)));
+                let instr_area = Rect {
+                    x: content.x,
+                    y: content.y + 1,
+                    width: content.width,
+                    height: 1,
+                };
+                frame.render_widget(instr, instr_area);
             }
             "fields" => {
+                let mut y = content.y;
                 for f in &self.fields {
-                    f.render(frame, area, state);
+                    let h = 3;
+                    let field_area = Rect {
+                        x: content.x,
+                        y,
+                        width: content.width,
+                        height: h,
+                    };
+                    f.render(frame, field_area, state);
+                    y = y.saturating_add(h.saturating_add(1));
+                    if y >= content.y.saturating_add(content.height) {
+                        break;
+                    }
                 }
             }
             "themes" => {
-                self.theme_list.render(frame, area, state);
+                self.theme_list.render(frame, content, state);
             }
             _ => {}
         }
+        let _ = state;
     }
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
         match self.view.as_str() {
