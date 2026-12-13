@@ -76,57 +76,89 @@ cmd_config() {
 
 cmd_menu() {
     # Show an installed QS app menu so the user can select which app to launch.
-    # Uses rofi if available, otherwise prints the menu and exits.
+    # Tries rofi first, then a read-based interactive menu as fallback.
     # When not attached to a terminal (e.g. launched from a Hyprland keybind),
-    # open it in kitty with the devdots-config class so Hyprland's float rule
-    # (hypr/rules.lua) applies and the menu has a terminal to run in.
+    # tries available terminal emulators so the menu has a TTY to run in.
     local cfg_bin="$HOME/.local/bin/devdots"
 
-    if [ ! -t 0 ] && command -v kitty > /dev/null; then
-        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin" menu
+    # Build list of installed apps
+    local installed=()
+    [ -x "$HOME/.local/bin/devdots-config-screen" ] && installed+=("config-screen")
+    [ -x "$HOME/.local/bin/devdots-image-shelf" ] && installed+=("image-shelf")
+    [ -x "$HOME/.config/matugen/shelf-tui.sh" ] && installed+=("shelf-tui")
+
+    if [ ${#installed[@]} -eq 0 ]; then
+        echo "error: no QS apps installed. Run: dev setup" >&2
+        exit 1
     fi
 
-    if command -v rofi > /dev/null 2>&1; then
-        local options="config-screen
-image-shelf
-shelf-tui
-config
-help"
+    # When not on a TTY (e.g. Hyprland keybind), try to open a terminal.
+    if [ ! -t 0 ]; then
+        local term=""
+        for t in kitty alacritty terminator gnome-terminal xterm; do
+            if command -v "$t" > /dev/null 2>&1; then
+                term="$t"
+                break
+            fi
+        done
+        if [ -n "$term" ]; then
+            exec "$term" -e "$cfg_bin" menu
+        fi
+        # No terminal available: fall through to direct menu below.
+    fi
+
+    # On a TTY: try rofi first, then read-based menu.
+    if command -v rofi > /dev/null 2>&1 && [ -t 0 ]; then
+        local options=""
+        for app in "${installed[@]}"; do
+            options+="${app}
+"
+        done
+        options+="help"
         local choice
         choice="$(printf '%s' "$options" | rofi -dmenu -p 'QS Apps' -theme-str 'window {width: 25%;} listview {lines: 5;}')" || true
 
         case "$choice" in
-            "config-screen"|"1")
+            "config-screen")
                 exec "$cfg_bin" config
                 ;;
-            "image-shelf"|"2")
-                if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-                    exec "$HOME/.local/bin/devdots-image-shelf"
-                else
-                    echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
-                    exit 1
-                fi
+            "image-shelf")
+                exec "$HOME/.local/bin/devdots-image-shelf"
                 ;;
-            "shelf-tui"|"3")
+            "shelf-tui")
                 exec "$HOME/.config/matugen/shelf-tui.sh"
                 ;;
-            "config"|"4")
-                exec "$cfg_bin" config
-                ;;
-            "help"|"5"|*)
+            help|"")
                 "$cfg_bin" --help
                 ;;
         esac
+        return
+    fi
+
+    # Read-based interactive menu (fallback when no rofi/terminal).
+    echo "Installed QS apps:"
+    local i=1
+    for app in "${installed[@]}"; do
+        echo "  $i) $app"
+        i=$((i + 1))
+    done
+    echo ""
+    echo -n "Select app (1-${#installed[@]}) or 'q' to quit: "
+    local sel
+    read -r sel
+    case "$sel" in
+        q|Q) exit 0 ;;
+    esac
+    if [[ "$sel" =~ ^[0-9]+$ ]] && [ "$sel" -ge 1 ] && [ "$sel" -le ${#installed[@]} ]; then
+        local app="${installed[$((sel - 1))]}"
+        case "$app" in
+            config-screen) exec "$cfg_bin" config ;;
+            image-shelf) exec "$HOME/.local/bin/devdots-image-shelf" ;;
+            shelf-tui) exec "$HOME/.config/matugen/shelf-tui.sh" ;;
+        esac
     else
-        echo "Installed QS apps:"
-        echo "  1) config-screen   - Configuration Screen (QuickShelf TUI)"
-        echo "  2) image-shelf     - Image Shelf (QuickShelf TUI)"
-        echo "  3) shelf-tui       - Shelf terminal UI"
-        echo "  4) config          - Settings UI"
-        echo "  5) help            - Show help"
-        echo ""
-        echo "Run: devdots menu   (with rofi installed for the interactive picker)"
-        exit 0
+        echo "error: invalid selection" >&2
+        exit 1
     fi
 }
 
