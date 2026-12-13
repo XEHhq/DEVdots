@@ -5,8 +5,8 @@
 //! — all without modifying QuickShelf core.
 
 use quickshelf::{
-    components::{Button, Image, List, Panel},
     component::EventOutcome,
+    components::{Button, Image, List, Panel},
     event::{Event, MouseCodeEvent},
     image::{ImageCapability, ImageItem, ImageManager, ScaleMode},
     layout::{BoxModel, Rect},
@@ -143,8 +143,8 @@ impl Component for ImageShelf {
 
         if let Some(item) = self.selected_item() {
             let cap_text = format!("capability: {:?}", self.capability);
-            let cap = Paragraph::new(cap_text)
-                .style(Style::default().fg(Color::Rgb(139, 148, 158)));
+            let cap =
+                Paragraph::new(cap_text).style(Style::default().fg(Color::Rgb(139, 148, 158)));
             let cap_area = Rect {
                 x: preview_content.x,
                 y: preview_content.y,
@@ -165,13 +165,18 @@ impl Component for ImageShelf {
             };
             img.render(frame, img_area, state);
 
-            let info = format!("{}
-scale: {:?}", item.id, item.scale);
-            let info_para = Paragraph::new(info)
-                .style(Style::default().fg(Color::Rgb(139, 148, 158)));
+            let info = format!(
+                "{}
+scale: {:?}",
+                item.id, item.scale
+            );
+            let info_para =
+                Paragraph::new(info).style(Style::default().fg(Color::Rgb(139, 148, 158)));
             let info_area = Rect {
                 x: preview_content.x,
-                y: preview_content.y.saturating_add(preview_content.height.saturating_sub(2)),
+                y: preview_content
+                    .y
+                    .saturating_add(preview_content.height.saturating_sub(2)),
                 width: preview_content.width,
                 height: 2,
             };
@@ -201,18 +206,9 @@ scale: {:?}", item.id, item.scale);
                 }
             }
             if added {
-                let labels: Vec<String> = self
-                    .images
-                    .iter()
-                    .map(|i| i.item.id.clone())
-                    .collect();
+                let labels: Vec<String> = self.images.iter().map(|i| i.item.id.clone()).collect();
                 self.list = List::new("images")
-                    .with_items(
-                        &labels
-                            .iter()
-                            .map(|s| s.as_str())
-                            .collect::<Vec<&str>>(),
-                    )
+                    .with_items(&labels.iter().map(|s| s.as_str()).collect::<Vec<&str>>())
                     .on_select(|state, _idx, label| {
                         state.set_message(format!("selected image: {label}"));
                     });
