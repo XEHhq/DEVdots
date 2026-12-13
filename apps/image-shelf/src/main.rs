@@ -34,7 +34,6 @@ struct ShelfState {
     images: Vec<String>,
 }
 
-
 fn shelf_state_path() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(std::env::temp_dir)
