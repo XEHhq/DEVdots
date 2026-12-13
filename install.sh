@@ -619,11 +619,11 @@ try_https_download() {
 	local url
 	for url in 		"https://github.com/$repo/releases/download/$tag/$asset" 		"https://github.com/$repo/releases/latest/download/$asset"; do
 		if command -v curl &>/dev/null; then
-			if curl -fL --retry 3 --connect-timeout 10 --user-agent "DEVdots-install/1.0" -o "$output" "$url" 2>/dev/null && [ -s "$output" ]; then
+			if curl -fL --retry 5 --retry-all-errors --retry-connrefused --connect-timeout 10 --max-time 30 --user-agent "Mozilla/5.0 (X11; Linux x86_64) DEVdots-install/1.0" -o "$output" "$url" 2>/dev/null && [ -s "$output" ]; then
 				return 0
 			fi
 		elif command -v wget &>/dev/null; then
-			if wget -q --tries=3 --connect-timeout 10 --user-agent="DEVdots-install/1.0" -O "$output" "$url" 2>/dev/null && [ -s "$output" ]; then
+			if wget -q --tries=5 --retry-on-http-error=429,500,502,503,504 --connect-timeout=10 --timeout=30 --user-agent="Mozilla/5.0 (X11; Linux x86_64) DEVdots-install/1.0" -O "$output" "$url" 2>/dev/null && [ -s "$output" ]; then
 				return 0
 			fi
 		fi

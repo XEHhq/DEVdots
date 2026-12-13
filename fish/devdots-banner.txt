@@ -1,4 +1,1 @@
-# DEVdots fish banner — rendered in JetBrains Mono font
-# (previous ASCII art: SOURCE: npx skills add bas3line/ascii
-#  https://ascii.rest/banner/DEVdots.svg?effect=type&font=mixed&fill=block)
 ◉
