@@ -637,8 +637,7 @@ try_https_download() {
 # the prebuilt release asset from xehhq/quickShelf.
 install_config_screen() {
 	local bin="$HOME/.local/bin/devdots-config-screen"
-	local tag asset repo
-	tag="$(detect_quick_shelf_tag)"
+	local repo asset
 	asset="devdots-config-screen-x86_64-unknown-linux-gnu"
 	repo="xehhq/DEVdots"
 
@@ -658,141 +657,90 @@ install_config_screen() {
 		warn "Source build failed, falling back to prebuilt binary."
 	fi
 
-	# Download the prebuilt binary from xehhq/DEVdots releases.
-	log "Downloading devdots-config-screen from GitHub release $repo/${tag}..."
-	if try_https_download "$repo" "$tag" "$asset" "$bin"; then
-		:
-	elif command -v gh &>/dev/null && gh release download "${tag}" 			-R "$repo" 			-p "$asset" 			-O "$bin" 2>/dev/null; then
-		:
-	else
-		warn "Could not download devdots-config-screen from $repo."
-		warn "  Tried tag ${tag} with asset ${asset}."
-		warn "  devdots config will not work without this binary."
+	# Candidate (tag, asset) pairs. The pre-prod/dev channels publish to
+	# config-tui-pre-prod and config-tui-dev; try both for resilience.
+	local tag="$(detect_quick_shelf_tag)"
+	local candidates=(
+		"$tag|$asset"
+		"config-tui-dev|$asset"
+		"config-tui-pre-prod|$asset"
+	)
+
+	local downloaded=0
+	for pair in "${candidates[@]}"; do
+		local t="${pair%%|*}"
+		local a="${pair##*|}"
+		log "Downloading devdots-config-screen from GitHub release $repo/${t} (asset $a)..."
+		if try_https_download "$repo" "$t" "$a" "$bin"; then
+			downloaded=1
+			break
+		elif command -v gh &>/dev/null && gh release download "${t}" \
+				-R "$repo" \
+				-p "${a}" \
+				-O "$bin" 2>/dev/null \
+			&& [ -s "$bin" ]; then
+			downloaded=1
+			break
+		fi
+	done
+
+	if [ "$downloaded" -eq 1 ] && [ -f "$bin" ] && [ -s "$bin" ]; then
+		chmod +x "$bin"
+		ok "devdots-config-screen installed to $bin ($repo)"
 		return 0
 	fi
 
-	if [ -f "$bin" ] && [ -s "$bin" ]; then
-		chmod +x "$bin"
-		ok "devdots-config-screen installed to $bin ($repo, tag ${tag})"
-	else
-		warn "Downloaded file is missing or empty for $repo/${tag}."
-	fi
+	warn "Could not download devdots-config-screen from $repo."
+	warn "  Tried tags/assets: ${candidates[*]}."
+	warn "  devdots config will not work without this binary."
+	return 0
 }
 
 # install_image_shelf() downloads the Image Shelf binary from xehhq/DEVdots releases.
 install_image_shelf() {
 	local bin="$HOME/.local/bin/devdots-image-shelf"
-	local tag asset repo
-	tag="$(detect_quick_shelf_tag)"
+	local repo asset
 	asset="devdots-image-shelf-x86_64-unknown-linux-gnu"
 	repo="xehhq/DEVdots"
 
 	mkdir -p "$HOME/.local/bin"
 
-	log "Downloading devdots-image-shelf from GitHub release $repo/${tag}..."
-	if try_https_download "$repo" "$tag" "$asset" "$bin"; then
-		:
-	elif command -v gh &>/dev/null && gh release download "${tag}" 			-R "$repo" 			-p "$asset" 			-O "$bin" 2>/dev/null; then
-		:
-	else
-		warn "Could not download devdots-image-shelf from $repo."
-		warn "  Tried tag ${tag} with asset ${asset}."
-		warn "  Image shelf will not work without this binary."
+	local tag="$(detect_quick_shelf_tag)"
+	local candidates=(
+		"$tag|$asset"
+		"config-tui-dev|$asset"
+		"config-tui-pre-prod|$asset"
+	)
+
+	local downloaded=0
+	for pair in "${candidates[@]}"; do
+		local t="${pair%%|*}"
+		local a="${pair##*|}"
+		log "Downloading devdots-image-shelf from GitHub release $repo/${t} (asset $a)..."
+		if try_https_download "$repo" "$t" "$a" "$bin"; then
+			downloaded=1
+			break
+		elif command -v gh &>/dev/null && gh release download "${t}" \
+				-R "$repo" \
+				-p "${a}" \
+				-O "$bin" 2>/dev/null \
+			&& [ -s "$bin" ]; then
+			downloaded=1
+			break
+		fi
+	done
+
+	if [ "$downloaded" -eq 1 ] && [ -f "$bin" ] && [ -s "$bin" ]; then
+		chmod +x "$bin"
+		ok "devdots-image-shelf installed to $bin ($repo)"
 		return 0
 	fi
 
-	if [ -f "$bin" ] && [ -s "$bin" ]; then
-		chmod +x "$bin"
-		ok "devdots-image-shelf installed to $bin ($repo, tag ${tag})"
-	else
-		warn "Downloaded file is missing or empty for $repo/${tag}."
-	fi
+	warn "Could not download devdots-image-shelf from $repo."
+	warn "  Tried tags/assets: ${candidates[*]}."
+	warn "  Image shelf will not work without this binary."
+	return 0
 }
-
-# qs is a customizable container that runs quick-shelf as shelf or config TUI.
-# Default mode is "shelf" (toggle popup). Override with QS_MODE env var:
-#   export QS_MODE=config   # make 'qs' open the config TUI by default
-#   export QS_MODE=shelf    # make 'qs' toggle the shelf by default
-install_qs_container() {
-	local qs_bin="$HOME/.local/bin/qs"
-	local mode="${QS_MODE:-shelf}"
-	mkdir -p "$HOME/.local/bin"
-cat > "$qs_bin" <<'QSEOF'
-#!/bin/bash
-# qs - Quick Shelf container for DEVdots
-#
-# Runs the QuickShelf-based applications distributed via DEVdots releases:
-#   devdots-config-screen  (Configuration Screen)
-#   devdots-image-shelf    (Image Shelf)
-#
-# Usage:
-#   qs              - Run in default mode (set by QS_MODE, default: shelf)
-#   qs config       - Open the QuickShelf Configuration Screen TUI
-#   qs shelf        - Open the QuickShelf Image Shelf TUI
-#   qs menu         - Show the installed QS app menu
-#   qs help         - Show this help
-#
-# Customize behavior by setting QS_MODE in your shell profile:
-#   export QS_MODE=config   # 'qs' opens config TUI by default
-#   export QS_MODE=shelf    # 'qs' opens image shelf by default
-
-MODE="${QS_MODE:-shelf}"
-
-case "${1:-$MODE}" in
-	config|--config)
-		if [ -x "$HOME/.local/bin/devdots-config-screen" ]; then
-			exec "$HOME/.local/bin/devdots-config-screen"
-		else
-			echo "error: devdots-config-screen not installed. Run: dev setup" >&2
-			exit 1
-		fi
-		;;
-	shelf|--shelf|toggle|--toggle|"")
-		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-			exec "$HOME/.local/bin/devdots-image-shelf"
-		else
-			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
-			exit 1
-		fi
-		;;
-	tui|--tui)
-		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-			exec "$HOME/.local/bin/devdots-image-shelf"
-		else
-			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
-			exit 1
-		fi
-		;;
-	menu|--menu)
-		exec "$HOME/.local/bin/devdots" menu
-		;;
-	help|--help|-h)
-		echo "Usage: qs [shelf|config|menu|tui|help]"
-		echo "  shelf   - Open Image Shelf (QuickShelf TUI) (default)"
-		echo "  config  - Open Configuration Screen (QuickShelf TUI)"
-		echo "  menu    - Show installed QS app menu"
-		echo "  tui     - Same as shelf"
-		echo ""
-		echo "Set QS_MODE environment variable to change default:"
-		echo "  export QS_MODE=config   # make 'qs' open config TUI by default"
-		echo "  export QS_MODE=shelf    # make 'qs' open image shelf by default"
-		exit 0
-		;;
-	*)
-		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-			exec "$HOME/.local/bin/devdots-image-shelf"
-		else
-			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
-			exit 1
-		fi
-		;;
-esac
-QSEOF
-	chmod +x "$qs_bin"
-	ok "qs container installed to ~/.local/bin/qs (default mode: ${mode})"
-}
-
-# Legacy name kept for callers that still reference install_config_tui.
 install_config_tui() {
 	install_quick_shelf "$@"
 }
