@@ -2,3 +2,6 @@ target/
 **/target/
 Cargo.lock
 quickShell
+
+# Prebuilt release binaries (uploaded as GitHub release assets, not committed)
+release-assets/

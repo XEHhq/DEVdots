@@ -4,6 +4,14 @@ if status is-interactive
     fastfetch
 end
 
+# Default applications exported as environment variables.
+# Change these env vars instead of editing individual configs.
+set -x TERMINAL kitty
+set -x EDITOR nano
+set -x BROWSER brave-origin
+set -x FILE_EXPLORER nautilus
+set -x SHELL /usr/bin/fish
+
 fish_add_path ~/.cargo/bin
 fish_add_path ~/.local/bin
 
@@ -334,4 +342,12 @@ if test -f /etc/arch-release
     alias devdots-version='devdots version'
     alias dev-shelf-config='dev shelf config'
 end
+
+# Default applications exported as environment variables.
+# Change these env vars instead of editing individual configs.
+set -x TERMINAL kitty
+set -x EDITOR nano
+set -x BROWSER brave-origin
+set -x FILE_EXPLORER nautilus
+set -x SHELL /usr/bin/fish
 

@@ -416,6 +416,8 @@ link_dotfiles() {
     link_config "$DOTFILES_DIR/environment.d/devdots.conf" "$CONFIG_DIR/environment.d/devdots.conf" "devdots"
     mkdir -p "$CONFIG_DIR/fish"
     link_config "$DOTFILES_DIR/fish/config.fish" "$CONFIG_DIR/fish/config.fish" "fish"
+    mkdir -p "$CONFIG_DIR/devdots/fish"
+    link_config "$DOTFILES_DIR/fish/devdots-banner.txt" "$CONFIG_DIR/devdots/fish/devdots-banner.txt" "devdots fish banner"
 
     # Ensure ~/.local/bin is in fish PATH
     if [ -f "$CONFIG_DIR/fish/config.fish" ]; then
@@ -426,7 +428,7 @@ link_dotfiles() {
     fi
     mkdir -p "$CONFIG_DIR/fastfetch"
     link_config "$DOTFILES_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc" "fastfetch"
-    link_config "$DOTFILES_DIR/fastfetch/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt" "fastfetch"
+    link_config "$DOTFILES_DIR/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt" "devdots fastfetch banner"
 }
 
 fix_paths() {

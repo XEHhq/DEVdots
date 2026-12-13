@@ -3,6 +3,12 @@
 //! Demonstrates: containers, panels, inputs, buttons, lists, onClick /
 //! onKeyPress handlers, config editing, persistence, navigation, and a
 //! custom plugin — all without modifying QuickShelf core.
+//!
+//! CLI usage (no GUI required):
+//!   config-screen get <key>     Get a config value
+//!   config-screen set <key> <value>  Set a config value (persisted)
+//!   config-screen list          List all config values
+//!   config-screen               Launch the TUI (default)
 
 use quickshelf::{
     components::{Button, Container, Input, List, Panel},
@@ -15,7 +21,9 @@ use ratatui::style::{Color, Style};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use serde::{Deserialize, Serialize};
+use std::fs;
 use std::io;
+use std::path::PathBuf;
 
 /// User-editable configuration persisted to disk.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -28,7 +36,7 @@ struct UserConfig {
 }
 
 impl UserConfig {
-    fn path() -> std::path::PathBuf {
+    fn path() -> PathBuf {
         dirs::config_dir()
             .unwrap_or_else(std::env::temp_dir)
             .join("devdots")
@@ -36,7 +44,7 @@ impl UserConfig {
     }
     fn load() -> Self {
         let p = Self::path();
-        if let Ok(c) = std::fs::read_to_string(&p) {
+        if let Ok(c) = fs::read_to_string(&p) {
             toml::from_str(&c).unwrap_or_default()
         } else {
             Self {
@@ -48,13 +56,12 @@ impl UserConfig {
             }
         }
     }
-    #[expect(dead_code)]
     fn save(&self) -> io::Result<()> {
         let p = Self::path();
         if let Some(parent) = p.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            let _ = fs::create_dir_all(parent);
         }
-        std::fs::write(p, toml::to_string_pretty(self).unwrap())?;
+        fs::write(p, toml::to_string_pretty(self).unwrap())?;
         Ok(())
     }
 }
@@ -197,6 +204,52 @@ impl ConfigScreen {
             ),
         ];
     }
+
+    /// CLI: list all config values.
+    fn cli_list(&self) {
+        println!("theme:       {}", self.cfg.theme);
+        println!("font:        {}", self.cfg.font);
+        println!("terminal:    {}", self.cfg.terminal);
+        println!("editor:      {}", self.cfg.editor);
+        println!("wallpaper:   {}", self.cfg.wallpaper);
+    }
+
+    /// CLI: get a single config value.
+    fn cli_get(&self, key: &str) {
+        match key {
+            "theme" => println!("{}", self.cfg.theme),
+            "font" => println!("{}", self.cfg.font),
+            "terminal" => println!("{}", self.cfg.terminal),
+            "editor" => println!("{}", self.cfg.editor),
+            "wallpaper" => println!("{}", self.cfg.wallpaper),
+            other => {
+                eprintln!("error: unknown config key '{other}'");
+                eprintln!("valid keys: theme, font, terminal, editor, wallpaper");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// CLI: set a config value and persist.
+    fn cli_set(&mut self, key: &str, value: &str) {
+        match key {
+            "theme" => self.cfg.theme = value.to_string(),
+            "font" => self.cfg.font = value.to_string(),
+            "terminal" => self.cfg.terminal = value.to_string(),
+            "editor" => self.cfg.editor = value.to_string(),
+            "wallpaper" => self.cfg.wallpaper = value.to_string(),
+            other => {
+                eprintln!("error: unknown config key '{other}'");
+                eprintln!("valid keys: theme, font, terminal, editor, wallpaper");
+                std::process::exit(1);
+            }
+        }
+        if let Err(e) = self.cfg.save() {
+            eprintln!("error: failed to save config: {e}");
+            std::process::exit(1);
+        }
+        println!("set {} = {}", key, value);
+    }
 }
 
 impl Component for ConfigScreen {
@@ -321,7 +374,68 @@ impl Component for ConfigScreen {
     }
 }
 
+fn print_usage() {
+    println!("config-screen — DEVdots Configuration Screen on QuickShelf");
+    println!();
+    println!("Usage: config-screen <command> [args]");
+    println!();
+    println!("Commands:");
+    println!("  get <key>         Get a config value");
+    println!("  set <key> <value> Set a config value (persisted)");
+    println!("  list              List all config values");
+    println!("  (no args)         Launch the TUI");
+    println!();
+    println!("Valid keys: theme, font, terminal, editor, wallpaper");
+    println!("Config file: ~/.config/devdots/config-screen.toml");
+}
+
+fn run_cli(args: &[String]) -> io::Result<()> {
+    if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
+        print_usage();
+        return Ok(());
+    }
+
+    let mut screen = ConfigScreen::new()?;
+
+    match args[0].as_str() {
+        "list" => {
+            screen.cli_list();
+        }
+        "get" => {
+            if args.len() < 2 {
+                eprintln!("error: get requires a key argument");
+                eprintln!("  usage: config-screen get <key>");
+                std::process::exit(1);
+            }
+            screen.cli_get(&args[1]);
+        }
+        "set" => {
+            if args.len() < 3 {
+                eprintln!("error: set requires a key and value argument");
+                eprintln!("  usage: config-screen set <key> <value>");
+                std::process::exit(1);
+            }
+            screen.cli_set(&args[1], &args[2]);
+        }
+        other => {
+            eprintln!("error: unknown command '{other}'");
+            print_usage();
+            std::process::exit(1);
+        }
+    }
+
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+
+    if !args.is_empty() {
+        // CLI mode: run the requested subcommand and exit.
+        return run_cli(&args);
+    }
+
+    // GUI mode: launch the TUI.
     let mut app = App::new()?;
     let screen = ConfigScreen::new()?;
     app.add_component(Box::new(screen));

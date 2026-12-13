@@ -25,13 +25,13 @@ Commands:
   doctor                Check tools, symlinks, and repo state; nonzero exit on failures
   version               Print the checked-out commit and branch
   theme                 Open the Rofi theme selector (SUPER+ALT+T)
-  config                Open the DEVdots config TUI (wallpaper fill/fit,
-                        animations/speed, dynamic theming). Runs `qs config`
-                        which requires the quick-shelf binary from GitHub
-                        Releases.
+  config [get|set|list]   Open the DEVdots config TUI (wallpaper fill/fit,
+                        animations/speed, dynamic theming). CLI subcommands:
+                        get <key>|set <key> <value>|list (no GUI required).
   menu                  Show an installed QS app menu to select which app
                         to launch (config-screen, image-shelf, shelf-tui, config).
-  shelf                 Launch the Image Shelf + App Shelf (QuickShelf TUI).
+  shelf [add|list|remove|select]  Launch the Image Shelf + App Shelf (QuickShelf TUI). CLI subcommands:
+                        add <path>|remove <index>|select <index>|list (no GUI required).
 
 DEVdots only supports Arch Linux and Arch-based distributions.
 EOF
@@ -68,6 +68,21 @@ cmd_config() {
     # When not attached to a terminal (e.g. launched from a Hyprland keybind),
     # open it in an available terminal emulator so the TUI has a TTY to run in.
     local cfg_bin="$HOME/.local/bin/devdots-config-screen"
+
+    # CLI subcommands: get / set / list (no TTY needed, testable without GUI).
+    case "${2:-}" in
+        get|set|list|--help|-h)
+            if [ -x "$cfg_bin" ]; then
+                exec "$cfg_bin" "${@:2}"
+            else
+                echo "error: devdots-config-screen not installed." >&2
+                echo "  Run: dev setup   (installs devdots-config-screen from xehhq/DEVdots)" >&2
+                echo "  Or build: cargo build --release --manifest-path apps/config-screen/Cargo.toml" >&2
+                echo "  Then: cp apps/config-screen/target/release/config-screen ~/.local/bin/devdots-config-screen" >&2
+                exit 1
+            fi
+            ;;
+    esac
 
     if [ -x "$cfg_bin" ]; then
         if [ ! -t 0 ]; then
@@ -259,6 +274,21 @@ cmd_shelf() {
     # Launch the Image Shelf + App Shelf (QuickShelf TUI).
     # When not attached to a terminal, open it in an available terminal emulator.
     local shelf_bin="$HOME/.local/bin/devdots-image-shelf"
+
+    # CLI subcommands: add / list / remove / select (no TTY needed, testable without GUI).
+    case "${2:-}" in
+        add|list|remove|select|--help|-h)
+            if [ -x "$shelf_bin" ]; then
+                exec "$shelf_bin" "${@:2}"
+            else
+                echo "error: devdots-image-shelf not installed." >&2
+                echo "  Run: dev setup   (installs devdots-image-shelf from xehhq/DEVdots)" >&2
+                echo "  Or build: cargo build --release --manifest-path apps/image-shelf/Cargo.toml" >&2
+                echo "  Then: cp apps/image-shelf/target/release/image-shelf ~/.local/bin/devdots-image-shelf" >&2
+                exit 1
+            fi
+            ;;
+    esac
     if [ -x "$shelf_bin" ]; then
         if [ ! -t 0 ]; then
             local term
@@ -314,9 +344,9 @@ case "${1:-}" in
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
     theme)        exec "$REPO_DIR/scripts/theme-selector.sh" ;;
-    config)       cmd_config ;;
-    menu)         cmd_menu ;;
-    shelf)        cmd_shelf ;;
+    config)       cmd_config "$@" ;;
+    menu)         cmd_menu "$@" ;;
+    shelf)        cmd_shelf "$@" ;;
     ""|--help|-h) usage ;;
     *)            echo "Unknown command: $1" >&2; usage >&2; exit 1 ;;
 esac
