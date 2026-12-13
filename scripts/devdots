@@ -51,16 +51,37 @@ cmd_setup() {
     exec "$installer" "$@"
 }
 
+
+# Find an available terminal emulator for wrapping TUIs when not on a TTY.
+find_terminal() {
+    for t in kitty alacritty terminator gnome-terminal xterm wezterm foot; do
+        if command -v "$t" > /dev/null 2>&1; then
+            echo "$t"
+            return 0
+        fi
+    done
+    return 1
+}
+
 cmd_config() {
     # Launch the QuickShelf-based Configuration Screen app.
     # When not attached to a terminal (e.g. launched from a Hyprland keybind),
-    # open it in kitty with the devdots-config class so Hyprland's float rule
-    # (hypr/rules.lua) applies and the TUI has a terminal to run in.
+    # open it in an available terminal emulator so the TUI has a TTY to run in.
     local cfg_bin="$HOME/.local/bin/devdots-config-screen"
 
     if [ -x "$cfg_bin" ]; then
-        if [ ! -t 0 ] && command -v kitty > /dev/null; then
-            exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin"
+        if [ ! -t 0 ]; then
+            local term
+            term="$(find_terminal)" || true
+            if [ -n "$term" ] && [ "$term" = "kitty" ]; then
+                exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin"
+            elif [ -n "$term" ]; then
+                exec "$term" -e "$cfg_bin"
+            else
+                echo "error: no terminal emulator found to run config TUI." >&2
+                echo "  Install kitty, alacritty, or another terminal emulator." >&2
+                exit 1
+            fi
         else
             exec "$cfg_bin"
         fi
@@ -104,11 +125,11 @@ cmd_menu() {
         if [ -n "$term" ]; then
             exec "$term" -e "$cfg_bin" menu
         fi
-        # No terminal available: fall through to direct menu below.
+        # No terminal available: try rofi directly (GUI app, no TTY needed).
     fi
 
-    # On a TTY: try rofi first, then read-based menu.
-    if command -v rofi > /dev/null 2>&1 && [ -t 0 ]; then
+    # Try rofi first (GUI app, does not need a TTY).
+    if command -v rofi > /dev/null 2>&1; then
         local options=""
         for app in "${installed[@]}"; do
             options+="${app}
@@ -120,13 +141,50 @@ cmd_menu() {
 
         case "$choice" in
             "config-screen")
-                exec "$cfg_bin" config
+                if [ -t 0 ]; then
+                    exec "$cfg_bin" config
+                else
+                    local term
+                    term="$(find_terminal)" || true
+                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
+                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin" config
+                    elif [ -n "$term" ]; then
+                        exec "$term" -e "$cfg_bin" config
+                    else
+                        echo "error: no terminal emulator found to run config-screen." >&2
+                        exit 1
+                    fi
+                fi
                 ;;
             "image-shelf")
-                exec "$HOME/.local/bin/devdots-image-shelf"
+                if [ -t 0 ]; then
+                    exec "$HOME/.local/bin/devdots-image-shelf"
+                else
+                    local term
+                    term="$(find_terminal)" || true
+                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
+                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$HOME/.local/bin/devdots-image-shelf"
+                    elif [ -n "$term" ]; then
+                        exec "$term" -e "$HOME/.local/bin/devdots-image-shelf"
+                    else
+                        echo "error: no terminal emulator found to run image-shelf." >&2
+                        exit 1
+                    fi
+                fi
                 ;;
             "shelf-tui")
-                exec "$HOME/.config/matugen/shelf-tui.sh"
+                if [ -t 0 ]; then
+                    exec "$HOME/.config/matugen/shelf-tui.sh"
+                else
+                    local term
+                    term="$(find_terminal)" || true
+                    if [ -n "$term" ]; then
+                        exec "$term" -e "$HOME/.config/matugen/shelf-tui.sh"
+                    else
+                        echo "error: no terminal emulator found to run shelf-tui." >&2
+                        exit 1
+                    fi
+                fi
                 ;;
             help|"")
                 "$cfg_bin" --help
@@ -151,11 +209,46 @@ cmd_menu() {
     esac
     if [[ "$sel" =~ ^[0-9]+$ ]] && [ "$sel" -ge 1 ] && [ "$sel" -le ${#installed[@]} ]; then
         local app="${installed[$((sel - 1))]}"
-        case "$app" in
-            config-screen) exec "$cfg_bin" config ;;
-            image-shelf) exec "$HOME/.local/bin/devdots-image-shelf" ;;
-            shelf-tui) exec "$HOME/.config/matugen/shelf-tui.sh" ;;
-        esac
+        if [ -t 0 ]; then
+            case "$app" in
+                config-screen) exec "$cfg_bin" config ;;
+                image-shelf) exec "$HOME/.local/bin/devdots-image-shelf" ;;
+                shelf-tui) exec "$HOME/.config/matugen/shelf-tui.sh" ;;
+            esac
+        else
+            local term
+            term="$(find_terminal)" || true
+            case "$app" in
+                config-screen)
+                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
+                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin" config
+                    elif [ -n "$term" ]; then
+                        exec "$term" -e "$cfg_bin" config
+                    else
+                        echo "error: no terminal emulator found." >&2
+                        exit 1
+                    fi
+                    ;;
+                image-shelf)
+                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
+                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$HOME/.local/bin/devdots-image-shelf"
+                    elif [ -n "$term" ]; then
+                        exec "$term" -e "$HOME/.local/bin/devdots-image-shelf"
+                    else
+                        echo "error: no terminal emulator found." >&2
+                        exit 1
+                    fi
+                    ;;
+                shelf-tui)
+                    if [ -n "$term" ]; then
+                        exec "$term" -e "$HOME/.config/matugen/shelf-tui.sh"
+                    else
+                        echo "error: no terminal emulator found." >&2
+                        exit 1
+                    fi
+                    ;;
+            esac
+        fi
     else
         echo "error: invalid selection" >&2
         exit 1
@@ -164,10 +257,21 @@ cmd_menu() {
 
 cmd_shelf() {
     # Launch the Image Shelf + App Shelf (QuickShelf TUI).
+    # When not attached to a terminal, open it in an available terminal emulator.
     local shelf_bin="$HOME/.local/bin/devdots-image-shelf"
     if [ -x "$shelf_bin" ]; then
-        if [ ! -t 0 ] && command -v kitty > /dev/null; then
-            exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$shelf_bin"
+        if [ ! -t 0 ]; then
+            local term
+            term="$(find_terminal)" || true
+            if [ -n "$term" ] && [ "$term" = "kitty" ]; then
+                exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$shelf_bin"
+            elif [ -n "$term" ]; then
+                exec "$term" -e "$shelf_bin"
+            else
+                echo "error: no terminal emulator found to run shelf TUI." >&2
+                echo "  Install kitty, alacritty, or another terminal emulator." >&2
+                exit 1
+            fi
         else
             exec "$shelf_bin"
         fi

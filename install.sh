@@ -205,10 +205,33 @@ setup_bash_aliases() {
 # >>> DEVdots aliases >>>
 [ -f "$CONFIG_DIR/devdots/devdots.bash" ] && . "$CONFIG_DIR/devdots/devdots.bash"
 # <<< DEVdots aliases <<<
+
+# >>> DEVdots PATH >>>
+case ":$PATH:" in
+    *:"$HOME/.local/bin":*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+# <<< DEVdots PATH <<<
 EOF
-        ok "Bash aliases added to $bashrc"
+        ok "Bash aliases and PATH added to $bashrc"
     else
         ok "Bash aliases already present in $bashrc"
+    fi
+
+    # Also ensure ~/.local/bin is in PATH for non-login shells via profile
+    local profile="$HOME/.profile"
+    touch "$profile"
+    if ! grep -q 'DEVdots PATH' "$profile" 2>/dev/null; then
+        cat >> "$profile" <<EOF
+
+# >>> DEVdots PATH >>>
+case ":$PATH:" in
+    *:"$HOME/.local/bin":*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+# <<< DEVdots PATH <<<
+EOF
+        ok "DEVdots PATH added to $profile"
     fi
 }
 
@@ -393,6 +416,14 @@ link_dotfiles() {
     link_config "$DOTFILES_DIR/environment.d/devdots.conf" "$CONFIG_DIR/environment.d/devdots.conf" "devdots"
     mkdir -p "$CONFIG_DIR/fish"
     link_config "$DOTFILES_DIR/fish/config.fish" "$CONFIG_DIR/fish/config.fish" "fish"
+
+    # Ensure ~/.local/bin is in fish PATH
+    if [ -f "$CONFIG_DIR/fish/config.fish" ]; then
+        if ! grep -q 'fish_add_path.*local/bin' "$CONFIG_DIR/fish/config.fish" 2>/dev/null; then
+            echo 'fish_add_path ~/.local/bin' >> "$CONFIG_DIR/fish/config.fish"
+            ok "Added ~/.local/bin to fish PATH"
+        fi
+    fi
     mkdir -p "$CONFIG_DIR/fastfetch"
     link_config "$DOTFILES_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc" "fastfetch"
     link_config "$DOTFILES_DIR/fastfetch/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt" "fastfetch"
