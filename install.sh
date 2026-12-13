@@ -562,9 +562,8 @@ detect_quick_shelf_tag() {
 #   1. Plain HTTPS/curl (public repo, no auth needed)
 #   2. gh CLI fallback if repo is private and gh is authenticated
 install_quick_shelf() {
-	local tag repo visibility asset
+	local tag repo asset
 	tag="$(detect_quick_shelf_tag)"
-	asset="quick-shelf-x86_64-unknown-linux-gnu"
 
 	if command -v quick-shelf &>/dev/null; then
 		ok "quick-shelf already installed"
@@ -576,32 +575,45 @@ install_quick_shelf() {
 	# QuickShelf binary lives in the xehhq/quickShelf repo.
 	local repo="xehhq/quickShelf"
 
-	log "Downloading quick-shelf from GitHub release $repo/${tag}..."
-	if try_https_download "$repo" "$tag" "$asset" "$HOME/.local/bin/quick-shelf"; then
-		:
-	elif command -v gh &>/dev/null && gh release download "${tag}" \
-			-R "$repo" \
-			-p "$asset" \
-			-O "$HOME/.local/bin/quick-shelf" 2>/dev/null; then
-		:
-	else
-		warn "Could not download quick-shelf binary from $repo."
-		warn "  Tried tag ${tag} with asset ${asset}."
-		warn "  Ensure GitHub Actions has published a release for this tag."
-		warn "  Or build from source: cargo build --release --manifest-path quickShell/Cargo.toml"
-		return 0
-	fi
+	# Candidate (tag, asset) pairs to try. The QuickShelf CI publishes the
+	# rolling "quick-shelf-latest" release with asset "quick-shelf-x86_64";
+	# versioned channels publish "quick-shelf-x86_64-unknown-linux-gnu".
+	local candidates=(
+		"$tag|quick-shelf-x86_64-unknown-linux-gnu"
+		"quick-shelf-latest|quick-shelf-x86_64-unknown-linux-gnu"
+		"quick-shelf-latest|quick-shelf-x86_64"
+	)
 
-	if [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
+	local downloaded=0
+	for pair in "${candidates[@]}"; do
+		local t="${pair%%|*}"
+		local a="${pair##*|}"
+		log "Downloading quick-shelf from GitHub release $repo/${t} (asset $a)..."
+		if try_https_download "$repo" "$t" "$a" "$HOME/.local/bin/quick-shelf"; then
+			downloaded=1
+			break
+		elif command -v gh &>/dev/null && gh release download "${t}" \
+				-R "$repo" \
+				-p "${a}" \
+				-O "$HOME/.local/bin/quick-shelf" 2>/dev/null \
+			&& [ -s "$HOME/.local/bin/quick-shelf" ]; then
+			downloaded=1
+			break
+		fi
+	done
+
+	if [ "$downloaded" -eq 1 ] && [ -f "$HOME/.local/bin/quick-shelf" ] && [ -s "$HOME/.local/bin/quick-shelf" ]; then
 		chmod +x "$HOME/.local/bin/quick-shelf"
-		ok "quick-shelf installed to ~/.local/bin/quick-shelf ($repo, tag ${tag})"
+		ok "quick-shelf installed to ~/.local/bin/quick-shelf ($repo)"
 		return 0
 	fi
 
-	warn "Downloaded file is missing or empty for $repo/${tag}."
+	warn "Could not download quick-shelf binary from $repo."
+	warn "  Tried tags/assets: ${candidates[*]}."
+	warn "  Ensure GitHub Actions has published a release for one of these tags."
+	warn "  Or build from source: cargo build --release --manifest-path quickShell/Cargo.toml"
 	return 0
 }
-# Try HTTPS download (tag then latest) for a specific repo/tag/asset.
 try_https_download() {
 	local repo="$1" tag="$2" asset="$3" output="$4"
 	local url
