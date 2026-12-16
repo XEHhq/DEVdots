@@ -25,13 +25,13 @@ Commands:
   doctor                Check tools, symlinks, and repo state; nonzero exit on failures
   version               Print the checked-out commit and branch
   theme                 Open the Rofi theme selector (SUPER+ALT+T)
-  config [get|set|list]   Open the DEVdots config TUI (wallpaper fill/fit,
-                        animations/speed, dynamic theming). CLI subcommands:
-                        get <key>|set <key> <value>|list (no GUI required).
-  menu                  Show an installed QS app menu to select which app
-                        to launch (config-screen, image-shelf, shelf-tui, config).
-  shelf [add|list|remove|select]  Launch the Image Shelf + App Shelf (QuickShelf TUI). CLI subcommands:
-                        add <path>|remove <index>|select <index>|list (no GUI required).
+  config [COMMAND]      Open Configuration Screen or run a headless command.
+                        See: devdots config --help
+  shelf [COMMAND]       Open Image Shelf or run a headless command.
+                        See: devdots shelf --help
+  app-shelf [COMMAND]   Open App Shelf or run a headless command.
+                        See: devdots app-shelf --help
+  menu [--list|APP]     Show the installed QuickShelf apps or select one by name.
 
 DEVdots only supports Arch Linux and Arch-based distributions.
 EOF
@@ -69,9 +69,9 @@ cmd_config() {
     # open it in an available terminal emulator so the TUI has a TTY to run in.
     local cfg_bin="$HOME/.local/bin/devdots-config-screen"
 
-    # CLI subcommands: get / set / list (no TTY needed, testable without GUI).
+    # Pass arguments through without opening a terminal.
     case "${2:-}" in
-        get|set|list|--help|-h)
+        ?*)
             if [ -x "$cfg_bin" ]; then
                 exec "$cfg_bin" "${@:2}"
             else
@@ -103,181 +103,87 @@ cmd_config() {
     fi
 
     echo "error: devdots-config-screen not installed." >&2
-    echo "  Run: dev setup   (installs devdots-config-screen from xehhq/quickShelf)" >&2
+    echo "  Run: dev setup   (installs devdots-config-screen from xehhq/DEVdots)" >&2
     echo "  Or build: cargo build --release --manifest-path apps/config-screen/Cargo.toml" >&2
     echo "  Then: cp apps/config-screen/target/release/config-screen ~/.local/bin/devdots-config-screen" >&2
     exit 1
 }
 
 
-cmd_menu() {
-    # Show an installed QS app menu so the user can select which app to launch.
-    # Tries rofi first, then a read-based interactive menu as fallback.
-    # When not attached to a terminal (e.g. launched from a Hyprland keybind),
-    # tries available terminal emulators so the menu has a TTY to run in.
-    local cfg_bin="$HOME/.local/bin/devdots"
+app_shelf_path() {
+    printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/matugen/shelf-tui.sh"
+}
 
-    # Build list of installed apps
-    local installed=()
+cmd_app_shelf() {
+    local app
+    app="$(app_shelf_path)"
+    if [ ! -x "$app" ]; then
+        echo "error: App Shelf not installed. Run: devdots setup" >&2
+        return 1
+    fi
+    if [ "$#" -gt 1 ] || [ -t 0 ]; then
+        exec "$app" "${@:2}"
+    fi
+    local term
+    term="$(find_terminal)" || {
+        echo "error: no terminal emulator found to run App Shelf" >&2
+        return 1
+    }
+    exec "$term" -e "$app"
+}
+
+launch_menu_app() {
+    case "$1" in
+        config-screen) cmd_config "$@" ;;
+        image-shelf) cmd_shelf "$@" ;;
+        shelf-tui) cmd_app_shelf "$@" ;;
+        *) echo "error: unknown QuickShelf app '$1'" >&2; return 1 ;;
+    esac
+}
+
+cmd_menu() {
+    local installed=() choice
     [ -x "$HOME/.local/bin/devdots-config-screen" ] && installed+=("config-screen")
     [ -x "$HOME/.local/bin/devdots-image-shelf" ] && installed+=("image-shelf")
-    [ -x "$HOME/.config/matugen/shelf-tui.sh" ] && installed+=("shelf-tui")
-
-    if [ ${#installed[@]} -eq 0 ]; then
-        echo "error: no QS apps installed. Run: dev setup" >&2
-        exit 1
+    [ -x "$(app_shelf_path)" ] && installed+=("shelf-tui")
+    if [ "${2:-}" = --list ]; then
+        [ "${#installed[@]}" -eq 0 ] || printf '%s\n' "${installed[@]}"
+        return 0
     fi
-
-    # When not on a TTY (e.g. Hyprland keybind), try to open a terminal.
-    if [ ! -t 0 ]; then
-        local term=""
-        for t in kitty alacritty terminator gnome-terminal xterm; do
-            if command -v "$t" > /dev/null 2>&1; then
-                term="$t"
-                break
-            fi
-        done
-        if [ -n "$term" ]; then
-            exec "$term" -e "$cfg_bin" menu
-        fi
-        # No terminal available: try rofi directly (GUI app, no TTY needed).
-    fi
-
-    # Try rofi first (GUI app, does not need a TTY).
-    if command -v rofi > /dev/null 2>&1; then
-        local options=""
-        for app in "${installed[@]}"; do
-            options+="${app}
-"
-        done
-        options+="help"
-        local choice
-        choice="$(printf '%s' "$options" | rofi -dmenu -p 'QS Apps' -theme-str 'window {width: 25%;} listview {lines: 5;}')" || true
-
-        case "$choice" in
-            "config-screen")
-                if [ -t 0 ]; then
-                    exec "$cfg_bin" config
-                else
-                    local term
-                    term="$(find_terminal)" || true
-                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
-                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin" config
-                    elif [ -n "$term" ]; then
-                        exec "$term" -e "$cfg_bin" config
-                    else
-                        echo "error: no terminal emulator found to run config-screen." >&2
-                        exit 1
-                    fi
-                fi
-                ;;
-            "image-shelf")
-                if [ -t 0 ]; then
-                    exec "$HOME/.local/bin/devdots-image-shelf"
-                else
-                    local term
-                    term="$(find_terminal)" || true
-                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
-                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$HOME/.local/bin/devdots-image-shelf"
-                    elif [ -n "$term" ]; then
-                        exec "$term" -e "$HOME/.local/bin/devdots-image-shelf"
-                    else
-                        echo "error: no terminal emulator found to run image-shelf." >&2
-                        exit 1
-                    fi
-                fi
-                ;;
-            "shelf-tui")
-                if [ -t 0 ]; then
-                    exec "$HOME/.config/matugen/shelf-tui.sh"
-                else
-                    local term
-                    term="$(find_terminal)" || true
-                    if [ -n "$term" ]; then
-                        exec "$term" -e "$HOME/.config/matugen/shelf-tui.sh"
-                    else
-                        echo "error: no terminal emulator found to run shelf-tui." >&2
-                        exit 1
-                    fi
-                fi
-                ;;
-            help|"")
-                "$cfg_bin" --help
-                ;;
-        esac
+    if [ "$#" -gt 1 ]; then
+        launch_menu_app "${@:2}"
         return
     fi
-
-    # Read-based interactive menu (fallback when no rofi/terminal).
-    echo "Installed QS apps:"
-    local i=1
-    for app in "${installed[@]}"; do
-        echo "  $i) $app"
-        i=$((i + 1))
-    done
-    echo ""
-    echo -n "Select app (1-${#installed[@]}) or 'q' to quit: "
-    local sel
-    read -r sel
-    case "$sel" in
-        q|Q) exit 0 ;;
-    esac
-    if [[ "$sel" =~ ^[0-9]+$ ]] && [ "$sel" -ge 1 ] && [ "$sel" -le ${#installed[@]} ]; then
-        local app="${installed[$((sel - 1))]}"
-        if [ -t 0 ]; then
-            case "$app" in
-                config-screen) exec "$cfg_bin" config ;;
-                image-shelf) exec "$HOME/.local/bin/devdots-image-shelf" ;;
-                shelf-tui) exec "$HOME/.config/matugen/shelf-tui.sh" ;;
-            esac
-        else
-            local term
-            term="$(find_terminal)" || true
-            case "$app" in
-                config-screen)
-                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
-                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin" config
-                    elif [ -n "$term" ]; then
-                        exec "$term" -e "$cfg_bin" config
-                    else
-                        echo "error: no terminal emulator found." >&2
-                        exit 1
-                    fi
-                    ;;
-                image-shelf)
-                    if [ -n "$term" ] && [ "$term" = "kitty" ]; then
-                        exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$HOME/.local/bin/devdots-image-shelf"
-                    elif [ -n "$term" ]; then
-                        exec "$term" -e "$HOME/.local/bin/devdots-image-shelf"
-                    else
-                        echo "error: no terminal emulator found." >&2
-                        exit 1
-                    fi
-                    ;;
-                shelf-tui)
-                    if [ -n "$term" ]; then
-                        exec "$term" -e "$HOME/.config/matugen/shelf-tui.sh"
-                    else
-                        echo "error: no terminal emulator found." >&2
-                        exit 1
-                    fi
-                    ;;
-            esac
-        fi
-    else
-        echo "error: invalid selection" >&2
-        exit 1
+    if [ "${#installed[@]}" -eq 0 ]; then
+        echo "error: no QuickShelf apps installed. Run: devdots setup" >&2
+        return 1
     fi
+    if command -v rofi >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
+        choice="$(printf '%s\n' "${installed[@]}" | rofi -dmenu -p 'QS Apps' -theme-str 'window {width: 25%;} listview {lines: 5;}')" || return 0
+    elif [ -t 0 ]; then
+        PS3="Select app (or Ctrl+D to quit): "
+        select choice in "${installed[@]}"; do
+            [ -n "$choice" ] && break
+        done
+    else
+        local term
+        term="$(find_terminal)" || {
+            echo "error: no terminal emulator found to run the QuickShelf menu" >&2
+            return 1
+        }
+        exec "$term" -e "$HOME/.local/bin/devdots" menu
+    fi
+    [ -z "${choice:-}" ] || launch_menu_app "$choice"
 }
 
 cmd_shelf() {
-    # Launch the Image Shelf + App Shelf (QuickShelf TUI).
+    # Launch the QuickShelf Image Shelf.
     # When not attached to a terminal, open it in an available terminal emulator.
     local shelf_bin="$HOME/.local/bin/devdots-image-shelf"
 
-    # CLI subcommands: add / list / remove / select (no TTY needed, testable without GUI).
+    # Pass arguments through without opening a terminal.
     case "${2:-}" in
-        add|list|remove|select|--help|-h)
+        ?*)
             if [ -x "$shelf_bin" ]; then
                 exec "$shelf_bin" "${@:2}"
             else
@@ -347,6 +253,7 @@ case "${1:-}" in
     config)       cmd_config "$@" ;;
     menu)         cmd_menu "$@" ;;
     shelf)        cmd_shelf "$@" ;;
+    app-shelf)    cmd_app_shelf "$@" ;;
     ""|--help|-h) usage ;;
     *)            echo "Unknown command: $1" >&2; usage >&2; exit 1 ;;
 esac

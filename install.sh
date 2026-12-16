@@ -416,8 +416,6 @@ link_dotfiles() {
     link_config "$DOTFILES_DIR/environment.d/devdots.conf" "$CONFIG_DIR/environment.d/devdots.conf" "devdots"
     mkdir -p "$CONFIG_DIR/fish"
     link_config "$DOTFILES_DIR/fish/config.fish" "$CONFIG_DIR/fish/config.fish" "fish"
-    mkdir -p "$CONFIG_DIR/devdots/fish"
-    link_config "$DOTFILES_DIR/fish/devdots-banner.txt" "$CONFIG_DIR/devdots/fish/devdots-banner.txt" "devdots fish banner"
 
     # Ensure ~/.local/bin is in fish PATH
     if [ -f "$CONFIG_DIR/fish/config.fish" ]; then
@@ -428,7 +426,7 @@ link_dotfiles() {
     fi
     mkdir -p "$CONFIG_DIR/fastfetch"
     link_config "$DOTFILES_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc" "fastfetch"
-    link_config "$DOTFILES_DIR/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt" "devdots fastfetch banner"
+    link_config "$DOTFILES_DIR/fastfetch/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt" "devdots fastfetch banner"
 }
 
 fix_paths() {
@@ -775,12 +773,15 @@ cat > "$qs_bin" <<'QSEOF'
 #   export QS_MODE=config   # 'qs' opens config TUI by default
 #   export QS_MODE=shelf    # make 'qs' open image shelf by default
 
-MODE="${QS_MODE:-shelf}"
+mode="${1:-${QS_MODE:-shelf}}"
+if [ "$#" -gt 0 ]; then
+    shift
+fi
 
-case "${1:-$MODE}" in
+case "$mode" in
 	config|--config)
 		if [ -x "$HOME/.local/bin/devdots-config-screen" ]; then
-			exec "$HOME/.local/bin/devdots-config-screen"
+			exec "$HOME/.local/bin/devdots-config-screen" "$@"
 		else
 			echo "error: devdots-config-screen not installed. Run: dev setup" >&2
 			exit 1
@@ -788,7 +789,7 @@ case "${1:-$MODE}" in
 		;;
 	shelf|--shelf|toggle|--toggle|"")
 		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-			exec "$HOME/.local/bin/devdots-image-shelf"
+			exec "$HOME/.local/bin/devdots-image-shelf" "$@"
 		else
 			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
 			exit 1
@@ -796,19 +797,19 @@ case "${1:-$MODE}" in
 		;;
 	tui|--tui)
 		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-			exec "$HOME/.local/bin/devdots-image-shelf"
+			exec "$HOME/.local/bin/devdots-image-shelf" "$@"
 		else
 			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
 			exit 1
 		fi
 		;;
 	menu|--menu)
-		exec "$HOME/.local/bin/devdots" menu
+		exec "$HOME/.local/bin/devdots" menu "$@"
 		;;
 	help|--help|-h)
 		echo "Usage: qs [shelf|config|menu|tui|help]"
-		echo "  shelf   - Open Image Shelf (QuickShelf TUI) (default)"
-		echo "  config  - Open Configuration Screen (QuickShelf TUI)"
+		echo "  shelf   - Open Image Shelf or run shelf commands (see: qs shelf --help)"
+		echo "  config  - Open Configuration Screen or run config commands (see: qs config --help)"
 		echo "  menu    - Show installed QS app menu"
 		echo "  tui     - Same as shelf"
 		echo ""
@@ -819,7 +820,7 @@ case "${1:-$MODE}" in
 		;;
 	*)
 		if [ -x "$HOME/.local/bin/devdots-image-shelf" ]; then
-			exec "$HOME/.local/bin/devdots-image-shelf"
+			exec "$HOME/.local/bin/devdots-image-shelf" "$@"
 		else
 			echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
 			exit 1

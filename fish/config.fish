@@ -1,7 +1,13 @@
 if status is-interactive
     set -g fish_greeting
-    cat "$HOME/.config/devdots/fish/devdots-banner.txt" 2>/dev/null || true
-    fastfetch
+    if type -q fastfetch
+        set -l fastfetch_config "$__fish_config_dir/../fastfetch/config.jsonc"
+        if test -r "$fastfetch_config"
+            fastfetch --config "$fastfetch_config"
+        else
+            fastfetch
+        end
+    end
 end
 
 # Default applications exported as environment variables.
@@ -141,9 +147,9 @@ if test -f /etc/arch-release
                         end
                     case config
                         if type -q qs
-                            qs config
+                            qs config $argv[3..-1]
                         else if test -x "$HOME/.local/bin/qs"
-                            "$HOME/.local/bin/qs" config
+                            "$HOME/.local/bin/qs" config $argv[3..-1]
                         else
                             echo "qs container is not installed. Run 'dev setup'."
                         end

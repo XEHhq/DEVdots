@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+config_bin="$(realpath "${1:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"
+image_bin="$(realpath "${2:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"
+fixture="$(mktemp -d)"
+trap 'rm -rf "$fixture"' EXIT
+export HOME="$fixture/home"
+export XDG_CONFIG_HOME="$fixture/config"
+export XDG_DATA_HOME="$fixture/data"
+export XDG_DATA_DIRS="$fixture/system-data"
+export DEVDOTS_IMAGE_DIR="$fixture/pictures"
+export PATH="$HOME/.local/bin:$PATH"
+export SHELF_TEST_LOG="$fixture/actions"
+mkdir -p "$HOME/.local/bin" "$XDG_CONFIG_HOME/matugen" "$XDG_DATA_HOME/applications" "$DEVDOTS_IMAGE_DIR" "$HOME/Desktop"
+ln -s "$config_bin" "$HOME/.local/bin/devdots-config-screen"
+ln -s "$image_bin" "$HOME/.local/bin/devdots-image-shelf"
+ln -s "$repo/scripts/shelf-tui.sh" "$XDG_CONFIG_HOME/matugen/shelf-tui.sh"
+ln -s "$repo/scripts/devdots" "$HOME/.local/bin/devdots"
+
+for command in gtk-launch xdg-open; do
+    cat > "$HOME/.local/bin/$command" <<'STUB'
+#!/bin/sh
+printf '%s: %s\n' "${0##*/}" "$1" >> "$SHELF_TEST_LOG"
+STUB
+    chmod +x "$HOME/.local/bin/$command"
+done
+cat > "$HOME/.local/bin/xdg-user-dir" <<'STUB'
+#!/bin/sh
+printf '%s/Desktop\n' "$HOME"
+STUB
+cat > "$XDG_CONFIG_HOME/matugen/reload-theme.sh" <<'STUB'
+#!/bin/sh
+echo "theme reloaded" >> "$SHELF_TEST_LOG"
+STUB
+chmod +x "$HOME/.local/bin/xdg-user-dir" "$XDG_CONFIG_HOME/matugen/reload-theme.sh"
+
+[[ "$(devdots menu --list)" == $'config-screen\nimage-shelf\nshelf-tui' ]]
+[[ "$(devdots shelf list)" == 'shelf is empty' ]]
+[[ "$(devdots config get theme)" == catppuccin ]]
+devdots config themes | grep -Fxq nord
+devdots config theme nord
+devdots config set font '日本語 Font' editor vim terminal foot wallpaper '/an image.png'
+[[ "$(devdots menu config-screen get theme)" == nord ]]
+[[ "$(devdots config get font)" == '日本語 Font' ]]
+[[ "$(devdots config get terminal)" == foot ]]
+[[ "$(devdots config get editor)" == vim ]]
+[[ "$(devdots config get wallpaper)" == '/an image.png' ]]
+if devdots config set theme dracula invalid-key x; then
+    echo 'Invalid config batch succeeded' >&2
+    exit 1
+fi
+[[ "$(devdots config get theme)" == nord ]]
+devdots config set editor emacs &
+edit_pid=$!
+devdots config set terminal kitty &
+terminal_pid=$!
+wait "$edit_pid" "$terminal_pid"
+[[ "$(devdots config get terminal)" == kitty ]]
+[[ "$(devdots config get editor)" == emacs ]]
+
+make_image() {
+    base64 -d > "$1" <<'PNG'
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRfkAAAAASUVORK5CYII=
+PNG
+}
+a="$fixture/a image.PNG"
+b="$fixture/b.png"
+scanned="$DEVDOTS_IMAGE_DIR/auto.png"
+make_image "$a"
+make_image "$b"
+make_image "$scanned"
+devdots shelf add "$a" "$a" "$b"
+devdots shelf select 2
+devdots shelf move 2 0
+devdots shelf open
+grep -Fxq "xdg-open: $b" "$SHELF_TEST_LOG"
+devdots shelf inspect | python3 -c 'import json,sys; assert json.load(sys.stdin)["id"] == "b.png"'
+devdots shelf remove 1
+test -f "$scanned"
+devdots menu image-shelf list --json > "$fixture/shelf.json"
+python3 - "$fixture/shelf.json" "$b" "$a" <<'PY'
+import json, os, pathlib, sys, tomllib
+listed = json.loads(pathlib.Path(sys.argv[1]).read_text())
+state = pathlib.Path(os.environ["XDG_CONFIG_HOME"], "devdots", "shelf-images.toml")
+saved = tomllib.loads(state.read_text())
+assert listed["images"] == saved["images"] == sys.argv[2:]
+assert listed["selected"] == saved["selected"] == sys.argv[2]
+PY
+if devdots shelf select 100 || devdots shelf add "$fixture/missing.png"; then
+    echo 'Invalid shelf command succeeded' >&2
+    exit 1
+fi
+devdots shelf remove 0
+[[ "$(devdots shelf inspect | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" == 'a image.PNG' ]]
+
+touch "$XDG_DATA_HOME/applications/fake-editor.desktop" "$HOME/Desktop/a file.txt"
+[[ "$(devdots app-shelf apps)" == fake-editor.desktop ]]
+devdots app-shelf launch fake-editor.desktop
+devdots app-shelf quick-app fake-editor
+[[ "$(devdots app-shelf files)" == 'a file.txt' ]]
+devdots app-shelf open 'a file.txt'
+devdots menu shelf-tui reload-theme
+[[ $(grep -Fxc 'gtk-launch: fake-editor' "$SHELF_TEST_LOG") -eq 2 ]]
+grep -Fxq "xdg-open: $HOME/Desktop/a file.txt" "$SHELF_TEST_LOG"
+grep -Fxq 'theme reloaded' "$SHELF_TEST_LOG"
+
+echo 'QuickShelf CLI checks passed'

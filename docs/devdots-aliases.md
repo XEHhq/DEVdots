@@ -132,3 +132,26 @@ The Bash helper accepts the same subcommands as the fish one (`dev u`, `dev s`, 
 ## During Arch install
 
 The same helper and CLI work during installation. See the "Running During Arch Install" section of [installation.md](installation.md).
+
+## QuickShelf commands
+
+Run these commands in a terminal or a script. Run `devdots shelf`, `devdots config`, or `devdots app-shelf` without a subcommand to open the corresponding terminal UI.
+
+| Task | Command |
+| :--- | :--- |
+| List installed menus | `devdots menu --list` |
+| Add images | `devdots shelf add ~/Pictures/sample.png ~/Pictures/example.jpg` |
+| Read image paths and selection as JSON | `devdots shelf list --json` |
+| Select or inspect an image | `devdots shelf select 0` or `devdots shelf inspect [INDEX]` |
+| Reorder or remove entries | `devdots shelf move 1 0` or `devdots shelf remove 0` |
+| Open an image in its default viewer | `devdots shelf open [INDEX]` |
+| Read settings | `devdots config list` or `devdots config get theme` |
+| Save several settings together | `devdots config set font "JetBrainsMono Nerd Font" editor nano` |
+| List or choose a theme | `devdots config themes` or `devdots config theme nord` |
+| List or launch applications | `devdots app-shelf apps` or `devdots app-shelf launch org.example.App.desktop` |
+| List or open desktop files | `devdots app-shelf files` or `devdots app-shelf open "a file.txt"` |
+| Reload the desktop theme | `devdots app-shelf reload-theme` |
+
+Image indices start at zero. Removing a shelf entry leaves the image file on disk. Set `DEVDOTS_IMAGE_DIR` to use a different Pictures directory. The image shelf and configuration screen share their saved state with the CLI under `${XDG_CONFIG_HOME:-$HOME/.config}/devdots`. In the config screen, use Ctrl+S to save staged edits.
+
+The installed `qs shelf` and `qs config` wrappers accept the same subcommands. Use `devdots menu image-shelf list` to select a menu and run its command directly.

@@ -97,6 +97,23 @@ cat > "$FIXTURE/bin/fc-list" <<'EOF'
 echo 'JetBrainsMono Nerd Font 10:style=Regular'
 EOF
 chmod +x "$FIXTURE/bin/fc-list"
+# The installer can fetch optional app binaries in --skip-deps mode. Use a
+# local response to exercise install and dispatch independently of releases.
+cat > "$FIXTURE/bin/curl" <<'EOF'
+#!/bin/bash
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = -o ]; then
+        cat > "$2" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*"
+STUB
+        exit 0
+    fi
+    shift
+done
+exit 1
+EOF
+chmod +x "$FIXTURE/bin/curl"
 export HOME="$FIXTURE/home"
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache"
@@ -107,6 +124,10 @@ export PATH="$FIXTURE/bin:$PATH"
     fail "install.sh exited nonzero"
 }
 [ -L "$HOME/.config/hypr/keybinds.lua" ] || fail "hypr config not linked"
+[ "$(readlink "$XDG_CONFIG_HOME/fastfetch/devdots.txt")" = "$SANDBOX_REPO/fastfetch/devdots.txt" ] || fail "Fastfetch logo link is wrong"
+[ -r "$XDG_CONFIG_HOME/fastfetch/devdots.txt" ] || fail "Fastfetch logo is missing"
+[ "$("$HOME/.local/bin/qs" shelf list --json)" = "list --json" ] || fail "qs did not forward image shelf arguments"
+[ "$("$HOME/.local/bin/qs" config get theme)" = "get theme" ] || fail "qs did not forward config arguments"
 [ -L "$HOME/.config/matugen/theme-selector.sh" ] || fail "theme-selector.sh not linked into ~/.config/matugen"
 [ -L "$HOME/.local/bin/devdots" ] || fail "devdots CLI not linked"
 [ -f "$HOME/.config/devdots/devdots.bash" ] || fail "bash aliases not installed"
@@ -133,7 +154,7 @@ grep -qE 'fedora|debian_version|nixos' install.sh && fail "install.sh still refe
 pass "Arch-only installer"
 grep -q 'hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to OCR"
 grep -q 'hl.bind(SA .. " + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))' hypr/keybinds.lua || fail "SUPER+ALT+T not bound to theme selector"
-grep -q 'hl.bind(SA .. " + C", hl.dsp.exec_cmd("~/.local/bin/devdots config"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
+grep -q 'hl.bind(SA .. " + C", hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
 grep -q 'eink-ocr' hypr/keybinds.lua && fail "eink-ocr binding still present"
 pass "keybinds"
 

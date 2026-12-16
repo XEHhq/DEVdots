@@ -145,6 +145,7 @@ jobs:
       - run: cargo build --release --manifest-path apps/image-shelf/Cargo.toml
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
+      - run: bash tests/quickshelf-cli.sh apps/config-screen/target/release/config-screen apps/image-shelf/target/release/image-shelf
       - run: |
           echo "Tested DEVdots commit: ${{ github.sha }}"
           echo "Tested QuickShelf commit: $(cd quickShell && git rev-parse HEAD)"

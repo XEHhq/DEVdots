@@ -1,32 +1,32 @@
-//! DEVdots Configuration Screen — built entirely on QuickShelf.
-//!
-//! Demonstrates: containers, panels, inputs, buttons, lists, onClick /
-//! onKeyPress handlers, config editing, persistence, navigation, and a
-//! custom plugin — all without modifying QuickShelf core.
-//!
-//! CLI usage (no GUI required):
-//!   config-screen get <key>     Get a config value
-//!   config-screen set <key> <value>  Set a config value (persisted)
-//!   config-screen list          List all config values
-//!   config-screen               Launch the TUI (default)
+//! DEVdots configuration screen and its headless command interface.
 
 use quickshelf::{
-    components::{Button, Container, Input, List, Panel},
-    layout::BoxModel,
+    components::{Button, Input, List, Panel},
+    event::{KeyEventCode, MouseButton, MouseCodeEvent},
     state::AppState,
-    App, Component, ComponentId, Event, EventOutcome,
+    storage, App, Component, ComponentId, Event, EventOutcome,
 };
-use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
-use ratatui::widgets::Paragraph;
-use ratatui::Frame;
+use ratatui::{
+    layout::{Constraint, Direction, Layout, Position, Rect},
+    widgets::Paragraph,
+    Frame,
+};
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::io;
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
-/// User-editable configuration persisted to disk.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+const KEYS: [&str; 5] = ["theme", "font", "terminal", "editor", "wallpaper"];
+const THEMES: [&str; 7] = [
+    "catppuccin",
+    "tokyonight",
+    "nord",
+    "dracula",
+    "gruvbox",
+    "everforest",
+    "rose-pine",
+];
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
 struct UserConfig {
     theme: String,
     font: String,
@@ -39,216 +39,163 @@ impl UserConfig {
     fn path() -> PathBuf {
         dirs::config_dir()
             .unwrap_or_else(std::env::temp_dir)
-            .join("devdots")
-            .join("config-screen.toml")
+            .join("devdots/config-screen.toml")
     }
-    fn load() -> Self {
-        let p = Self::path();
-        if let Ok(c) = fs::read_to_string(&p) {
-            toml::from_str(&c).unwrap_or_default()
-        } else {
-            Self {
-                theme: "catppuccin".into(),
-                font: "JetBrainsMono Nerd Font".into(),
-                terminal: "kitty".into(),
-                editor: "nano".into(),
-                wallpaper: "".into(),
-            }
-        }
+
+    fn load() -> io::Result<Self> {
+        storage::load(&Self::path())
     }
-    fn save(&self) -> io::Result<()> {
-        let p = Self::path();
-        if let Some(parent) = p.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        fs::write(p, toml::to_string_pretty(self).unwrap())?;
-        Ok(())
+
+    fn values(&self) -> [&str; 5] {
+        [
+            &self.theme,
+            &self.font,
+            &self.terminal,
+            &self.editor,
+            &self.wallpaper,
+        ]
+    }
+
+    fn set(&mut self, index: usize, value: String) {
+        *[
+            &mut self.theme,
+            &mut self.font,
+            &mut self.terminal,
+            &mut self.editor,
+            &mut self.wallpaper,
+        ][index] = value;
     }
 }
 
-/// A config field: label + input bound to a UserConfig field.
-struct ConfigField {
-    id: ComponentId,
-    label: String,
-    input: Input,
-    #[expect(dead_code)]
-    get: fn(&UserConfig) -> String,
-    #[expect(dead_code)]
-    set: fn(&mut UserConfig, String),
-}
-
-impl ConfigField {
-    fn new(
-        id: impl Into<String>,
-        label: impl Into<String>,
-        cfg: &UserConfig,
-        get: fn(&UserConfig) -> String,
-        set: fn(&mut UserConfig, String),
-    ) -> Self {
-        let id: String = id.into();
-        let value = get(cfg);
-        let mut input = Input::new(id.clone()).placeholder("value");
-        input.value = value.to_string();
+impl Default for UserConfig {
+    fn default() -> Self {
         Self {
-            id: ComponentId::new(id),
-            label: label.into(),
-            input,
-            get,
-            set,
+            theme: "catppuccin".into(),
+            font: "JetBrainsMono Nerd Font".into(),
+            terminal: "kitty".into(),
+            editor: "nano".into(),
+            wallpaper: String::new(),
         }
     }
 }
 
-impl Component for ConfigField {
-    fn id(&self) -> ComponentId {
-        self.id.clone()
-    }
-    fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
-        let panel = Panel::new(format!("panel-{}", self.id.0))
-            .title(format!(" {} ", self.label))
-            .padding(1);
-        // render a labeled input inside a div
-        let _ = panel;
-        self.input.render(frame, area, state);
-    }
-    fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
-        self.input.handle_event(event, state)
-    }
-    fn wants_focus(&self) -> bool {
-        true
-    }
+#[derive(Clone, Copy)]
+enum View {
+    Main,
+    Fields,
+    Themes,
 }
 
-/// Main config-screen application.
 struct ConfigScreen {
-    cfg: UserConfig,
-    view: String,
-    fields: Vec<ConfigField>,
-    theme_list: List,
-    save_btn: Button,
-    back_btn: Button,
-    #[expect(dead_code)]
-    focus_idx: usize,
+    original: UserConfig,
+    view: View,
+    fields: Vec<Input>,
+    themes: List,
+    focus: usize,
 }
 
 impl ConfigScreen {
     fn new() -> io::Result<Self> {
-        let cfg = UserConfig::load();
-        let mut theme_list = List::new("themes").with_items(&[
-            "catppuccin",
-            "tokyonight",
-            "nord",
-            "dracula",
-            "gruvbox",
-            "everforest",
-            "rose-pine",
-        ]);
-        theme_list = theme_list.on_select(|state, _idx, label| {
-            state.set_message(format!("theme selected: {label}"));
-        });
-        let save_btn = Button::new("save", "Save").on_click(|state| {
-            state.set_message("Configuration saved.");
-        });
-        let back_btn = Button::new("back", "Back").on_click(|state| {
-            state.set_message("Returning to main menu.");
-        });
-        let mut this = Self {
-            cfg,
-            view: "main".into(),
-            fields: Vec::new(),
-            theme_list,
-            save_btn,
-            back_btn,
-            focus_idx: 0,
-        };
-        this.build_fields();
-        Ok(this)
+        let original = UserConfig::load()?;
+        let mut fields: Vec<_> = KEYS
+            .iter()
+            .zip(original.values())
+            .map(|(&key, value)| {
+                let mut field = Input::new(key).placeholder("value");
+                field.value = value.into();
+                field.cursor = value.len();
+                field
+            })
+            .collect();
+        fields[0].focused = true;
+        let mut themes = List::new("themes").with_items(&THEMES);
+        themes.focused = true;
+        themes.selected = THEMES
+            .iter()
+            .position(|&theme| theme == original.theme)
+            .unwrap_or(0);
+        Ok(Self {
+            original,
+            view: View::Main,
+            fields,
+            themes,
+            focus: 0,
+        })
     }
 
-    fn build_fields(&mut self) {
-        self.fields = vec![
-            ConfigField::new(
-                "theme",
-                "Theme",
-                &self.cfg,
-                |c| c.theme.clone(),
-                |c, v| c.theme = v,
-            ),
-            ConfigField::new(
-                "font",
-                "Font",
-                &self.cfg,
-                |c| c.font.clone(),
-                |c, v| c.font = v,
-            ),
-            ConfigField::new(
-                "terminal",
-                "Terminal",
-                &self.cfg,
-                |c| c.terminal.clone(),
-                |c, v| c.terminal = v,
-            ),
-            ConfigField::new(
-                "editor",
-                "Editor",
-                &self.cfg,
-                |c| c.editor.clone(),
-                |c, v| c.editor = v,
-            ),
-            ConfigField::new(
-                "wallpaper",
-                "Wallpaper",
-                &self.cfg,
-                |c| c.wallpaper.clone(),
-                |c, v| c.wallpaper = v,
-            ),
-        ];
+    fn focus(&mut self, index: usize) {
+        self.fields[self.focus].focused = false;
+        self.focus = index;
+        self.fields[index].focused = true;
     }
 
-    /// CLI: list all config values.
-    fn cli_list(&self) {
-        println!("theme:       {}", self.cfg.theme);
-        println!("font:        {}", self.cfg.font);
-        println!("terminal:    {}", self.cfg.terminal);
-        println!("editor:      {}", self.cfg.editor);
-        println!("wallpaper:   {}", self.cfg.wallpaper);
+    fn visible_fields(&self, area: Rect) -> (usize, usize) {
+        let count = usize::from((area.height / 4).max(1)).min(self.fields.len());
+        let start = self.focus.saturating_sub(count - 1);
+        (start, count)
     }
 
-    /// CLI: get a single config value.
-    fn cli_get(&self, key: &str) {
-        match key {
-            "theme" => println!("{}", self.cfg.theme),
-            "font" => println!("{}", self.cfg.font),
-            "terminal" => println!("{}", self.cfg.terminal),
-            "editor" => println!("{}", self.cfg.editor),
-            "wallpaper" => println!("{}", self.cfg.wallpaper),
-            other => {
-                eprintln!("error: unknown config key '{other}'");
-                eprintln!("valid keys: theme, font, terminal, editor, wallpaper");
-                std::process::exit(1);
-            }
+    fn save(&mut self) -> io::Result<()> {
+        let previous = self.original.values();
+        let changes = self
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|(index, field)| field.value != previous[*index])
+            .map(|(index, field)| (index, field.value.clone()));
+        self.original = save_changes(changes)?;
+        for (field, value) in self.fields.iter_mut().zip(self.original.values()) {
+            field.value = value.into();
+            field.cursor = value.len();
         }
+        Ok(())
     }
+}
 
-    /// CLI: set a config value and persist.
-    fn cli_set(&mut self, key: &str, value: &str) {
-        match key {
-            "theme" => self.cfg.theme = value.to_string(),
-            "font" => self.cfg.font = value.to_string(),
-            "terminal" => self.cfg.terminal = value.to_string(),
-            "editor" => self.cfg.editor = value.to_string(),
-            "wallpaper" => self.cfg.wallpaper = value.to_string(),
-            other => {
-                eprintln!("error: unknown config key '{other}'");
-                eprintln!("valid keys: theme, font, terminal, editor, wallpaper");
-                std::process::exit(1);
-            }
+fn save_changes(changes: impl IntoIterator<Item = (usize, String)>) -> io::Result<UserConfig> {
+    storage::update(&UserConfig::path(), |config: &mut UserConfig| {
+        for (index, value) in changes {
+            config.set(index, value);
         }
-        if let Err(e) = self.cfg.save() {
-            eprintln!("error: failed to save config: {e}");
-            std::process::exit(1);
-        }
-        println!("set {} = {}", key, value);
+        Ok(config.clone())
+    })
+}
+
+fn invalid(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message.into())
+}
+
+fn key_index(key: &str) -> io::Result<usize> {
+    KEYS.iter()
+        .position(|&candidate| candidate == key)
+        .ok_or_else(|| invalid(format!("unknown config key '{key}'")))
+}
+
+fn sections(area: Rect) -> std::rc::Rc<[Rect]> {
+    Layout::default()
+        .direction(Direction::Vertical)
+        .margin(1)
+        .constraints([Constraint::Min(0), Constraint::Length(1)])
+        .split(area)
+}
+
+fn rows(area: Rect, count: usize, height: u16) -> std::rc::Rc<[Rect]> {
+    let mut constraints = vec![Constraint::Length(height); count];
+    constraints.push(Constraint::Min(0));
+    Layout::default()
+        .direction(Direction::Vertical)
+        .constraints(constraints)
+        .split(area)
+}
+
+fn clicked(event: &Event) -> Option<Position> {
+    match event {
+        Event::Mouse(MouseCodeEvent::Press {
+            button: MouseButton::Left,
+            column,
+            row,
+        }) => Some(Position::new(*column, *row)),
+        _ => None,
     }
 }
 
@@ -256,188 +203,201 @@ impl Component for ConfigScreen {
     fn id(&self) -> ComponentId {
         ComponentId::new("config-screen")
     }
+
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
-        // Render a root container with title.
-        let root = Container::new("root")
-            .title(" DEVdots Configuration Screen ")
-            .padding(1);
-        root.render(frame, area, state);
-
-        // Inner content area (account for padding).
-        let inner = BoxModel::none().inner(area);
-        let content = Rect {
-            x: inner.x.saturating_add(1),
-            y: inner.y.saturating_add(1),
-            width: inner.width.saturating_sub(2),
-            height: inner.height.saturating_sub(2),
-        };
-
-        // Render the active view's components.
-        match self.view.as_str() {
-            "main" => {
-                // Save button on left, back button on right.
-                let half = content.width / 2;
-                let save_area = Rect {
-                    x: content.x,
-                    y: content.y + content.height / 2,
-                    width: half.saturating_sub(1),
-                    height: 3,
-                };
-                let back_area = Rect {
-                    x: content.x + half,
-                    y: content.y + content.height / 2,
-                    width: content.width.saturating_sub(half),
-                    height: 3,
-                };
-                self.save_btn.render(frame, save_area, state);
-                self.back_btn.render(frame, back_area, state);
-
-                // Instructions.
-                let instr = Paragraph::new("Press 1: Fields   2: Themes   3: Main   q: Quit")
-                    .style(Style::default().fg(Color::Rgb(139, 148, 158)));
-                let instr_area = Rect {
-                    x: content.x,
-                    y: content.y + 1,
-                    width: content.width,
-                    height: 1,
-                };
-                frame.render_widget(instr, instr_area);
+        Panel::new("config")
+            .title(" DEVdots Configuration ")
+            .render(frame, area, state);
+        let sections = sections(area);
+        let body = sections[0];
+        match self.view {
+            View::Main => {
+                for ((label, id), &area) in [
+                    ("Edit fields (1)", "fields"),
+                    ("Choose theme (2)", "themes"),
+                    ("Save (Ctrl+S)", "save"),
+                ]
+                .into_iter()
+                .zip(rows(body, 3, 3).iter())
+                {
+                    Button::new(id, label).render(frame, area, state);
+                }
             }
-            "fields" => {
-                let mut y = content.y;
-                for f in &self.fields {
-                    let h = 3;
-                    let field_area = Rect {
-                        x: content.x,
-                        y,
-                        width: content.width,
-                        height: h,
+            View::Fields => {
+                let (start, count) = self.visible_fields(body);
+                for ((&key, field), &area) in KEYS
+                    .iter()
+                    .zip(&self.fields)
+                    .skip(start)
+                    .take(count)
+                    .zip(rows(body, count, 4).iter())
+                {
+                    let line = Rect {
+                        height: area.height.min(1),
+                        ..area
                     };
-                    f.render(frame, field_area, state);
-                    y = y.saturating_add(h.saturating_add(1));
-                    if y >= content.y.saturating_add(content.height) {
-                        break;
-                    }
+                    frame.render_widget(Paragraph::new(key), line);
+                    let input_area = Rect {
+                        y: area.y.saturating_add(line.height),
+                        height: area.height.saturating_sub(line.height),
+                        ..area
+                    };
+                    field.render(frame, input_area, state);
                 }
             }
-            "themes" => {
-                self.theme_list.render(frame, content, state);
-            }
-            _ => {}
+            View::Themes => self.themes.render(frame, body, state),
         }
-        let _ = state;
+        let hint = match self.view {
+            View::Main => "1 Fields   2 Themes   Ctrl+S Save   q Quit",
+            View::Fields => "Tab / Shift+Tab Switch field   Ctrl+S Save   Esc Back",
+            View::Themes => "↑↓ Browse   Enter Choose   Ctrl+S Save   Esc Back",
+        };
+        let message = if state.message.is_empty() {
+            hint
+        } else {
+            &state.message
+        };
+        frame.render_widget(Paragraph::new(message), sections[1]);
     }
+
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
-        match self.view.as_str() {
-            "fields" => {
-                for f in &mut self.fields {
-                    if let EventOutcome::Consumed = f.handle_event(event, state) {
-                        return EventOutcome::Consumed;
+        let body = sections(state.dims)[0];
+        let click = clicked(event);
+        let key = match event {
+            Event::Key(key) => Some(key),
+            _ => None,
+        };
+        let code = key.map(|key| &key.code);
+        state.clear_message();
+        if key.is_some_and(|key| key.modifiers.ctrl && key.code == KeyEventCode::Char('s')) {
+            state.set_message(match self.save() {
+                Ok(()) => "Configuration saved".into(),
+                Err(error) => error.to_string(),
+            });
+            return EventOutcome::Consumed;
+        }
+        if code == Some(&KeyEventCode::Esc) {
+            self.view = View::Main;
+            return EventOutcome::Consumed;
+        }
+
+        match self.view {
+            View::Main => {
+                let row = click.and_then(|point| {
+                    rows(body, 3, 3)[..3]
+                        .iter()
+                        .position(|area| area.contains(point))
+                });
+                match (code, row) {
+                    (Some(KeyEventCode::Char('1')), _) | (_, Some(0)) => self.view = View::Fields,
+                    (Some(KeyEventCode::Char('2')), _) | (_, Some(1)) => self.view = View::Themes,
+                    (_, Some(2)) => {
+                        state.set_message(match self.save() {
+                            Ok(()) => "Configuration saved".into(),
+                            Err(error) => error.to_string(),
+                        });
+                    }
+                    (Some(KeyEventCode::Char('q')), _) => state.running = false,
+                    _ => return EventOutcome::Ignored,
+                }
+            }
+            View::Fields => {
+                let (start, count) = self.visible_fields(body);
+                if let Some(index) = click.and_then(|point| {
+                    rows(body, count, 4)[..count]
+                        .iter()
+                        .position(|area| area.contains(point))
+                }) {
+                    self.focus(start + index);
+                } else {
+                    match code {
+                        Some(KeyEventCode::Tab | KeyEventCode::Enter) => {
+                            self.focus((self.focus + 1) % KEYS.len())
+                        }
+                        Some(KeyEventCode::BackTab) => {
+                            self.focus((self.focus + KEYS.len() - 1) % KEYS.len())
+                        }
+                        _ if click.is_some() => return EventOutcome::Ignored,
+                        _ => return self.fields[self.focus].handle_event(event, state),
                     }
                 }
             }
-            "themes" => {
-                if let EventOutcome::Consumed = self.theme_list.handle_event(event, state) {
-                    return EventOutcome::Consumed;
+            View::Themes => {
+                let list = body.inner(ratatui::layout::Margin::new(1, 1));
+                let offset = self
+                    .themes
+                    .selected
+                    .saturating_sub(usize::from(list.height.saturating_sub(1)));
+                let index = click
+                    .filter(|point| list.contains(*point))
+                    .map(|point| offset + usize::from(point.y - list.y));
+                if let Some(index) = index.filter(|&index| index < THEMES.len()) {
+                    self.themes.selected = index;
+                } else if code != Some(&KeyEventCode::Enter) {
+                    if matches!(event, Event::Mouse(MouseCodeEvent::Press { .. })) {
+                        return EventOutcome::Ignored;
+                    }
+                    return self.themes.handle_event(event, state);
+                }
+                if let Some(theme) = self.themes.selected_item() {
+                    self.fields[0].value = theme.into();
+                    self.fields[0].cursor = theme.len();
+                    self.view = View::Main;
+                    state.set_message(format!("Selected {theme}. Ctrl+S to save."));
                 }
             }
-            _ => {}
         }
-        // Global keys
-        if let Event::Key(key) = event {
-            use quickshelf::event::KeyEventCode;
-            match key.code {
-                KeyEventCode::Char('q') => {
-                    state.set_message("quit".to_string());
-                    return EventOutcome::Consumed;
-                }
-                KeyEventCode::Char('1') => {
-                    self.view = "fields".into();
-                    self.build_fields();
-                    return EventOutcome::Consumed;
-                }
-                KeyEventCode::Char('2') => {
-                    self.view = "themes".into();
-                    return EventOutcome::Consumed;
-                }
-                KeyEventCode::Char('3') => {
-                    self.view = "main".into();
-                    return EventOutcome::Consumed;
-                }
-                _ => {}
-            }
-        }
-        EventOutcome::Ignored
+        EventOutcome::Consumed
     }
+
     fn wants_focus(&self) -> bool {
         true
     }
 }
 
-fn print_usage() {
-    println!("config-screen — DEVdots Configuration Screen on QuickShelf");
-    println!();
-    println!("Usage: config-screen <command> [args]");
-    println!();
-    println!("Commands:");
-    println!("  get <key>         Get a config value");
-    println!("  set <key> <value> Set a config value (persisted)");
-    println!("  list              List all config values");
-    println!("  (no args)         Launch the TUI");
-    println!();
-    println!("Valid keys: theme, font, terminal, editor, wallpaper");
-    println!("Config file: ~/.config/devdots/config-screen.toml");
-}
-
 fn run_cli(args: &[String]) -> io::Result<()> {
-    if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
-        print_usage();
-        return Ok(());
-    }
-
-    let mut screen = ConfigScreen::new()?;
-
-    match args[0].as_str() {
-        "list" => {
-            screen.cli_list();
+    match args {
+        [help] if matches!(help.as_str(), "-h" | "--help") => {
+            println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | themes | theme NAME]");
+            println!("Keys: {}", KEYS.join(", "));
         }
-        "get" => {
-            if args.len() < 2 {
-                eprintln!("error: get requires a key argument");
-                eprintln!("  usage: config-screen get <key>");
-                std::process::exit(1);
+        [command] if command == "list" => {
+            for (key, value) in KEYS.iter().zip(UserConfig::load()?.values()) {
+                println!("{key}: {value}");
             }
-            screen.cli_get(&args[1]);
         }
-        "set" => {
-            if args.len() < 3 {
-                eprintln!("error: set requires a key and value argument");
-                eprintln!("  usage: config-screen set <key> <value>");
-                std::process::exit(1);
-            }
-            screen.cli_set(&args[1], &args[2]);
+        [command, key] if command == "get" => {
+            println!("{}", UserConfig::load()?.values()[key_index(key)?]);
         }
-        other => {
-            eprintln!("error: unknown command '{other}'");
-            print_usage();
-            std::process::exit(1);
+        [command, pairs @ ..] if command == "set" && pairs.len() >= 2 && pairs.len() % 2 == 0 => {
+            let changes = pairs
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| Ok((key_index(&pair[0])?, pair[1].clone())))
+                .collect::<io::Result<Vec<_>>>()?;
+            save_changes(changes)?;
         }
+        [command] if command == "themes" => {
+            println!("{}", THEMES.join("\n"));
+        }
+        [command, theme] if command == "theme" && THEMES.contains(&theme.as_str()) => {
+            save_changes([(0, theme.clone())])?;
+        }
+        [command, theme] if command == "theme" => {
+            return Err(invalid(format!("unknown theme '{theme}'")))
+        }
+        _ => return Err(invalid("invalid arguments. Run config-screen --help")),
     }
-
     Ok(())
 }
 
 fn main() -> io::Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-
+    let args: Vec<_> = std::env::args().skip(1).collect();
     if !args.is_empty() {
-        // CLI mode: run the requested subcommand and exit.
         return run_cli(&args);
     }
-
-    // GUI mode: launch the TUI.
     let mut app = App::new()?;
-    let screen = ConfigScreen::new()?;
-    app.add_component(Box::new(screen));
+    app.add_component(Box::new(ConfigScreen::new()?));
     app.run()
 }
