@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+
+launcher="$(dirname "$(readlink -f "$0")")/devdots"
+mode="${1:-${QS_MODE:-shelf}}"
+if [ "$#" -gt 0 ]; then
+    shift
+fi
+case "$mode" in
+    config|--config) exec "$launcher" config "$@" ;;
+    shelf|--shelf|toggle|--toggle|tui|--tui) exec "$launcher" shelf "$@" ;;
+    app-shelf) exec "$launcher" app-shelf "$@" ;;
+    menu|--menu) exec "$launcher" menu "$@" ;;
+    help|--help|-h) printf '%s\n' 'Usage: qs [shelf|config|app-shelf|menu] [COMMAND]' ;;
+    *) printf 'Unknown QuickShelf mode: %s\n' "$mode" >&2; exit 2 ;;
+esac

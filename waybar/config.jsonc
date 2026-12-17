@@ -59,8 +59,8 @@
     "return-type": "json",
     "interval": 2,
     "tooltip": true,
-    "on-click": "~/.local/bin/quick-shelf --toggle",
-    "on-click-right": "~/.local/bin/quick-shelf --popup"
+    "on-click": "~/.local/bin/devdots shelf",
+    "on-click-right": "~/.local/bin/devdots menu"
   },
 
   "clock": {

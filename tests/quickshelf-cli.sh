@@ -18,6 +18,19 @@ ln -s "$config_bin" "$HOME/.local/bin/devdots-config-screen"
 ln -s "$image_bin" "$HOME/.local/bin/devdots-image-shelf"
 ln -s "$repo/scripts/shelf-tui.sh" "$XDG_CONFIG_HOME/matugen/shelf-tui.sh"
 ln -s "$repo/scripts/devdots" "$HOME/.local/bin/devdots"
+ln -s "$repo/scripts/qs" "$HOME/.local/bin/qs"
+cat > "$HOME/.local/bin/kitty" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$@" > "$SHELF_TEST_LOG.kitty"
+STUB
+chmod +x "$HOME/.local/bin/kitty"
+DISPLAY=:fixture devdots shelf
+grep -Fxq -- quick-shelf "$SHELF_TEST_LOG.kitty"
+grep -Fxq -- "$HOME/.local/bin/devdots-image-shelf" "$SHELF_TEST_LOG.kitty"
+WAYLAND_DISPLAY=fixture qs config
+grep -Fxq -- devdots-config "$SHELF_TEST_LOG.kitty"
+grep -Fxq -- "$HOME/.local/bin/devdots-config-screen" "$SHELF_TEST_LOG.kitty"
+[[ "$(DISPLAY=:fixture qs config get theme)" == catppuccin ]]
 
 for command in gtk-launch xdg-open; do
     cat > "$HOME/.local/bin/$command" <<'STUB'

@@ -97,21 +97,31 @@ cat > "$FIXTURE/bin/fc-list" <<'EOF'
 echo 'JetBrainsMono Nerd Font 10:style=Regular'
 EOF
 chmod +x "$FIXTURE/bin/fc-list"
-# The installer can fetch optional app binaries in --skip-deps mode. Use a
-# local response to exercise install and dispatch independently of releases.
-cat > "$FIXTURE/bin/curl" <<'EOF'
-#!/bin/bash
-while [ "$#" -gt 0 ]; do
-    if [ "$1" = -o ]; then
-        cat > "$2" <<'STUB'
+# Simulate a published revision and its two checked binaries.
+git -C "$SANDBOX_REPO" init -q
+git -C "$SANDBOX_REPO" -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
+export TEST_APP_TAG="devdots-apps-$(git -C "$SANDBOX_REPO" rev-parse HEAD)"
+export TEST_APP_ASSET="$FIXTURE/app"
+cat > "$TEST_APP_ASSET" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*"
 STUB
-        exit 0
-    fi
+cat > "$FIXTURE/bin/curl" <<'EOF'
+#!/bin/bash
+url=
+output=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        https://*) url="$1" ;;
+        -o) output="$2"; shift ;;
+    esac
     shift
 done
-exit 1
+case "$url" in
+    *"/releases/download/$TEST_APP_TAG/"*.sha256) sha256sum "$TEST_APP_ASSET" > "$output" ;;
+    *"/releases/download/$TEST_APP_TAG/"*) cp "$TEST_APP_ASSET" "$output" ;;
+    *) exit 1 ;;
+esac
 EOF
 chmod +x "$FIXTURE/bin/curl"
 export HOME="$FIXTURE/home"
@@ -126,6 +136,7 @@ export PATH="$FIXTURE/bin:$PATH"
 [ -L "$HOME/.config/hypr/keybinds.lua" ] || fail "hypr config not linked"
 [ "$(readlink "$XDG_CONFIG_HOME/fastfetch/devdots.txt")" = "$SANDBOX_REPO/fastfetch/devdots.txt" ] || fail "Fastfetch logo link is wrong"
 [ -r "$XDG_CONFIG_HOME/fastfetch/devdots.txt" ] || fail "Fastfetch logo is missing"
+[ -r "$XDG_CONFIG_HOME/fastfetch/devdots.png" ] || fail "Fastfetch Kitty logo is missing"
 [ "$("$HOME/.local/bin/qs" shelf list --json)" = "list --json" ] || fail "qs did not forward image shelf arguments"
 [ "$("$HOME/.local/bin/qs" config get theme)" = "get theme" ] || fail "qs did not forward config arguments"
 [ -L "$HOME/.config/matugen/theme-selector.sh" ] || fail "theme-selector.sh not linked into ~/.config/matugen"

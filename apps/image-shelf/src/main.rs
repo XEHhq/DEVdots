@@ -1,9 +1,9 @@
 //! DEVdots Image Shelf and its headless command interface.
 
 use quickshelf::{
-    components::{Image, List, Panel},
+    components::{List, Panel},
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
-    image::{ImageItem, ImageManager},
+    image::ImageItem,
     state::AppState,
     storage, App, Component, ComponentId, Event, EventOutcome,
 };
@@ -214,6 +214,8 @@ fn open_image(path: &Path) -> io::Result<()> {
 struct ImageShelf {
     shelf: Shelf,
     list: List,
+    kitty: bool,
+    preview: Option<(PathBuf, Rect)>,
 }
 
 impl ImageShelf {
@@ -221,6 +223,9 @@ impl ImageShelf {
         let mut screen = Self {
             shelf: Shelf::load()?,
             list: List::new("images"),
+            kitty: std::env::var_os("KITTY_WINDOW_ID").is_some()
+                && std::env::var_os("TMUX").is_none(),
+            preview: None,
         };
         screen.refresh_list();
         Ok(screen)
@@ -307,6 +312,101 @@ fn sections(area: Rect) -> (Rect, Rect, Rect) {
     (columns[0], columns[1], rows[1])
 }
 
+fn dropped_path(text: &str) -> io::Result<PathBuf> {
+    let path = Path::new(text);
+    if path.exists() {
+        return Ok(path.to_owned());
+    }
+    if let Some(uri) = text.strip_prefix("file://") {
+        let uri = uri
+            .strip_prefix("localhost/")
+            .map_or(uri.to_owned(), |p| format!("/{p}"));
+        if !uri.starts_with('/') {
+            return Err(invalid("only local file URLs can be added"));
+        }
+        let mut bytes = uri.bytes();
+        let mut decoded = Vec::with_capacity(uri.len());
+        while let Some(byte) = bytes.next() {
+            if byte == b'%' {
+                let high = bytes.next().and_then(|b| char::from(b).to_digit(16));
+                let low = bytes.next().and_then(|b| char::from(b).to_digit(16));
+                match high.zip(low) {
+                    Some((high, low)) => decoded.push((high * 16 + low) as u8),
+                    None => return Err(invalid("invalid file URL escape")),
+                }
+            } else {
+                decoded.push(byte);
+            }
+        }
+        return String::from_utf8(decoded)
+            .map(PathBuf::from)
+            .map_err(io::Error::other);
+    }
+    let mut chars = text.chars().peekable();
+    let mut unquoted = String::new();
+    let mut quote = None;
+    while let Some(ch) = chars.next() {
+        match (quote, ch) {
+            (Some(delimiter), ch) if delimiter == ch => quote = None,
+            (None, '\'' | '"') => quote = Some(ch),
+            (None | Some('"'), '\\') if chars.peek().is_some() => {
+                unquoted.extend(chars.next());
+            }
+            _ => unquoted.push(ch),
+        }
+    }
+    Ok(unquoted.into())
+}
+
+fn kitty_preview(preview: Option<&(PathBuf, Rect)>) -> io::Result<()> {
+    let mut command = Command::new("kitten");
+    command.arg("icat");
+    let mut args = vec![
+        "--clear".to_owned(),
+        "--stdin=no".to_owned(),
+        "--transfer-mode=stream".to_owned(),
+    ];
+    if let Some((path, area)) = preview {
+        args.push(format!(
+            "--place={}x{}@{}x{}",
+            area.width, area.height, area.x, area.y
+        ));
+        args.push(path.to_string_lossy().into_owned());
+    }
+    let run = |command: &mut Command| {
+        command
+            .args(&args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+    };
+    let status = match run(&mut command) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            run(Command::new("kitty").args(["+kitten", "icat"]))?
+        }
+        result => result?,
+    };
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other("Kitty could not display this image"))
+    }
+}
+
+fn preview_area(area: Rect) -> (Rect, Rect) {
+    let (_, preview, _) = sections(area);
+    let inner = preview.inner(ratatui::layout::Margin::new(1, 1));
+    let height = inner.height.min(1);
+    (
+        Rect { height, ..inner },
+        Rect {
+            y: inner.y.saturating_add(height),
+            height: inner.height.saturating_sub(height),
+            ..inner
+        },
+    )
+}
+
 impl Component for ImageShelf {
     fn id(&self) -> ComponentId {
         ComponentId::new("image-shelf")
@@ -321,24 +421,19 @@ impl Component for ImageShelf {
         Panel::new("preview")
             .title(" Preview ")
             .render(frame, preview, state);
+        let (caption, content) = preview_area(area);
         if let Some(path) = &self.shelf.selected {
-            let inner = preview.inner(ratatui::layout::Margin::new(1, 1));
-            let caption = Rect {
-                height: inner.height.min(1),
-                ..inner
-            };
+            frame.render_widget(Paragraph::new(path.display().to_string()), caption);
+            if !self.kitty {
+                frame.render_widget(
+                    Paragraph::new("Press Enter to open the selected image."),
+                    content,
+                );
+            }
+        } else {
             frame.render_widget(
-                Paragraph::new(format!("{} · {:?}", path.display(), ImageManager::detect())),
-                caption,
-            );
-            Image::new(path.clone()).render(
-                frame,
-                Rect {
-                    y: inner.y.saturating_add(caption.height),
-                    height: inner.height.saturating_sub(caption.height),
-                    ..inner
-                },
-                state,
+                Paragraph::new("Drag an image here or paste its path."),
+                content,
             );
         }
         let text = if state.message.is_empty() {
@@ -349,11 +444,34 @@ impl Component for ImageShelf {
         frame.render_widget(Paragraph::new(text), status);
     }
 
+    fn after_render(&mut self, area: Rect, state: &mut AppState) {
+        if !self.kitty {
+            return;
+        }
+        let (_, area) = preview_area(area);
+        let preview = self
+            .shelf
+            .selected
+            .as_ref()
+            .filter(|path| path.is_file() && area.width > 0 && area.height > 0)
+            .map(|path| (path.clone(), area));
+        if preview != self.preview {
+            if let Err(error) = kitty_preview(preview.as_ref()) {
+                state.set_message(format!("{error}. Press Enter to open the image."));
+            }
+            self.preview = preview;
+        }
+    }
+
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
         let outcome = match event {
             Event::Paste(text) => self.update(|shelf| {
-                for path in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
-                    shelf.add(Path::new(path))?;
+                for line in text
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                {
+                    shelf.add(&dropped_path(line)?)?;
                 }
                 Ok(())
             }),

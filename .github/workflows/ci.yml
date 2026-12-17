@@ -146,10 +146,50 @@ jobs:
       - run: cargo test --manifest-path apps/config-screen/Cargo.toml
       - run: cargo test --manifest-path apps/image-shelf/Cargo.toml
       - run: bash tests/quickshelf-cli.sh apps/config-screen/target/release/config-screen apps/image-shelf/target/release/image-shelf
+      - run: python3 tests/quickshelf-tui.py apps/config-screen/target/release/config-screen apps/image-shelf/target/release/image-shelf
+      - name: Package the tested app binaries
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        run: |
+          mkdir -p app-release
+          for app in config-screen image-shelf; do
+            install -m 755 "apps/$app/target/release/$app" "app-release/devdots-$app-x86_64-unknown-linux-gnu"
+          done
+          cd app-release
+          for asset in devdots-*; do
+            sha256sum "$asset" > "$asset.sha256"
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        with:
+          name: devdots-tested-apps
+          path: app-release/
+          if-no-files-found: error
       - run: |
           echo "Tested DEVdots commit: ${{ github.sha }}"
           echo "Tested QuickShelf commit: $(cd quickShell && git rev-parse HEAD)"
           echo "Commit pair: ${{ github.sha }}+$(cd quickShell && git rev-parse --short HEAD)"
+
+  publish-apps:
+    name: Publish app binaries for the tested revision
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: [cross-repo-quickshelf, security-scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: devdots-tested-apps
+          path: app-release
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: devdots-apps-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: DEVdots QuickShelf apps (${{ github.sha }})
+          prerelease: true
+          make_latest: false
+          files: app-release/*
+          fail_on_unmatched_files: true
 
   report:
     name: Test report

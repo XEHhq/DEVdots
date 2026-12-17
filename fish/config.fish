@@ -2,8 +2,13 @@ if status is-interactive
     set -g fish_greeting
     if type -q fastfetch
         set -l fastfetch_config "$__fish_config_dir/../fastfetch/config.jsonc"
+        set -l fastfetch_logo (path resolve "$__fish_config_dir/../fastfetch/devdots.png")
         if test -r "$fastfetch_config"
-            fastfetch --config "$fastfetch_config"
+            if set -q KITTY_WINDOW_ID[1]; and not set -q TMUX[1]; and test -t 1; and test -r "$fastfetch_logo"
+                fastfetch --config "$fastfetch_config" --pipe false --logo "$fastfetch_logo" --logo-type kitty-direct --logo-width 20 --logo-height 10
+            else
+                fastfetch --config "$fastfetch_config"
+            end
         else
             fastfetch
         end
@@ -137,14 +142,8 @@ if test -f /etc/arch-release
                         else
                             echo "quick-shelf is not installed. Run 'dev shelf fetch'."
                         end
-                    case toggle ''
-                        if type -q quick-shelf
-                            quick-shelf --toggle
-                        else if test -x "$HOME/.local/bin/quick-shelf"
-                            "$HOME/.local/bin/quick-shelf" --toggle
-                        else
-                            echo "quick-shelf is not installed. Run 'dev shelf fetch'."
-                        end
+                    case toggle tui
+                        "$HOME/.local/bin/devdots" shelf $argv[3..-1]
                     case config
                         if type -q qs
                             qs config $argv[3..-1]
@@ -338,7 +337,6 @@ if test -f /etc/arch-release
     alias dev-shelf-toggle='dev shelf toggle'
     alias dev-shelf-ratio='dev shelf ratio'
     alias dev-shelf-view='dev shelf view'
-    alias qs='qs'
 
     # DEVdots CLI shortcuts
     alias devdots-setup='devdots setup'

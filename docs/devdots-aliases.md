@@ -135,7 +135,7 @@ The same helper and CLI work during installation. See the "Running During Arch I
 
 ## QuickShelf commands
 
-Run these commands in a terminal or a script. Run `devdots shelf`, `devdots config`, or `devdots app-shelf` without a subcommand to open the corresponding terminal UI.
+Run these commands in a terminal or a script. Run `devdots shelf`, `devdots config`, or `devdots app-shelf` without a subcommand to open the corresponding UI in a Kitty window on the desktop. Append `--inline` to open it in the current terminal.
 
 | Task | Command |
 | :--- | :--- |

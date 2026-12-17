@@ -5,11 +5,8 @@ set -euo pipefail
 
 resolve_repo_dir() {
     local src
-    if command -v readlink > /dev/null; then
-        src="${BASH_SOURCE[0]}"
-        src="$(readlink -f "$src")"
-    fi
-    cd "$(dirname "$src")" && pwd
+    src="$(readlink -f "${BASH_SOURCE[0]}")"
+    cd "$(dirname "$src")/.." && pwd
 }
 
 REPO_DIR="$(resolve_repo_dir)"
@@ -26,9 +23,9 @@ Commands:
   version               Print the checked-out commit and branch
   theme                 Open the Rofi theme selector (SUPER+ALT+T)
   config [COMMAND]      Open Configuration Screen or run a headless command.
-                        See: devdots config --help
+                        See: devdots config --help. Use --inline for the current terminal.
   shelf [COMMAND]       Open Image Shelf or run a headless command.
-                        See: devdots shelf --help
+                        See: devdots shelf --help. Use --inline for the current terminal.
   app-shelf [COMMAND]   Open App Shelf or run a headless command.
                         See: devdots app-shelf --help
   menu [--list|APP]     Show the installed QuickShelf apps or select one by name.
@@ -63,73 +60,49 @@ find_terminal() {
     return 1
 }
 
-cmd_config() {
-    # Launch the QuickShelf-based Configuration Screen app.
-    # When not attached to a terminal (e.g. launched from a Hyprland keybind),
-    # open it in an available terminal emulator so the TUI has a TTY to run in.
-    local cfg_bin="$HOME/.local/bin/devdots-config-screen"
-
-    # Pass arguments through without opening a terminal.
-    case "${2:-}" in
-        ?*)
-            if [ -x "$cfg_bin" ]; then
-                exec "$cfg_bin" "${@:2}"
-            else
-                echo "error: devdots-config-screen not installed." >&2
-                echo "  Run: dev setup   (installs devdots-config-screen from xehhq/DEVdots)" >&2
-                echo "  Or build: cargo build --release --manifest-path apps/config-screen/Cargo.toml" >&2
-                echo "  Then: cp apps/config-screen/target/release/config-screen ~/.local/bin/devdots-config-screen" >&2
-                exit 1
-            fi
-            ;;
-    esac
-
-    if [ -x "$cfg_bin" ]; then
-        if [ ! -t 0 ]; then
-            local term
-            term="$(find_terminal)" || true
-            if [ -n "$term" ] && [ "$term" = "kitty" ]; then
-                exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$cfg_bin"
-            elif [ -n "$term" ]; then
-                exec "$term" -e "$cfg_bin"
-            else
-                echo "error: no terminal emulator found to run config TUI." >&2
-                echo "  Install kitty, alacritty, or another terminal emulator." >&2
-                exit 1
-            fi
-        else
-            exec "$cfg_bin"
-        fi
+# Open installed apps in their own window on the desktop. Script commands
+# always run directly and keep stdout available to the caller.
+launch_app() {
+    local app="$1" window_class="$2" term
+    shift 2
+    if [ ! -x "$app" ]; then
+        echo "error: ${app##*/} is missing. Run devdots update." >&2
+        return 1
     fi
-
-    echo "error: devdots-config-screen not installed." >&2
-    echo "  Run: dev setup   (installs devdots-config-screen from xehhq/DEVdots)" >&2
-    echo "  Or build: cargo build --release --manifest-path apps/config-screen/Cargo.toml" >&2
-    echo "  Then: cp apps/config-screen/target/release/config-screen ~/.local/bin/devdots-config-screen" >&2
-    exit 1
+    if [ "${1:-}" = --inline ]; then
+        shift
+        exec "$app" "$@"
+    fi
+    if [ "$#" -gt 0 ]; then
+        exec "$app" "$@"
+    fi
+    if [ -n "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
+        term="$(find_terminal)" || {
+            echo "error: no terminal emulator found. Install Kitty or run with --inline." >&2
+            return 1
+        }
+        if [ "$term" = kitty ]; then
+            exec kitty --class "$window_class" -o remember_window_size=no                 -o initial_window_width=96c -o initial_window_height=30c "$app"
+        fi
+        exec "$term" -e "$app"
+    fi
+    if [ -t 0 ] && [ -t 1 ]; then
+        exec "$app"
+    fi
+    echo "error: no graphical session or interactive terminal for ${app##*/}" >&2
+    return 1
 }
 
+cmd_config() {
+    launch_app "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" devdots-config "${@:2}"
+}
 
 app_shelf_path() {
     printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/matugen/shelf-tui.sh"
 }
 
 cmd_app_shelf() {
-    local app
-    app="$(app_shelf_path)"
-    if [ ! -x "$app" ]; then
-        echo "error: App Shelf not installed. Run: devdots setup" >&2
-        return 1
-    fi
-    if [ "$#" -gt 1 ] || [ -t 0 ]; then
-        exec "$app" "${@:2}"
-    fi
-    local term
-    term="$(find_terminal)" || {
-        echo "error: no terminal emulator found to run App Shelf" >&2
-        return 1
-    }
-    exec "$term" -e "$app"
+    launch_app "$(app_shelf_path)" quick-shelf "${@:2}"
 }
 
 launch_menu_app() {
@@ -143,8 +116,8 @@ launch_menu_app() {
 
 cmd_menu() {
     local installed=() choice
-    [ -x "$HOME/.local/bin/devdots-config-screen" ] && installed+=("config-screen")
-    [ -x "$HOME/.local/bin/devdots-image-shelf" ] && installed+=("image-shelf")
+    [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" ] && installed+=("config-screen")
+    [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-image-shelf" ] && installed+=("image-shelf")
     [ -x "$(app_shelf_path)" ] && installed+=("shelf-tui")
     if [ "${2:-}" = --list ]; then
         [ "${#installed[@]}" -eq 0 ] || printf '%s\n' "${installed[@]}"
@@ -171,59 +144,18 @@ cmd_menu() {
             echo "error: no terminal emulator found to run the QuickShelf menu" >&2
             return 1
         }
-        exec "$term" -e "$HOME/.local/bin/devdots" menu
+        exec "$term" -e "$REPO_DIR/scripts/devdots" menu
     fi
     [ -z "${choice:-}" ] || launch_menu_app "$choice"
 }
 
 cmd_shelf() {
-    # Launch the QuickShelf Image Shelf.
-    # When not attached to a terminal, open it in an available terminal emulator.
-    local shelf_bin="$HOME/.local/bin/devdots-image-shelf"
-
-    # Pass arguments through without opening a terminal.
-    case "${2:-}" in
-        ?*)
-            if [ -x "$shelf_bin" ]; then
-                exec "$shelf_bin" "${@:2}"
-            else
-                echo "error: devdots-image-shelf not installed." >&2
-                echo "  Run: dev setup   (installs devdots-image-shelf from xehhq/DEVdots)" >&2
-                echo "  Or build: cargo build --release --manifest-path apps/image-shelf/Cargo.toml" >&2
-                echo "  Then: cp apps/image-shelf/target/release/image-shelf ~/.local/bin/devdots-image-shelf" >&2
-                exit 1
-            fi
-            ;;
-    esac
-    if [ -x "$shelf_bin" ]; then
-        if [ ! -t 0 ]; then
-            local term
-            term="$(find_terminal)" || true
-            if [ -n "$term" ] && [ "$term" = "kitty" ]; then
-                exec kitty --class devdots-config -o initial_window_width=80 -o initial_window_height=25 "$shelf_bin"
-            elif [ -n "$term" ]; then
-                exec "$term" -e "$shelf_bin"
-            else
-                echo "error: no terminal emulator found to run shelf TUI." >&2
-                echo "  Install kitty, alacritty, or another terminal emulator." >&2
-                exit 1
-            fi
-        else
-            exec "$shelf_bin"
-        fi
-    else
-        echo "error: devdots-image-shelf not installed. Run: dev setup" >&2
-        echo "  Or build: cargo build --release --manifest-path apps/image-shelf/Cargo.toml" >&2
-        exit 1
-    fi
+    launch_app "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-image-shelf" quick-shelf "${@:2}"
 }
-
-
-
 
 cmd_update() {
     shift || true
-    git -C "$REPO_DIR" pull --ff-only || true
+    git -C "$REPO_DIR" pull --ff-only
     exec "$REPO_DIR/install.sh" --skip-deps "$@"
 }
 
