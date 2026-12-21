@@ -1,11 +1,11 @@
 # DEVdots aliases and pacman helper (Arch Linux only).
 # Sourced from ~/.bashrc via the managed block added by install.sh.
 
-# devdots CLI: setup, update, doctor, version, theme
+# devdots CLI: setup, update, doctor, version, wallpaper
 alias devdots-setup='devdots setup'
 alias devdots-update='devdots update'
 alias devdots-doctor='devdots doctor'
-alias devdots-theme='devdots theme'
+alias devdots-wallpaper='devdots wallpaper'
 alias devdots-version='devdots version'
 
 # DEVdots system management and pacman helper, mirrors the fish `dev` function.
@@ -40,9 +40,9 @@ dev() {
         echo ""
         echo "Theme & Matugen Cache:"
         echo "  cache clear      Clear all matugen/theme caches & thumbs"
-        echo "  theme regen      Regenerate theme from current wallpaper"
-        echo "  theme reload     Reload UI components (waybar, hypr, etc.)"
-        echo "  theme precache   Pre-generate color schemes for all wallpapers"
+        echo "  palette regen      Regenerate colors from current wallpaper"
+        echo "  palette reload     Reload UI components (waybar, hypr, etc.)"
+        echo "  palette precache   Pre-generate color schemes for all wallpapers"
         echo ""
         echo "Setup & Update:"
         echo "  setup            Install DEVdots (devdots setup)"
@@ -110,19 +110,19 @@ dev() {
                 *) echo "Usage: dev cache clear" ;;
             esac
             ;;
-        theme)
+        palette)
             case "${1:-}" in
                 regen)
                     if [ -f ~/.cache/current_wallpaper.png ]; then
                         matugen image ~/.cache/current_wallpaper.png --config ~/.config/matugen/config.toml && ~/.config/matugen/reload-theme.sh
-                        echo "Regenerated theme from current wallpaper."
+                        echo "Regenerated colors from current wallpaper."
                     else
                         echo "No current wallpaper found at ~/.cache/current_wallpaper.png"
                     fi
                     ;;
                 reload) ~/.config/matugen/reload-theme.sh ;;
                 precache) ~/.config/matugen/cache-wallpapers.sh ;;
-                *) echo "Usage: dev theme [regen | reload | precache]" ;;
+                *) echo "Usage: dev palette [regen | reload | precache]" ;;
             esac
             ;;
         *)

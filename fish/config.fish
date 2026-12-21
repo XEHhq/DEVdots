@@ -69,9 +69,9 @@ if test -f /etc/arch-release
             echo ""
             echo "Theme & Matugen Cache:"
             echo "  cache clear      Clear all matugen/theme caches & thumbs"
-            echo "  theme regen      Regenerate theme from current wallpaper"
-            echo "  theme reload     Reload UI components (waybar, hypr, etc.)"
-            echo "  theme precache   Pre-generate color schemes for all wallpapers"
+            echo "  palette regen      Regenerate colors from current wallpaper"
+            echo "  palette reload     Reload UI components (waybar, hypr, etc.)"
+            echo "  palette precache   Pre-generate color schemes for all wallpapers"
             echo ""
             echo "Font & UI Management:"
             echo "  font switch      Switch font (dev font switch [paper|jetbrains])"
@@ -205,7 +205,7 @@ if test -f /etc/arch-release
                     case '*'
                         echo "Usage: dev cache clear"
                 end
-            case theme
+            case palette
                 set -l subcmd $argv[2]
                 switch "$subcmd"
                     case regen
@@ -214,7 +214,7 @@ if test -f /etc/arch-release
                             if test -f "$HOME/.config/matugen/reload-theme.sh"
                                 "$HOME/.config/matugen/reload-theme.sh"
                             end
-                            echo "Regenerated theme from current wallpaper."
+                            echo "Regenerated colors from current wallpaper."
                         else
                             echo "No current wallpaper found at ~/.cache/current_wallpaper.png"
                         end
@@ -231,7 +231,7 @@ if test -f /etc/arch-release
                             echo "Cache script not found at ~/.config/matugen/cache-wallpapers.sh"
                         end
                     case '*'
-                        echo "Usage: dev theme [regen | reload | precache]"
+                        echo "Usage: dev palette [regen | reload | precache]"
                 end
             case u update
                 sudo pacman -Syu $args
@@ -342,7 +342,7 @@ if test -f /etc/arch-release
     alias devdots-setup='devdots setup'
     alias devdots-update='devdots update'
     alias devdots-doctor='devdots doctor'
-    alias devdots-theme='devdots theme'
+    alias devdots-wallpaper='devdots wallpaper'
     alias devdots-version='devdots version'
     alias dev-shelf-config='dev shelf config'
 end

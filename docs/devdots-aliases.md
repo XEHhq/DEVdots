@@ -56,9 +56,9 @@ Auto-detects whether `paru` or `yay` is installed on your system.
 
 | Command | Description |
 | :--- | :--- |
-| `dev theme regen` | Regenerate Material You (M3) color scheme from the active wallpaper |
-| `dev theme reload` | Reload UI components (Waybar, Hyprland borders, SwayNC, Kitty) |
-| `dev theme precache` | Pre-generate and cache color schemes for all wallpapers in background |
+| `dev palette regen` | Regenerate Material You (M3) color scheme from the active wallpaper |
+| `dev palette reload` | Reload UI components (Waybar, Hyprland borders, SwayNC, Kitty) |
+| `dev palette precache` | Pre-generate and cache color schemes for all wallpapers in background |
 | `dev cache clear` | Clear matugen generated color palettes, wallpaper thumbnails, and cache |
 | `dev cache status` | View disk usage and entry count of theme caches and thumbnails |
 
@@ -117,7 +117,7 @@ The `dev` helper exposes the same actions for convenience:
 | `dev update-dots` | `devdots update` |
 | `dev doctor` | `devdots doctor` |
 
-Standalone aliases in both shells: `devdots-setup`, `devdots-update`, `devdots-doctor`, `devdots-theme`, `devdots-version`.
+Standalone aliases in both shells: `devdots-setup`, `devdots-update`, `devdots-doctor`, `devdots-wallpaper`, `devdots-version`.
 
 ## Bash
 
@@ -127,7 +127,7 @@ Standalone aliases in both shells: `devdots-setup`, `devdots-update`, `devdots-d
 [ -f ~/.config/devdots/devdots.bash ] && . ~/.config/devdots/devdots.bash
 ```
 
-The Bash helper accepts the same subcommands as the fish one (`dev u`, `dev s`, `dev i`, `dev r`, `dev q`, `dev l`, `dev c`, `dev orphans`, `dev aur`, `dev au`, `dev as`, `dev ai`, `dev sys`, `dev top`, `dev log`, `dev services`, `dev setup`, `dev update-dots`, `dev doctor`, `dev cache clear`, `dev theme regen|reload|precache`).
+The Bash helper accepts the same subcommands as the fish one (`dev u`, `dev s`, `dev i`, `dev r`, `dev q`, `dev l`, `dev c`, `dev orphans`, `dev aur`, `dev au`, `dev as`, `dev ai`, `dev sys`, `dev top`, `dev log`, `dev services`, `dev setup`, `dev update-dots`, `dev doctor`, `dev cache clear`, `dev palette regen|reload|precache`).
 
 ## During Arch install
 
