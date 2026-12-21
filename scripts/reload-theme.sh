@@ -36,43 +36,26 @@ if command -v hyprctl &>/dev/null && [ -f "$CONFIG_DIR/hypr/colors.lua" ]; then
     echo "   Hyprland border colors updated"
 fi
 
-# --- Chromium BrowserThemeColor Enterprise Policy Sync ---
-chromium_theme=""
-if [ -f "$CONFIG_DIR/matugen/chromium-theme.json" ]; then
-    chromium_theme="$CONFIG_DIR/matugen/chromium-theme.json"
-elif [ -f "$CONFIG_DIR/wallust/chromium-theme.json" ]; then
-    chromium_theme="$CONFIG_DIR/wallust/chromium-theme.json"
-fi
+# Publish the wallpaper accent to all supported Chromium policy locations.
+if [ -r "$CONFIG_DIR/matugen/chromium-theme.json" ]; then
+    color=$(python3 - "$CONFIG_DIR/matugen/chromium-theme.json" <<'BROWSER_COLOR'
+import json
+import re
+import sys
 
-if [ -n "$chromium_theme" ]; then
-    DEFAULTS_FILE="$CONFIG_DIR/hypr/defaults.lua"
-    browser="brave-origin"
-    if [ -f "$DEFAULTS_FILE" ]; then
-        _v=$(sed -n 's/^BROWSER\s*=\s*"\(.*\)"/\1/p' "$DEFAULTS_FILE" | head -1)
-        [ -n "$_v" ] && browser="$_v"
-    fi
-    unset _v
-
-    target_dirs=()
-    case "$browser" in
-        *brave*)    target_dirs=("/etc/brave/policies/managed") ;;
-        *chrome*)   target_dirs=("/etc/opt/chrome/policies/managed") ;;
-        *chromium*) target_dirs=("/etc/chromium/policies/managed") ;;
-        *edge*)     target_dirs=("/etc/opt/edge/policies/managed") ;;
-        *vivaldi*)  target_dirs=("/etc/vivaldi/policies/managed") ;;
-        *thorium*)  target_dirs=("/etc/thorium/policies/managed") ;;
-        *)          target_dirs=("/etc/brave/policies/managed" "/etc/opt/chrome/policies/managed" "/etc/chromium/policies/managed") ;;
-    esac
-
-    for target_dir in "${target_dirs[@]}"; do
-        mkdir -p "$target_dir" 2>/dev/null || true
-        if cp "$chromium_theme" "$target_dir/color.json" 2>/dev/null; then
-            echo "   Chromium policy theme updated ($target_dir/color.json)"
-        elif command -v sudo &>/dev/null && sudo -n true 2>/dev/null; then
-            sudo cp "$chromium_theme" "$target_dir/color.json" 2>/dev/null || true
-            echo "   Chromium policy theme updated via sudo ($target_dir/color.json)"
+with open(sys.argv[1], encoding="utf-8") as stream:
+    color = json.load(stream).get("BrowserThemeColor", "")
+if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+    print(color)
+BROWSER_COLOR
+    )
+    if [ -n "$color" ]; then
+        if sudo -n /usr/local/bin/devdots-browser-color "$color"; then
+            echo "   Chromium browser colors updated"
+        else
+            echo "   Could not sync Chromium browser colors. Re-run devdots setup." >&2
         fi
-    done
+    fi
 fi
 
 # --- Quick Shelf: reload the generated TUI palette ---

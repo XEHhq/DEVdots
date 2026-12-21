@@ -46,7 +46,6 @@ I keep it tuned for **low-end hardware** without sacrificing usability. The full
 ## Features
 
 - **Full-stack auto-theming:** One wallpaper change propagates to 20+ components via matugen M3 color extraction (waybar, kitty, rofi, swaync, wlogout, cava, Hyprland borders, Qt/KDE, GTK, and browser CSS).
-- **Theme selector:** `SUPER + ALT + T` opens a Rofi menu of named themes. Every theme ships three wallpapers under `~/Pictures/Wallpapers/<theme>/`, and each wallpaper regenerates the full color scheme with matugen.
 - **Event-driven cache daemon:** inotify-based background pre-generation keeps wallpaper switching fast.
 - **Live wallpaper support:** Static images with animated transitions (`awww`) and video wallpapers (`mpvpaper`) use automatic palette extraction.
 - **26 templates:** Every themed component, including launcher, power, wallpaper-grid themes, and eight SVG icons, uses a template.
@@ -54,7 +53,7 @@ I keep it tuned for **low-end hardware** without sacrificing usability. The full
 - **Waybar with 16 modules:** Workspace display, CPU animation, media, Quick Shelf, recording indicator, brightness, power profiles, notifications, and system TUIs.
 - **Screen recording:** wf-recorder supports full-screen and region recording with audio and organized output directories.
 - **Screenshots with clipboard:** Fullscreen and selection screenshots both save and copy to the clipboard.
-- **Fish shell and fastfetch:** The shell stays quiet and fastfetch shows the custom DEVdots logo on startup.
+- **Fish shell and Fastfetch:** Kitty shows a square pixel-art DEVdots logo. Other terminals use the text logo.
 - **Safe theme switching:** Every matugen run creates a backup and restores the previous theme if generation fails.
 - **Wallpaper cache daemon:** inotify watches wallpaper directories and pre-generates palettes.
 - **Config TUI:** `devdots config` opens Quick Shelf (mouse + keyboard) in config mode to edit wallpaper fill/fit, animations/speed, UI opacity, and more. Settings follow dynamic theming and ship as a prebuilt binary from GitHub Releases (never built on your device).
@@ -91,7 +90,6 @@ See the **[Getting Started guide](docs/getting-started.md)** for a full walkthro
 | `SUPER + R` | Toggle screen recording |
 | `SUPER + SHIFT + W` | Wallpaper picker |
 | `SUPER + SHIFT + T` | Text select from image (OCR) |
-| `SUPER + ALT + T` | Theme selector (all components re-color) |
 | `SUPER + ALT + C` | Config TUI (wallpaper fill/fit, animations/speed) |
 | `SUPER + N` | Toggle notifications |
 | `SUPER + P` | Power menu |
@@ -148,7 +146,7 @@ Full reference: **[docs/keybindings.md](docs/keybindings.md)**
 └── scripts/           # 10 utility scripts
 ```
 
-Themes live in `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen`; the installer also seeds the monokai family, `catppuccin-mocha`, `matcha`, `dracula` and `nord`. Add your own theme by creating a directory with three wallpapers; it appears in the `SUPER + ALT + T` menu automatically.
+Browse images under `~/Pictures/Wallpapers/` with `devdots wallpaper` or `SUPER + SHIFT + W`. Each wallpaper supplies the desktop palette and browser accent.
 
 ## Performance
 
@@ -167,13 +165,13 @@ Optimization strategies are documented in **[Performance](docs/performance.md)**
 ## Theming Pipeline
 
 ```
-Theme / wallpaper image
+Wallpaper image
     ↓ matugen (Material 3 palette extraction)
 Material 3 & base16 color schemes
     ↓ 26 templates
 Config files for every component (20+ files)
     ↓ reload-theme.sh
-All apps pick up new colors instantly
+Desktop components and supported Chromium browsers receive the palette
 ```
 
 ## Quick Shelf (qs) Integration

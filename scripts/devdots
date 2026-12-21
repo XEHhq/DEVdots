@@ -21,7 +21,7 @@ Commands:
   update                git pull --ff-only, then re-apply with --skip-deps
   doctor                Check tools, symlinks, and repo state; nonzero exit on failures
   version               Print the checked-out commit and branch
-  theme                 Open the Rofi theme selector (SUPER+ALT+T)
+  wallpaper [PATH]      Pick a wallpaper and regenerate desktop colors (SUPER+SHIFT+W)
   config [COMMAND]      Open Configuration Screen or run a headless command.
                         See: devdots config --help. Use --inline for the current terminal.
   shelf [COMMAND]       Open Image Shelf or run a headless command.
@@ -181,7 +181,7 @@ case "${1:-}" in
     update)       shift; cmd_update "$@" ;;
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
-    theme)        exec "$REPO_DIR/scripts/theme-selector.sh" ;;
+    wallpaper)    shift; exec "$REPO_DIR/scripts/wallpaper-select.sh" "$@" ;;
     config)       cmd_config "$@" ;;
     menu)         cmd_menu "$@" ;;
     shelf)        cmd_shelf "$@" ;;

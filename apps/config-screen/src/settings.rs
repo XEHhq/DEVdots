@@ -7,8 +7,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub const KEYS: [&str; 27] = [
-    "theme",
+pub const KEYS: [&str; 26] = [
     "font",
     "terminal",
     "editor",
@@ -37,7 +36,6 @@ pub const KEYS: [&str; 27] = [
     "natural_scroll",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
-    "catppuccin",
     "JetBrainsMono Nerd Font",
     "kitty",
     "nano",
@@ -183,7 +181,7 @@ impl UserConfig {
         match fs::read_to_string(directory.join("settings.env")) {
             Ok(text) => values.extend(text.lines().filter_map(|line| {
                 let (key, value) = line.split_once('=')?;
-                key.starts_with("DEVDOTS_")
+                (key.starts_with("DEVDOTS_") && key != "DEVDOTS_THEME")
                     .then(|| (key.into(), value.into()))
             })),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -218,7 +216,7 @@ impl UserConfig {
 
     fn validate_bindings(&self) -> io::Result<()> {
         let mut bindings = BTreeSet::new();
-        for value in &self.values()[14..=18] {
+        for value in &self.values()[13..=17] {
             let mut parts: Vec<_> = value
                 .split('+')
                 .map(|part| part.trim().to_ascii_lowercase())
@@ -313,25 +311,25 @@ pub fn apply_wallpaper(config: &UserConfig) -> io::Result<()> {
     }
     let values = config.values();
     let fallback = dirs::cache_dir().map(|path| path.join("current_wallpaper.png"));
-    let path = if values[4].is_empty() {
+    let path = if values[3].is_empty() {
         fallback
             .as_deref()
             .and_then(Path::to_str)
             .filter(|path| Path::new(path).is_file())
     } else {
-        Some(values[4])
+        Some(values[3])
     };
     let Some(path) = path else { return Ok(()) };
     if !Path::new(path).is_file() {
         return Err(invalid("Wallpaper file does not exist"));
     }
-    let resize = match values[7] {
+    let resize = match values[6] {
         "fit" => "fit",
         "stretch" => "stretch",
         "center" => "no",
         _ => "crop",
     };
-    let position = match values[22] {
+    let position = match values[21] {
         "top-left" => "0,1",
         "top" => "0.5,1",
         "top-right" => "1,1",
@@ -349,9 +347,9 @@ pub fn apply_wallpaper(config: &UserConfig) -> io::Result<()> {
             "--resize",
             resize,
             "--transition-type",
-            values[8],
+            values[7],
             "--transition-duration",
-            values[9],
+            values[8],
             "--transition-pos",
             position,
             "--",
@@ -376,8 +374,8 @@ impl Preview {
         if !in_hyprland() {
             return Ok(());
         }
-        if matches!(index, 4 | 7..=9 | 22) {
-            let path = baseline.values()[4];
+        if matches!(index, 3 | 6..=8 | 21) {
+            let path = baseline.values()[3];
             let restorable = if path.is_empty() {
                 dirs::cache_dir().is_some_and(|p| p.join("current_wallpaper.png").is_file())
             } else {
@@ -390,7 +388,7 @@ impl Preview {
             }
             apply_wallpaper(draft)?;
             self.wallpaper = true;
-        } else if matches!(index, 2 | 5 | 6 | 10..=21 | 23..=26) {
+        } else if matches!(index, 1 | 4 | 5 | 9..=20 | 22..=25) {
             draft.validate_bindings()?;
             if self.environment.is_none() {
                 let runtime = std::env::var_os("XDG_RUNTIME_DIR")
@@ -442,26 +440,26 @@ mod tests {
         let mut config = UserConfig {
             values: BTreeMap::new(),
         };
-        config.set(14, "ALT + SUPER + C".into());
+        config.set(13, "ALT + SUPER + C".into());
         assert!(config.validate_bindings().is_err());
-        config.set(14, "ALT + SUPER + F12".into());
+        config.set(13, "ALT + SUPER + F12".into());
         assert!(config.validate_bindings().is_ok());
     }
 
     #[test]
     fn rejects_invalid_numbers_controls_and_shell_syntax() {
         for (index, value) in [
-            (2, "kitty; other"),
-            (5, "firefox"),
-            (9, "NaN"),
-            (14, "SUPER + SUPER + T"),
-            (23, "1.5"),
-            (4, "image.png\nDEVDOTS_ANIMATIONS=0"),
+            (1, "kitty; other"),
+            (4, "firefox"),
+            (8, "NaN"),
+            (13, "SUPER + SUPER + T"),
+            (22, "1.5"),
+            (3, "image.png\nDEVDOTS_ANIMATIONS=0"),
         ] {
             assert!(validate(index, value).is_err(), "{value:?}");
         }
-        assert!(validate(5, "org.mozilla.firefox.desktop").is_ok());
-        assert!(validate(14, "SUPER + SHIFT + F12").is_ok());
-        assert!(validate(4, "/tmp/a wallpaper=1.png").is_ok());
+        assert!(validate(4, "org.mozilla.firefox.desktop").is_ok());
+        assert!(validate(13, "SUPER + SHIFT + F12").is_ok());
+        assert!(validate(3, "/tmp/a wallpaper=1.png").is_ok());
     }
 }

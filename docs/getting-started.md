@@ -42,19 +42,11 @@ After running the installer, log out of your current Hyprland session and log ba
 - Awww daemon (animated wallpapers)
 - Your last wallpaper
 
-### 2. Pick a Theme and Wallpaper
+### 2. Pick a wallpaper
 
-Press `SUPER + SHIFT + T` to open the theme selector. Themes are directories under
-`~/Pictures/Wallpapers/<theme>/`, with three wallpapers per theme. The installer seeds the
-default `matugen` theme and ready-made palettes: the monokai family,
-`catppuccin-mocha`, `matcha`, `dracula` and `nord`. Picking a wallpaper
-regenerates the full color scheme automatically.
-
-Press `SUPER + SHIFT + W` to open the wallpaper picker for all wallpapers, or run:
-
-```bash
-~/.config/matugen/wallpaper-select.sh
-```
+Press `SUPER + SHIFT + W` to browse wallpapers, or run `devdots wallpaper`.
+Pass a file path to apply it directly. Matugen generates the desktop palette
+and the Chromium browser accent from the selected wallpaper.
 
 Select an image - the theme generates automatically and all components update.
 
@@ -73,7 +65,6 @@ Essential shortcuts:
 | `Print` | Fullscreen screenshot |
 | `SUPER + N` | Toggle notifications |
 | `SUPER + SHIFT + W` | Wallpaper picker |
-| `SUPER + SHIFT + T` | Theme selector |
 
 Full list: [Keybindings](keybindings.md)
 

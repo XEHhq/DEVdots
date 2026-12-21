@@ -75,12 +75,10 @@ def main(config, shelf):
             # Click the second tab and edit the second field with Tab.
             (b"\x1b[<0;26;2M", b"Defaultbrowser"),
             (b"\t\x7f\x7f\x7f\x7fmicro", b"micro"),
-            # F3 switches to Themes without interrupting unsaved edits.
-            (b"\x1bOR", b"tokyonight"),
-            (b"j\r", b"Ctrl+Stosave."),
+            # F3 switches to Wallpaper without interrupting unsaved edits.
+            (b"\x1bOR", b"Wallpaperpath"),
             (b"\x13\x1b", None),
         ])
-        assert subprocess.check_output([config, "get", "theme"], env=env) == b"tokyonight\n"
         assert subprocess.check_output([config, "get", "editor"], env=env) == b"micro\n"
 
         settings = root / "config/devdots/settings.env"
@@ -102,7 +100,7 @@ def main(config, shelf):
         )
         run_tui(config, preview_env, [
             (b"", b"Font"),
-            (b"\x1b[15~", b"Workspacestyle"),
+            (b"\x1bOS", b"Workspacestyle"),
             (b"\x1b[C", b"Unsavedchanges"),
             (b"\x1a\x1b[C\x1b", b"discard"),
             (b"\x1b", None),

@@ -166,31 +166,7 @@ setup_wallpapers() {
         cp -n "$f" "$WALL_DIR/" 2>/dev/null || true
     done
 
-    # Seed default themes with three matching wallpapers each. Replace any
-    # set later by dropping your own images into $WALL_DIR/<theme>/; the
-    # theme menu picks up directories automatically.
-    seed_theme() {
-        local theme="$1" src="$2"; shift 2
-        mkdir -p "$WALL_DIR/$theme"
-        for f in "$@"; do
-            [ -f "$DOTFILES_DIR/Wallpapers/$src/$f" ] \
-                && cp -n "$DOTFILES_DIR/Wallpapers/$src/$f" "$WALL_DIR/$theme/" 2>/dev/null || true
-        done
-    }
-    seed_theme matugen . leaves25.png leaves11-dark.png leaves-dark.png
-    seed_theme monokai monokai monokai-dusk.png monokai-ember.png monokai-pulse.png
-    seed_theme monokai-pro monokai-pro \
-        monokai-pro-dusk.png monokai-pro-ember.png monokai-pro-pulse.png
-    seed_theme monokai-remastered monokai-remastered \
-        monokai-remastered-dusk.png monokai-remastered-ember.png monokai-remastered-pulse.png
-    seed_theme monokai-dimmed monokai-dimmed \
-        monokai-dimmed-dusk.png monokai-dimmed-ember.png monokai-dimmed-pulse.png
-    seed_theme catppuccin-mocha catppuccin-mocha \
-        catppuccin-mocha-dusk.png catppuccin-mocha-ember.png catppuccin-mocha-pulse.png
-    seed_theme matcha matcha matcha-dusk.png matcha-ember.png matcha-pulse.png
-    seed_theme dracula dracula dracula-dusk.png dracula-ember.png dracula-pulse.png
-    seed_theme nord nord nord-dusk.png nord-ember.png nord-pulse.png
-    ok "Wallpapers ready: $WALL_DIR/"
+
 }
 
 setup_bash_aliases() {
@@ -277,7 +253,10 @@ install_scripts() {
     local scripts_dir="$CONFIG_DIR/matugen"
     mkdir -p "$scripts_dir/templates"
 
-    for s in reload-theme.sh wallpaper-select.sh theme-selector.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
+    if [[ "$(readlink "$CONFIG_DIR/matugen/theme-selector.sh")" == "$DOTFILES_DIR/scripts/theme-selector.sh" ]]; then
+        rm -- "$CONFIG_DIR/matugen/theme-selector.sh"
+    fi
+    for s in reload-theme.sh wallpaper-select.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 
@@ -457,14 +436,19 @@ add_keybind() {
 generate_initial_theme() {
     command -v matugen &>/dev/null || { warn "matugen not installed - skipping theme generation"; return; }
 
-    local initial_wall=""
-    local img
-    for img in $(find "$WALL_DIR" -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) | sort); do
+    local initial_wall="" img
+    if [ -r "$CACHE_DIR/current_wallpaper.txt" ]; then
+        IFS= read -r img < "$CACHE_DIR/current_wallpaper.txt"
+        if [ -f "$img" ] && [ -r "$CONFIG_DIR/matugen/chromium-theme.json" ]; then
+            return
+        fi
+    fi
+    while IFS= read -r -d '' img; do
         if timeout 20 matugen image "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
             initial_wall="$img"
             break
         fi
-    done
+    done < <(find "$WALL_DIR" -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) -print0 | sort -z)
 
     [ -n "$initial_wall" ] || { warn "No suitable wallpaper found - skipping theme generation"; return; }
 
@@ -862,20 +846,28 @@ if command -v gsettings &>/dev/null; then
     gsettings set org.gnome.desktop.interface color-scheme prefer-dark 2>/dev/null || true
 fi
 
-# Prepare Chromium policy directories for BrowserThemeColor enterprise policy
-log "Setting up Chromium browser theme policy directories..."
-for policy_dir in /etc/brave/policies/managed \
-                 /etc/opt/chrome/policies/managed \
-                 /etc/chromium/policies/managed \
-                 /etc/opt/edge/policies/managed \
-                 /etc/vivaldi/policies/managed \
-                 /etc/thorium/policies/managed; do
-    sudo mkdir -p "$policy_dir" 2>/dev/null || true
-    sudo chmod 777 "$policy_dir" 2>/dev/null || true
-done
-rm -f "$HOME/.local/share/applications/brave-browser.desktop" \
-      "$HOME/.local/share/applications/chromium.desktop" \
-      "$HOME/.local/share/applications/google-chrome.desktop" 2>/dev/null || true
+# Grant wallpaper reloads access to the color-only helper. The helper never
+# accepts a file path or arbitrary policy JSON.
+setup_browser_colors() {
+    local account rule
+    account=$(id -un)
+    if [[ ! "$account" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ || "$account" == root ]]; then
+        warn "Cannot configure browser color updates for account $account"
+        return
+    fi
+    rule=$(mktemp) || return
+    printf '%s ALL=(root) NOPASSWD: /usr/local/bin/devdots-browser-color *\n' "$account" > "$rule"
+    if sudo visudo -cf "$rule" >/dev/null &&
+       sudo install -o root -g root -m 0755 "$DOTFILES_DIR/scripts/devdots-browser-color" /usr/local/bin/devdots-browser-color &&
+       sudo install -o root -g root -m 0440 "$rule" "/etc/sudoers.d/devdots-browser-color-$account"; then
+        "$CONFIG_DIR/matugen/reload-theme.sh"
+    else
+        warn "Could not configure automatic Chromium browser colors"
+    fi
+    rm -f "$rule"
+}
+
+setup_browser_colors
 
 # Restart xdg-desktop-portal-hyprland to prevent CPU loop (known 1.4.x issue)
 if systemctl --user is-active xdg-desktop-portal-hyprland &>/dev/null; then
@@ -915,11 +907,9 @@ echo -e "${GREEN}╚════════════════════
 echo ""
 echo -e "  ${YELLOW}Usage:${NC}"
 echo "    SUPER+SHIFT+W    - Open wallpaper picker"
-echo "    SUPER+SHIFT+T    - Open theme selector"
 echo ""
 echo -e "  ${YELLOW}Or run manually:${NC}"
 echo "    ~/.config/matugen/wallpaper-select.sh"
-echo "    ~/.config/matugen/theme-selector.sh"
 echo ""
 echo -e "  ${YELLOW}CLI:${NC}"
 echo "    devdots update    Pull and re-apply DEVdots"
@@ -927,8 +917,7 @@ echo "    devdots doctor    Check the installation"
 echo ""
 echo -e "  ${YELLOW}Notes:${NC}"
 echo "    • Add wallpapers to $WALL_DIR/"
-echo "    • Theme wallpapers live in $WALL_DIR/<theme>/ (default theme: matugen)"
 echo "    • Add live wallpapers (.mp4/.webm/.gif) to $WALL_DIR/live/"
-echo "    • To manually generate theme: matugen image <wallpaper>"
+echo "    • Apply a wallpaper and its palette: devdots wallpaper <path>"
 echo "    • Install mpvpaper for live wallpaper support"
 echo ""

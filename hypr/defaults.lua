@@ -13,5 +13,5 @@ local browser = app("BROWSER", "")
 if browser:match("%.desktop$") then
     BROWSER = "gtk-launch " .. browser
 else
-    BROWSER = app("BROWSER", "brave-origin") .. " --force-dark-mode"
+    BROWSER = app("BROWSER", "brave-origin")
 end

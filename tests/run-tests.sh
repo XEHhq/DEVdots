@@ -1,7 +1,7 @@
 #!/bin/bash
 # DEVdots repo test suite. Runs on any Linux with bash and python3.
 # Exercises the install path in a sandboxed HOME with stubbed system
-# commands, the theme selector menus, and repo hygiene guards.
+# commands, wallpaper and browser color checks, and repo hygiene guards.
 
 set -euo pipefail
 
@@ -58,28 +58,12 @@ print('validated matugen/config.toml')
 PY
 pass "TOML"
 
-echo "== theme selector fixture =="
+echo "== wallpaper and browser colors =="
 FIXTURE="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE"' EXIT
-mkdir -p "$FIXTURE/Wallpapers/matugen" "$FIXTURE/Wallpapers/nord" "$FIXTURE/Wallpapers/live"
-python3 - <<PY
-import pathlib
-seed = {
-    "matugen": ["a.png", "b.png", "c.png"],
-    "nord": ["x.png", "y.png"],
-}
-for theme, names in seed.items():
-    for name in names:
-        pathlib.Path("$FIXTURE/Wallpapers", theme, name).write_bytes(b"\x89PNG\r\n\x1a\n")
-PY
-WALLPAPER_DIR="$FIXTURE/Wallpapers" XDG_CACHE_HOME="$FIXTURE/cache" bash scripts/theme-selector.sh --list-themes > "$FIXTURE/themes.out"
-grep -qx "matugen" "$FIXTURE/themes.out" || fail "theme list missing matugen"
-grep -qx "nord" "$FIXTURE/themes.out" || fail "theme list missing nord"
-! grep -qx "live" "$FIXTURE/themes.out" || fail "live dir listed as a theme"
-[ "$(wc -l < "$FIXTURE/themes.out")" -eq 2 ] || fail "theme list should have exactly 2 entries"
-WALLPAPER_DIR="$FIXTURE/Wallpapers" XDG_CACHE_HOME="$FIXTURE/cache" bash scripts/theme-selector.sh --list-wallpapers matugen > "$FIXTURE/wp.out"
-[ "$(wc -l < "$FIXTURE/wp.out")" -eq 3 ] || fail "matugen theme should list 3 wallpapers"
-pass "theme selector menus"
+bash scripts/wallpaper-select.sh --help | grep -Fq 'devdots wallpaper'
+python3 -B tests/browser-colors.py
+pass "wallpaper and browser colors"
 
 echo "== sandboxed install =="
 SANDBOX_REPO="$FIXTURE/checkout"
@@ -138,19 +122,14 @@ export PATH="$FIXTURE/bin:$PATH"
 [ -r "$XDG_CONFIG_HOME/fastfetch/devdots.txt" ] || fail "Fastfetch logo is missing"
 [ -r "$XDG_CONFIG_HOME/fastfetch/devdots.png" ] || fail "Fastfetch Kitty logo is missing"
 [ "$("$HOME/.local/bin/qs" shelf list --json)" = "list --json" ] || fail "qs did not forward image shelf arguments"
-[ "$("$HOME/.local/bin/qs" config get theme)" = "get theme" ] || fail "qs did not forward config arguments"
-[ -L "$HOME/.config/matugen/theme-selector.sh" ] || fail "theme-selector.sh not linked into ~/.config/matugen"
+[ "$("$HOME/.local/bin/qs" config get editor)" = "get editor" ] || fail "qs did not forward config arguments"
+[ ! -L "$HOME/.config/matugen/theme-selector.sh" ] || fail "obsolete theme selector installed"
+[ -r "$HOME/Pictures/Wallpapers/nord-dusk.png" ] || fail "former theme artwork missing from wallpaper picker"
 [ -L "$HOME/.local/bin/devdots" ] || fail "devdots CLI not linked"
 [ -f "$HOME/.config/devdots/devdots.bash" ] || fail "bash aliases not installed"
     grep -q 'DEVdots aliases >>>' "$HOME/.bashrc" || fail "bashrc missing DEVdots managed block"
-    grep -q 'SUPER + SHIFT + T' "$HOME/.config/hypr/keybinds.lua" || fail "theme keybind missing from installed config"
-    grep -q 'theme-selector.sh' "$HOME/.config/hypr/keybinds.lua" || fail "theme selector not bound"
-    [ "$(find "$HOME/Pictures/Wallpapers/matugen" -maxdepth 1 -type f | wc -l)" -eq 3 ] || fail "default matugen theme should have 3 wallpapers"
-    for theme in matugen monokai monokai-pro monokai-remastered monokai-dimmed catppuccin-mocha matcha dracula nord; do
-        [ "$(find "$HOME/Pictures/Wallpapers/$theme" -maxdepth 1 -type f | wc -l)" -eq 3 ] || fail "$theme theme should have 3 wallpapers"
-    done
     grep -q 'Installation complete' "$FIXTURE/install.log" || fail "install did not reach completion banner"
-pass "sandboxed install (configs linked, aliases added, theme seeded)"
+pass "sandboxed install (configs linked, aliases added, wallpapers seeded)"
 
 echo "== repo hygiene guards =="
 # CHANGELOG.md and docs/agent-handoff.md document the migration history and may
@@ -164,7 +143,6 @@ pass "no bitzdots references"
 grep -qE 'fedora|debian_version|nixos' install.sh && fail "install.sh still references a non-Arch distro"
 pass "Arch-only installer"
 grep -q 'hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to OCR"
-grep -q 'hl.bind(SA .. " + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))' hypr/keybinds.lua || fail "SUPER+ALT+T not bound to theme selector"
 grep -Fq 'hl.bind(setting("BIND_CONFIG", SA .. " + C"), hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
 grep -q 'eink-ocr' hypr/keybinds.lua && fail "eink-ocr binding still present"
 pass "keybinds"

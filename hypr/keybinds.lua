@@ -18,7 +18,7 @@ hl.bind(setting("BIND_FILES", S .. " + E"), hl.dsp.exec_cmd(FILE_EXPLORER))
 -- Fullscreen
 hl.bind(S .. " + F", hl.dsp.window.fullscreen())
 
--- Browser (Chromium ignores GTK theming; force dark chrome)
+-- Browser
 hl.bind(setting("BIND_BROWSER", S .. " + W"), hl.dsp.exec_cmd(BROWSER))
 
 -- Lock screen
@@ -94,7 +94,7 @@ hl.bind(SC .. " + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(S  .. " + H", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(S  .. " + D", hl.dsp.exec_cmd("$HOME/.local/bin/devdots shelf"))
 hl.bind(SS .. " + space", hl.dsp.exec_cmd("wofi --show drun"))
-hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium --force-dark-mode"))
+hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium"))
 
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
@@ -114,9 +114,6 @@ hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/.config/matugen/wallpaper-select
 
 -- Text select from image (OCR)
 hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))
-
--- Theme selector (Pick a theme, then one of its wallpapers)
-hl.bind(SA .. " + T", hl.dsp.exec_cmd("~/.config/matugen/theme-selector.sh"))
 
 -- Multimedia keys (laptop keyboard)
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })

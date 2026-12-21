@@ -29,24 +29,6 @@ Reference for all scripts in devdots.
 
 Core scripts for theming, recording and the devdots CLI.
 
-### `theme-selector.sh`
-
-Rofi theme selector bound to `SUPER + SHIFT + T`.
-
-```bash
-~/.config/matugen/theme-selector.sh                    # Open theme picker
-~/.config/matugen/theme-selector.sh --theme <name>       # Wallpaper grid for one theme
-~/.config/matugen/theme-selector.sh --list-themes        # Print theme names
-~/.config/matugen/theme-selector.sh --list-wallpapers <name>
-~/.config/matugen/theme-selector.sh --current            # Print active theme
-```
-
-- Themes are directories under `~/Pictures/Wallpapers/<theme>/`
-- Default theme is `matugen` (seeded by the installer with three wallpapers)
-- Picking a wallpaper reuses `wallpaper-select.sh <file>`, so the matugen pipeline, backups and waybar restart all apply
-- "Custom wallpaper..." entries route to the full wallpaper picker
-- Remembers the active theme in `~/.cache/current_theme.txt`
-
 ### `devdots`
 
 DEVdots command line helper. Symlinked into `~/.local/bin/devdots` by the installer.
@@ -56,7 +38,7 @@ devdots setup            # Re-run the guided Arch setup
 devdots update           # Pull and re-apply the latest config
 devdots doctor           # Check install health (deps, services, links)
 devdots version          # Print the installed version
-devdots theme            # Open the theme selector (same as SUPER + SHIFT + T)
+devdots wallpaper        # Open the wallpaper picker (SUPER + SHIFT + W)
 ```
 
 ### `reload-theme.sh`

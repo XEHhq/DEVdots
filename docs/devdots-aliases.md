@@ -4,7 +4,7 @@ Quick reference for the **DEVdots** system helper and the `devdots` command line
 
 ## Overview
 
-The `dev` helper provides concise shortcuts for package management, AUR operations, and system administration on Arch Linux. The `devdots` command handles repository setup, updates, diagnostics, and the theme selector.
+The `dev` helper provides concise shortcuts for package management, AUR operations, and system administration on Arch Linux. The `devdots` command handles repository setup, updates, diagnostics, and the wallpaper picker.
 
 > [!NOTE]
 > These aliases are loaded exclusively on Arch Linux and Arch-based systems (checked via `/etc/arch-release` and `/etc/os-release`).
@@ -103,9 +103,9 @@ repository checkout it was run from.
 | :--- | :--- |
 | `devdots setup [--skip-deps]` | Install or re-apply DEVdots (packages included unless `--skip-deps`) |
 | `devdots update` | `git pull --ff-only` on the dev branch, then re-apply with `--skip-deps` |
-| `devdots doctor` | Check tools, symlinks, matugen templates, and the default theme; nonzero exit on failure |
+| `devdots doctor` | Check tools, symlinks, and Matugen templates; nonzero exit on failure |
 | `devdots version` | Print the checked-out commit and branch |
-| `devdots theme` | Open the Rofi theme selector (same as `SUPER + SHIFT + T`) |
+| `devdots wallpaper [PATH]` | Browse wallpapers or apply an image and regenerate colors |
 
 ## Setup and update shortcuts
 
@@ -145,9 +145,8 @@ Run these commands in a terminal or a script. Run `devdots shelf`, `devdots conf
 | Select or inspect an image | `devdots shelf select 0` or `devdots shelf inspect [INDEX]` |
 | Reorder or remove entries | `devdots shelf move 1 0` or `devdots shelf remove 0` |
 | Open an image in its default viewer | `devdots shelf open [INDEX]` |
-| Read settings | `devdots config list` or `devdots config get theme` |
+| Read settings | `devdots config list` or `devdots config get wallpaper_mode` |
 | Save several settings together | `devdots config set font "JetBrainsMono Nerd Font" editor nano` |
-| List or choose a theme | `devdots config themes` or `devdots config theme nord` |
 | List or launch applications | `devdots app-shelf apps` or `devdots app-shelf launch org.example.App.desktop` |
 | List or open desktop files | `devdots app-shelf files` or `devdots app-shelf open "a file.txt"` |
 | Reload the desktop theme | `devdots app-shelf reload-theme` |
@@ -158,7 +157,7 @@ The installed `qs shelf` and `qs config` wrappers accept the same subcommands. U
 
 ## Configuration screen
 
-Open `devdots config` and click the section tabs, or press F1–F6. GUI contains
+Open `devdots config` and click the section tabs, or press F1–F5. GUI contains
 opacity, keyboard layout, and scrolling. Defaults contains the terminal,
 editor, file manager, and browser. Enter a desktop ID such as
 `org.mozilla.firefox.desktop` for the browser. Saving sets the desktop's
@@ -168,7 +167,7 @@ Use Tab to move through fields and the arrow keys to cycle fixed choices.
 Animations, wallpaper, and Hyprland settings can preview before saving.
 Press Enter to preview a typed value once it is complete. Wallpaper preview
 requires a previous static wallpaper to restore. Some preferences, such as the
-stored font name and theme name, do not reload the desktop.
+stored font name, do not reload the desktop.
 
 Ctrl+Z or **Undo** reverses the last edit. Ctrl+S or **Save** keeps the changes.
 If you leave with unsaved edits, the screen warns you first. Press Esc again

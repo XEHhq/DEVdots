@@ -2,6 +2,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
+python3 -B "$repo/tests/browser-colors.py"
 config_bin="$(realpath "${1:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"
 image_bin="$(realpath "${2:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"
 fixture="$(mktemp -d)"
@@ -30,7 +31,7 @@ grep -Fxq -- "$HOME/.local/bin/devdots-image-shelf" "$SHELF_TEST_LOG.kitty"
 WAYLAND_DISPLAY=fixture qs config
 grep -Fxq -- devdots-config "$SHELF_TEST_LOG.kitty"
 grep -Fxq -- "$HOME/.local/bin/devdots-config-screen" "$SHELF_TEST_LOG.kitty"
-[[ "$(DISPLAY=:fixture qs config get theme)" == catppuccin ]]
+[[ "$(DISPLAY=:fixture qs config get editor)" == nano ]]
 
 for command in gtk-launch xdg-open; do
     cat > "$HOME/.local/bin/$command" <<'STUB'
@@ -51,20 +52,19 @@ chmod +x "$HOME/.local/bin/xdg-user-dir" "$XDG_CONFIG_HOME/matugen/reload-theme.
 
 [[ "$(devdots menu --list)" == $'config-screen\nimage-shelf\nshelf-tui' ]]
 [[ "$(devdots shelf list)" == 'shelf is empty' ]]
-[[ "$(devdots config get theme)" == catppuccin ]]
-devdots config themes | grep -Fxq nord
-devdots config theme nord
+[[ "$(devdots config get editor)" == nano ]]
+if devdots config themes >/dev/null 2>&1; then exit 1; fi
 devdots config set font '日本語 Font' editor vim terminal foot wallpaper '/an image.png'
-[[ "$(devdots menu config-screen get theme)" == nord ]]
+[[ "$(devdots menu config-screen get editor)" == vim ]]
 [[ "$(devdots config get font)" == '日本語 Font' ]]
 [[ "$(devdots config get terminal)" == foot ]]
 [[ "$(devdots config get editor)" == vim ]]
 [[ "$(devdots config get wallpaper)" == '/an image.png' ]]
-if devdots config set theme dracula invalid-key x; then
+if devdots config set editor nano invalid-key x; then
     echo 'Invalid config batch succeeded' >&2
     exit 1
 fi
-[[ "$(devdots config get theme)" == nord ]]
+[[ "$(devdots config get editor)" == vim ]]
 devdots config set editor emacs &
 edit_pid=$!
 devdots config set terminal kitty &

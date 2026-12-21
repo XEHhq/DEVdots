@@ -38,16 +38,13 @@ the lowercase `devdots` name. See `README.md` for the user-facing overview and
 
 - Full rebrand bitzdots/DEVos to DEVdots/devdots (code, configs, docs, URLs).
   A rebrand guard test fails the build if `bitzdots` reappears.
-- Arch-only installer: checks `/etc/os-release`, refuses other distros, links
-  the `devdots` CLI and bash aliases, seeds the `matugen` theme.
-- New `SUPER + SHIFT + T` theme selector (`scripts/theme-selector.sh`) backed by
-  directories under `~/Pictures/Wallpapers/<theme>/`, default theme `matugen`.
-  OCR moved to `SUPER + SHIFT + O`.
-- New `devdots` CLI (`setup`, `update`, `doctor`, `version`, `theme`) linked to
+- Arch-only installer: links the CLI and wallpapers. Use the wallpaper picker
+  to generate desktop colors. OCR uses `SUPER + SHIFT + T`.
+- New `devdots` CLI (`setup`, `update`, `doctor`, `version`, `wallpaper`) linked to
   `~/.local/bin/devdots`, plus bash parity for the fish `dev` helper and
   DEVdots aliases (`bash/devdots.bash`).
-- `tests/run-tests.sh`: bash-based test suite (syntax, JSON/TOML, theme
-  selector fixtures, sandboxed install, rebrand and Arch-only guards).
+- `tests/run-tests.sh`: bash-based test suite (syntax, JSON/TOML, browser
+  color fixtures, sandboxed install, rebrand and Arch-only guards).
 - `.circleci/config.yml` is staged for a standalone CircleCI pipeline
   (self-cloning over SSH), or for GitLab-CI-style runners once connected. The
   clone URL still points at `git@gitlab.com:bitzzdev/devdots.git`; I have not

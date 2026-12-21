@@ -5,7 +5,7 @@ if status is-interactive
         set -l fastfetch_logo (path resolve "$__fish_config_dir/../fastfetch/devdots.png")
         if test -r "$fastfetch_config"
             if set -q KITTY_WINDOW_ID[1]; and not set -q TMUX[1]; and test -t 1; and test -r "$fastfetch_logo"
-                fastfetch --config "$fastfetch_config" --pipe false --logo "$fastfetch_logo" --logo-type kitty-direct --logo-width 20 --logo-height 10
+                fastfetch --config "$fastfetch_config" --pipe false --logo "$fastfetch_logo" --logo-type kitty-direct --logo-width 20
             else
                 fastfetch --config "$fastfetch_config"
             end

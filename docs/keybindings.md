@@ -68,7 +68,6 @@ All keyboard shortcuts for devdots. Modifiers:
 | `SUPER + ALT + C` | Config TUI (wallpaper fill/fit, animations/speed, theming) via Quick Shelf |
 | `SUPER + SHIFT + W` | Wallpaper picker |
 | `SUPER + SHIFT + T` | Text select from image (OCR) |
-| `SUPER + ALT + T` | Theme selector (rofi) |
 | `SUPER + CTRL + Q` | Exit Hyprland |
 
 ## Resize Submode

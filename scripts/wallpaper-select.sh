@@ -23,11 +23,6 @@ alert() {
     notify-send -u "$urgency" "$title" "$msg" 2>/dev/null || true
 }
 
-if [ ! -d "$WALL_DIR" ]; then
-    alert "Wallpapers not found" critical "Directory $WALL_DIR does not exist"
-    exit 1
-fi
-
 MATUGEN_OUTPUTS=(
     "waybar/style.css"
     "waybar/config.jsonc"
@@ -279,7 +274,7 @@ generate_thumb() {
 # ── Pick static wallpaper ────────────────────────────────────────
 pick_static() {
     local images
-    mapfile -t images < <(find "$WALL_DIR" -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) | sort)
+    mapfile -d '' -t images < <(find "$WALL_DIR" -path "$LIVE_DIR" -prune -o -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) -print0 | sort -z)
 
     if [ ${#images[@]} -eq 0 ]; then
         alert "No wallpapers found" normal "Add images to $WALL_DIR/"
@@ -291,7 +286,7 @@ pick_static() {
         for f in "${images[@]}"; do
             local thumb="$THUMB_DIR/$(basename "$f" | sed 's/\.[^.]*$//').jpg"
             local display_name
-            display_name="$(basename "$f")"
+            display_name="${f#"$WALL_DIR"/}"
             if [ -f "$thumb" ]; then
                 echo -ne "$display_name\0icon\x1f$thumb\n"
             else
@@ -307,15 +302,11 @@ pick_static() {
 
     local target_file=""
     for f in "${images[@]}"; do
-        if [ "$(basename "$f")" = "$selected" ] || [ "$f" = "$selected" ]; then
+        if [ "${f#"$WALL_DIR"/}" = "$selected" ]; then
             target_file="$f"
             break
         fi
     done
-
-    if [ -z "$target_file" ] && [ -f "$WALL_DIR/$selected" ]; then
-        target_file="$WALL_DIR/$selected"
-    fi
 
     if [ -z "$target_file" ] || [ ! -f "$target_file" ]; then
         alert "Wallpaper not found" critical "$selected"
@@ -398,10 +389,16 @@ main_menu() {
 }
 
 # ── Entry point ──────────────────────────────────────────────────
-if [ $# -eq 1 ] && [ -f "$1" ]; then
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+    printf '%s\n' "Usage: devdots wallpaper [PATH | --live]" \
+        "Pick a wallpaper and regenerate desktop and Chromium browser colors."
+elif [ $# -eq 1 ] && [ -f "$1" ]; then
     set_static "$1"
 elif [ $# -eq 1 ] && [ "$1" = "--live" ]; then
     pick_live
-else
+elif [ $# -eq 0 ]; then
     main_menu
+else
+    echo "Wallpaper not found: $1" >&2
+    exit 1
 fi

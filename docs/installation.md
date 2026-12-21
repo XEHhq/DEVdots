@@ -117,7 +117,7 @@ ln -sf "$DOTFILES_DIR/matugen/config.toml" "$CONFIG_DIR/matugen/config.toml"
 for t in "$DOTFILES_DIR/matugen/templates"/*; do
   ln -sf "$t" "$CONFIG_DIR/matugen/templates/"
 done
-for s in reload-theme.sh wallpaper-select.sh theme-selector.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh; do
+for s in reload-theme.sh wallpaper-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh; do
   ln -sf "$DOTFILES_DIR/scripts/$s" "$CONFIG_DIR/matugen/$s"
 done
 
@@ -178,7 +178,6 @@ Log out and back in for the change to take effect.
 - [ ] Waybar is visible at the top of the screen
 - [ ] Pressing `SUPER + T` opens kitty
 - [ ] Pressing `SUPER + Space` opens rofi launcher
-- [ ] Pressing `SUPER + SHIFT + T` opens the theme selector
 - [ ] Pressing `SUPER + SHIFT + W` opens the wallpaper picker
 - [ ] `Print` saves a screenshot
 - [ ] Changing the wallpaper or theme updates all colors
@@ -187,9 +186,12 @@ Log out and back in for the change to take effect.
 - [ ] All apps default to dark theme (GTK, Qt, kitty, etc.)
 - [ ] `devdots doctor` reports all checks passed
 
-## Themes and Wallpapers
+## Wallpapers and colors
 
-Each theme is a directory under `~/Pictures/Wallpapers/<theme>/`. The default theme is `matugen` and the installer seeds it along with the monokai family (`monokai`, `monokai-pro`, `monokai-remastered`, `monokai-dimmed`), `catppuccin-mocha`, `matcha`, `dracula` and `nord`, each with three wallpapers. To add a theme, create a directory with three wallpapers; it shows up in the `SUPER + SHIFT + T` menu automatically. Each theme regenerates the whole color scheme through matugen, exactly like the wallpaper picker.
+Add images to `~/Pictures/Wallpapers/` and open the picker with
+`SUPER + SHIFT + W` or `devdots wallpaper`. The installer also configures
+wallpaper accent updates for supported Chromium-based browsers.
+See [Theming](theming.md) for browser policy details.
 
 ## Troubleshooting
 

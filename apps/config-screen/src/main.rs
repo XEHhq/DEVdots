@@ -1,7 +1,7 @@
 //! DEVdots configuration screen and its headless command interface.
 
 use quickshelf::{
-    components::{Input, List, Panel},
+    components::{Input, Panel},
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
     state::AppState,
     App, Component, ComponentId, Event, EventOutcome,
@@ -19,31 +19,19 @@ use settings::{
     UserConfig, KEYS,
 };
 
-const THEMES: [&str; 7] = [
-    "catppuccin",
-    "tokyonight",
-    "nord",
-    "dracula",
-    "gruvbox",
-    "everforest",
-    "rose-pine",
-];
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Section {
     Gui,
     Defaults,
-    Themes,
     Wallpaper,
     Animations,
     Keybinds,
 }
 
 impl Section {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 5] = [
         Self::Gui,
         Self::Defaults,
-        Self::Themes,
         Self::Wallpaper,
         Self::Animations,
         Self::Keybinds,
@@ -53,7 +41,6 @@ impl Section {
         match self {
             Self::Gui => "GUI",
             Self::Defaults => "Defaults",
-            Self::Themes => "Themes",
             Self::Wallpaper => "Wallpaper",
             Self::Animations => "Animations",
             Self::Keybinds => "Keybinds",
@@ -63,42 +50,41 @@ impl Section {
     fn fields(self) -> &'static [(usize, &'static str)] {
         match self {
             Self::Gui => &[
-                (1, "Font preference"),
-                (23, "Active opacity"),
-                (24, "Inactive opacity"),
-                (25, "Keyboard layout"),
-                (26, "Natural scrolling"),
+                (0, "Font preference"),
+                (22, "Active opacity"),
+                (23, "Inactive opacity"),
+                (24, "Keyboard layout"),
+                (25, "Natural scrolling"),
             ],
             Self::Defaults => &[
-                (2, "Terminal"),
-                (3, "Editor"),
-                (5, "Default browser (.desktop ID)"),
-                (6, "File manager"),
+                (1, "Terminal"),
+                (2, "Editor"),
+                (4, "Default browser (.desktop ID)"),
+                (5, "File manager"),
             ],
             Self::Wallpaper => &[
-                (4, "Wallpaper path"),
-                (7, "Fit mode"),
-                (8, "Transition"),
-                (9, "Duration in seconds"),
-                (22, "Transition origin"),
+                (3, "Wallpaper path"),
+                (6, "Fit mode"),
+                (7, "Transition"),
+                (8, "Duration in seconds"),
+                (21, "Transition origin"),
             ],
             Self::Animations => &[
-                (10, "Animations enabled"),
-                (11, "Speed"),
-                (12, "Window style"),
-                (13, "Workspace style"),
-                (19, "Animate windows"),
-                (20, "Animate borders"),
-                (21, "Animate workspaces"),
+                (9, "Animations enabled"),
+                (10, "Speed"),
+                (11, "Window style"),
+                (12, "Workspace style"),
+                (18, "Animate windows"),
+                (19, "Animate borders"),
+                (20, "Animate workspaces"),
             ],
             Self::Keybinds => &[
-                (14, "Open terminal"),
-                (15, "Open browser"),
-                (16, "Open files"),
-                (17, "Open settings"),
-                (18, "Close window"),
+                (13, "Open terminal"),
+                (14, "Open browser"),
+                (15, "Open files"),
+                (16, "Open settings"),
+                (17, "Close window"),
             ],
-            Self::Themes => &[],
         }
     }
 }
@@ -107,7 +93,6 @@ struct ConfigScreen {
     original: UserConfig,
     section: Section,
     fields: Vec<Input>,
-    themes: List,
     focus: usize,
     history: Vec<(usize, String)>,
     preview: Preview,
@@ -127,19 +112,12 @@ impl ConfigScreen {
                 field
             })
             .collect();
-        fields[1].focused = true;
-        let mut themes = List::new("themes").with_items(&THEMES);
-        themes.focused = true;
-        themes.selected = THEMES
-            .iter()
-            .position(|&theme| theme == original.values()[0])
-            .unwrap_or(0);
+        fields[0].focused = true;
         Ok(Self {
             original,
             section: Section::Gui,
             fields,
-            themes,
-            focus: 1,
+            focus: 0,
             history: Vec::new(),
             preview: Preview::default(),
             confirm_discard: false,
@@ -250,13 +228,14 @@ impl ConfigScreen {
         if changes.is_empty() {
             return Ok(());
         }
-        let browser = changes.iter().any(|(index, _)| *index == 5);
+        let browser = changes.iter().any(|(index, _)| *index == 4);
+        let wallpaper_path = changes.iter().any(|(index, _)| *index == 3);
         let wallpaper = changes
             .iter()
-            .any(|(index, _)| matches!(index, 4 | 7..=9 | 22));
+            .any(|(index, _)| matches!(index, 3 | 6..=8 | 21));
         let hypr = changes
             .iter()
-            .any(|(index, _)| matches!(index, 2 | 5 | 6 | 10..=21 | 23..=26));
+            .any(|(index, _)| matches!(index, 1 | 4 | 5 | 9..=20 | 22..=25));
         self.original = save_changes(changes)?;
         self.history.clear();
         self.confirm_discard = false;
@@ -270,10 +249,26 @@ impl ConfigScreen {
                 settings::desktop_command("hyprctl", &["reload"])?;
             }
             if wallpaper {
-                apply_wallpaper(&self.original)?;
+                let path = self.original.values()[3];
+                let selector =
+                    dirs::config_dir().map(|dir| dir.join("matugen/wallpaper-select.sh"));
+                if let Some(selector) = selector
+                    .as_deref()
+                    .and_then(std::path::Path::to_str)
+                    .filter(|selector| {
+                        wallpaper_path
+                            && !path.is_empty()
+                            && std::path::Path::new(selector).is_file()
+                            && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+                    })
+                {
+                    settings::desktop_command("bash", &[selector, path])?;
+                } else {
+                    apply_wallpaper(&self.original)?;
+                }
             }
             if browser {
-                set_system_browser(self.original.values()[5])?;
+                set_system_browser(self.original.values()[4])?;
             }
             Ok::<_, io::Error>(())
         })();
@@ -299,12 +294,8 @@ fn sections(area: Rect) -> std::rc::Rc<[Rect]> {
     .split(area)
 }
 
-fn theme_layout(body: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(body)
-}
-
 fn tabs(area: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::horizontal([Constraint::Ratio(1, 6); 6]).split(Rect {
+    Layout::horizontal([Constraint::Ratio(1, 5); 5]).split(Rect {
         height: area.height.min(1),
         ..area
     })
@@ -364,40 +355,30 @@ impl Component for ConfigScreen {
         }
 
         let body = layout[1];
-        if self.section == Section::Themes {
-            let theme_areas = theme_layout(body);
+        for (index, label, area) in self.field_rows(body) {
+            let label_area = Rect {
+                height: area.height.min(1),
+                ..area
+            };
+            let marker = if index == self.focus { "› " } else { "  " };
+            let choice_hint = if choices(index).is_empty() {
+                ""
+            } else {
+                "  ‹ / ›"
+            };
             frame.render_widget(
-                Paragraph::new(format!("Theme: {}", self.fields[0].value)),
-                theme_areas[0],
+                Paragraph::new(format!("{marker}{label}{choice_hint}")),
+                label_area,
             );
-            self.themes.render(frame, theme_areas[1], state);
-        } else {
-            for (index, label, area) in self.field_rows(body) {
-                let label_area = Rect {
-                    height: area.height.min(1),
-                    ..area
-                };
-                let marker = if index == self.focus { "› " } else { "  " };
-                let hint = if choices(index).is_empty() {
-                    ""
-                } else {
-                    "  ‹ / ›"
-                };
-                frame.render_widget(Paragraph::new(format!("{marker}{label}{hint}")), label_area);
-                if area.height > 1 {
-                    self.fields[index].render(
-                        frame,
-                        Rect::new(area.x, area.y + 1, area.width, area.height - 1),
-                        state,
-                    );
-                }
+            if area.height > 1 {
+                self.fields[index].render(
+                    frame,
+                    Rect::new(area.x, area.y + 1, area.width, area.height - 1),
+                    state,
+                );
             }
         }
-        let hint = if self.section == Section::Themes {
-            "F1–F6 Sections   ↑↓ Browse   Enter Select   Esc Close"
-        } else {
-            "F1–F6 Sections   Tab Next   ←/→ Options   Enter Preview   Esc Close"
-        };
+        let hint = "F1–F5 Sections   Tab Next   ←/→ Options   Enter Preview   Esc Close";
         frame.render_widget(
             Paragraph::new(if state.message.is_empty() {
                 hint
@@ -455,12 +436,6 @@ impl Component for ConfigScreen {
             if let Some((index, value)) = self.history.pop() {
                 self.set_value(index, value);
                 self.preview_field(index, state);
-                if index == 0 {
-                    self.themes.selected = THEMES
-                        .iter()
-                        .position(|theme| *theme == self.fields[0].value)
-                        .unwrap_or(0);
-                }
                 if let Some(section) = Section::ALL
                     .into_iter()
                     .find(|section| section.fields().iter().any(|(field, _)| *field == index))
@@ -473,7 +448,7 @@ impl Component for ConfigScreen {
             return EventOutcome::Consumed;
         }
         let section = match code {
-            Some(KeyEventCode::F(number @ 1..=6)) => Some(usize::from(*number - 1)),
+            Some(KeyEventCode::F(number @ 1..=5)) => Some(usize::from(*number - 1)),
             _ => tab,
         };
         if let Some(section) = section.and_then(|index| Section::ALL.get(index)) {
@@ -483,36 +458,7 @@ impl Component for ConfigScreen {
         }
 
         let body = layout[1];
-        if self.section == Section::Themes {
-            let list = theme_layout(body)[1].inner(ratatui::layout::Margin::new(1, 1));
-            let offset = self
-                .themes
-                .selected
-                .saturating_sub(usize::from(list.height.saturating_sub(1)));
-            if let Some(point) = click {
-                if !list.contains(point) {
-                    return EventOutcome::Ignored;
-                }
-                let index = offset + usize::from(point.y - list.y);
-                if index >= THEMES.len() {
-                    return EventOutcome::Ignored;
-                }
-                self.themes.selected = index;
-            } else if code != Some(&KeyEventCode::Enter) {
-                if matches!(event, Event::Mouse(MouseCodeEvent::Press { .. })) {
-                    return EventOutcome::Ignored;
-                }
-                return self.themes.handle_event(event, state);
-            }
-            if let Some(theme) = self.themes.selected_item() {
-                let theme = theme.to_string();
-                if self.fields[0].value != theme {
-                    self.history.push((0, self.fields[0].value.clone()));
-                    self.set_value(0, theme.clone());
-                }
-                state.set_message(format!("Selected {theme}. Ctrl+S to save."));
-            }
-        } else if let Some(point) = click {
+        if let Some(point) = click {
             let target = self
                 .field_rows(body)
                 .find(|(_, _, area)| area.contains(point))
@@ -577,7 +523,7 @@ impl Component for ConfigScreen {
 fn run_cli(args: &[String]) -> io::Result<()> {
     match args {
         [help] if matches!(help.as_str(), "-h" | "--help") => {
-            println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | themes | theme NAME | apply-wallpaper]");
+            println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | apply-wallpaper]");
             println!("Keys: {}", KEYS.join(", "));
         }
         [command] if command == "list" => {
@@ -598,15 +544,6 @@ fn run_cli(args: &[String]) -> io::Result<()> {
             save_changes(changes)?;
         }
         [command] if command == "apply-wallpaper" => apply_wallpaper(&UserConfig::load()?)?,
-        [command] if command == "themes" => {
-            println!("{}", THEMES.join("\n"));
-        }
-        [command, theme] if command == "theme" && THEMES.contains(&theme.as_str()) => {
-            save_changes([(0, theme.clone())])?;
-        }
-        [command, theme] if command == "theme" => {
-            return Err(invalid(format!("unknown theme '{theme}'")))
-        }
         _ => return Err(invalid("invalid arguments. Run config-screen --help")),
     }
     Ok(())

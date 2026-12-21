@@ -86,33 +86,22 @@ ratio with `dev shelf ratio`, or customize `~/.config/quick/shelf/config.json`.
 See the [Quick Shelf ricing guide](https://github.com/bitzzdev/quickShelf/blob/main/docs/ricing.md)
 for layout, bento geometry, section ordering, and dotfiles linking examples.
 
-## Theme Selector (SUPER + SHIFT + T)
+## Wallpaper and browser colors
 
-Themes are directories under `~/Pictures/Wallpapers/<theme>/`. The installer seeds the
-default theme, `matugen`, and these ready-made palettes: the monokai family
-(`monokai`, `monokai-pro`, `monokai-remastered`, `monokai-dimmed`),
-`catppuccin-mocha`, `matcha`, `dracula` and `nord`. Each theme ships three
-wallpapers.
+Open the wallpaper picker with `SUPER + SHIFT + W` or `devdots wallpaper`.
+Add images under `~/Pictures/Wallpapers/`, including subdirectories. Videos in
+`live/` appear in the live wallpaper picker.
 
-- `SUPER + SHIFT + T` opens a Rofi menu of theme directories under `~/Pictures/Wallpapers/`
-- Selecting a theme opens a second Rofi grid listing that theme's wallpapers
-- Picking a wallpaper regenerates the full color scheme through `wallpaper-select.sh`, so theme colors apply exactly like a normal wallpaper change
-- "Custom wallpaper..." opens the regular wallpaper picker (every wallpaper, including `live/`)
-- "Back to themes" returns from the wallpaper grid to the theme list
-- The current theme is stored in `~/.cache/current_theme.txt`
+On each successful wallpaper palette reload, DEVdots publishes the Matugen
+primary color through `BrowserThemeColor` in the Linux managed policy
+directories for Chromium, Chrome, Brave, Edge, Vivaldi, Thorium, and Opera.
+The installer authorizes your account to invoke a root-owned helper that
+accepts only a hex color. It does not grant write access to policy directories.
 
-Headless usage:
-
-```bash
-theme-selector.sh --list-themes
-theme-selector.sh --list-wallpapers <theme>
-theme-selector.sh --current
-theme-selector.sh --theme <theme>
-```
-
-Add wallpapers to a theme by dropping `.jpg`, `.jpeg`, `.png` or `.webp` files into
-`~/Pictures/Wallpapers/<theme>/`. Create a new theme by making a new directory with the same shape.
-Each theme ships 3 wallpapers. The theme menu picks up new directories automatically.
+Browser releases and packaging must support the policy and use a covered path.
+Use the browser's policy page (for example, `chrome://policy` or `brave://policy`)
+to check for `BrowserThemeColor` and reload policies or restart if needed.
+This changes the browser frame accent. Websites keep their own styling.
 
 ## Backup/Restore Safety
 

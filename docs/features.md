@@ -86,7 +86,6 @@ All system tools open in floating Kitty windows with the `system-tui` class:
 - **Fullscreen screenshot** - `Print`: saves to `~/Pictures/Screenshots/Fullscreen/` + clipboard
 - **Selection screenshot** - `SUPER + SHIFT + S`: select region with slurp, saves to `~/Pictures/Screenshots/Freeform/` + clipboard
 - **OCR screenshot** - `SUPER + SHIFT + O`: select region, runs eink-ocr
-- **Theme selector** - `SUPER + SHIFT + T`: Rofi theme/wallpaper menu
 - **Fullscreen recording** - `SUPER + R`: wf-recorder with audio, saves to `~/Videos/Recordings/Fullscreen/`
 - **Region recording** - `SUPER + SHIFT + R`: select region, saves to `~/Videos/Recordings/Region/`
 
@@ -120,4 +119,4 @@ SwayNC-based notification center with:
 ## 10. Fish Shell + Fastfetch
 
 - **Fish** with greeting disabled, `~/.cargo/bin` and `~/.local/bin` in PATH
-- **Fastfetch** with custom DEVdots ASCII logo, displays system info on terminal start
+- **Fastfetch** with square pixel-art DEVdots logo in Kitty and a text logo elsewhere, displays system info on terminal start
