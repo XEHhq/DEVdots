@@ -1,13 +1,14 @@
 //! DEVdots configuration screen and its headless command interface.
 
 use quickshelf::{
-    components::{Button, Input, List, Panel},
+    components::{Input, List, Panel},
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
     state::AppState,
     storage, App, Component, ComponentId, Event, EventOutcome,
 };
 use ratatui::{
-    layout::{Constraint, Direction, Layout, Position, Rect},
+    layout::{Constraint, Layout, Position, Rect},
+    style::{Color, Modifier, Style},
     widgets::Paragraph,
     Frame,
 };
@@ -79,16 +80,36 @@ impl Default for UserConfig {
     }
 }
 
-#[derive(Clone, Copy)]
-enum View {
-    Main,
-    Fields,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Section {
+    Gui,
+    Defaults,
     Themes,
+}
+
+impl Section {
+    const ALL: [Self; 3] = [Self::Gui, Self::Defaults, Self::Themes];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Gui => "GUI",
+            Self::Defaults => "Defaults",
+            Self::Themes => "Themes",
+        }
+    }
+
+    fn fields(self) -> &'static [(usize, &'static str)] {
+        match self {
+            Self::Gui => &[(1, "Font"), (4, "Wallpaper path")],
+            Self::Defaults => &[(2, "Default terminal"), (3, "Default editor")],
+            Self::Themes => &[],
+        }
+    }
 }
 
 struct ConfigScreen {
     original: UserConfig,
-    view: View,
+    section: Section,
     fields: Vec<Input>,
     themes: List,
     focus: usize,
@@ -107,7 +128,7 @@ impl ConfigScreen {
                 field
             })
             .collect();
-        fields[0].focused = true;
+        fields[1].focused = true;
         let mut themes = List::new("themes").with_items(&THEMES);
         themes.focused = true;
         themes.selected = THEMES
@@ -116,10 +137,10 @@ impl ConfigScreen {
             .unwrap_or(0);
         Ok(Self {
             original,
-            view: View::Main,
+            section: Section::Gui,
             fields,
             themes,
-            focus: 0,
+            focus: 1,
         })
     }
 
@@ -129,10 +150,47 @@ impl ConfigScreen {
         self.fields[index].focused = true;
     }
 
-    fn visible_fields(&self, area: Rect) -> (usize, usize) {
-        let count = usize::from((area.height / 4).max(1)).min(self.fields.len());
-        let start = self.focus.saturating_sub(count - 1);
-        (start, count)
+    fn switch_section(&mut self, section: Section) {
+        self.section = section;
+        if let Some(&(index, _)) = section.fields().first() {
+            self.focus(index);
+        }
+    }
+
+    fn field_rows(&self, body: Rect) -> impl Iterator<Item = (usize, &'static str, Rect)> {
+        let fields = self.section.fields();
+        let focused = fields
+            .iter()
+            .position(|&(index, _)| index == self.focus)
+            .unwrap_or(0);
+        let count = usize::from((body.height / 4).max(1));
+        let start = focused.saturating_sub(count - 1);
+        fields
+            .iter()
+            .skip(start)
+            .take(count)
+            .enumerate()
+            .map(move |(row, &(index, label))| {
+                let offset = row as u16 * 4;
+                (
+                    index,
+                    label,
+                    Rect::new(
+                        body.x,
+                        body.y + offset,
+                        body.width,
+                        body.height.saturating_sub(offset).min(4),
+                    ),
+                )
+            })
+    }
+
+    fn save_with_feedback(&mut self, state: &mut AppState) -> EventOutcome {
+        state.set_message(match self.save() {
+            Ok(()) => "Configuration saved".into(),
+            Err(error) => error.to_string(),
+        });
+        EventOutcome::Consumed
     }
 
     fn save(&mut self) -> io::Result<()> {
@@ -172,20 +230,24 @@ fn key_index(key: &str) -> io::Result<usize> {
 }
 
 fn sections(area: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::default()
-        .direction(Direction::Vertical)
-        .margin(1)
-        .constraints([Constraint::Min(0), Constraint::Length(1)])
-        .split(area)
+    Layout::vertical([
+        Constraint::Length(2),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .margin(1)
+    .split(area)
 }
 
-fn rows(area: Rect, count: usize, height: u16) -> std::rc::Rc<[Rect]> {
-    let mut constraints = vec![Constraint::Length(height); count];
-    constraints.push(Constraint::Min(0));
-    Layout::default()
-        .direction(Direction::Vertical)
-        .constraints(constraints)
-        .split(area)
+fn theme_layout(body: Rect) -> std::rc::Rc<[Rect]> {
+    Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(body)
+}
+
+fn tabs(area: Rect) -> std::rc::Rc<[Rect]> {
+    Layout::horizontal([Constraint::Ratio(1, 4); 4]).split(Rect {
+        height: area.height.min(1),
+        ..area
+    })
 }
 
 fn clicked(event: &Event) -> Option<Position> {
@@ -208,144 +270,148 @@ impl Component for ConfigScreen {
         Panel::new("config")
             .title(" DEVdots Configuration ")
             .render(frame, area, state);
-        let sections = sections(area);
-        let body = sections[0];
-        match self.view {
-            View::Main => {
-                for ((label, id), &area) in [
-                    ("Edit fields (1)", "fields"),
-                    ("Choose theme (2)", "themes"),
-                    ("Save (Ctrl+S)", "save"),
-                ]
-                .into_iter()
-                .zip(rows(body, 3, 3).iter())
-                {
-                    Button::new(id, label).render(frame, area, state);
-                }
-            }
-            View::Fields => {
-                let (start, count) = self.visible_fields(body);
-                for ((&key, field), &area) in KEYS
-                    .iter()
-                    .zip(&self.fields)
-                    .skip(start)
-                    .take(count)
-                    .zip(rows(body, count, 4).iter())
-                {
-                    let line = Rect {
-                        height: area.height.min(1),
-                        ..area
-                    };
-                    frame.render_widget(Paragraph::new(key), line);
-                    let input_area = Rect {
-                        y: area.y.saturating_add(line.height),
-                        height: area.height.saturating_sub(line.height),
-                        ..area
-                    };
-                    field.render(frame, input_area, state);
-                }
-            }
-            View::Themes => self.themes.render(frame, body, state),
+        let layout = sections(area);
+        let tab_areas = tabs(layout[0]);
+        for (section, &tab) in Section::ALL.iter().zip(tab_areas.iter()) {
+            let style = if *section == self.section {
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(Color::LightCyan)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(Color::Gray).bg(Color::DarkGray)
+            };
+            frame.render_widget(Paragraph::new(section.label()).centered().style(style), tab);
         }
-        let hint = match self.view {
-            View::Main => "1 Fields   2 Themes   Ctrl+S Save   q Quit",
-            View::Fields => "Tab / Shift+Tab Switch field   Ctrl+S Save   Esc Back",
-            View::Themes => "↑↓ Browse   Enter Choose   Ctrl+S Save   Esc Back",
-        };
-        let message = if state.message.is_empty() {
-            hint
+        frame.render_widget(
+            Paragraph::new("Save")
+                .centered()
+                .style(Style::default().fg(Color::LightCyan)),
+            tab_areas[3],
+        );
+
+        let body = layout[1];
+        if self.section == Section::Themes {
+            let theme_areas = theme_layout(body);
+            frame.render_widget(
+                Paragraph::new(format!("Theme: {}", self.fields[0].value)),
+                theme_areas[0],
+            );
+            self.themes.render(frame, theme_areas[1], state);
         } else {
-            &state.message
+            for (index, label, area) in self.field_rows(body) {
+                let label_area = Rect {
+                    height: area.height.min(1),
+                    ..area
+                };
+                let marker = if index == self.focus { "› " } else { "  " };
+                frame.render_widget(Paragraph::new(format!("{marker}{label}")), label_area);
+                if area.height > 1 {
+                    self.fields[index].render(
+                        frame,
+                        Rect::new(area.x, area.y + 1, area.width, area.height - 1),
+                        state,
+                    );
+                }
+            }
+        }
+        let hint = if self.section == Section::Themes {
+            "F1–F3 Sections   ↑↓ Browse   Enter Select   Ctrl+S Save   Esc Close"
+        } else {
+            "F1–F3 Sections   Tab / Shift+Tab Fields   Ctrl+S Save   Esc Close"
         };
-        frame.render_widget(Paragraph::new(message), sections[1]);
+        frame.render_widget(
+            Paragraph::new(if state.message.is_empty() {
+                hint
+            } else {
+                &state.message
+            }),
+            layout[2],
+        );
     }
 
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
-        let body = sections(state.dims)[0];
+        let layout = sections(state.dims);
         let click = clicked(event);
+        let tab =
+            click.and_then(|point| tabs(layout[0]).iter().position(|area| area.contains(point)));
         let key = match event {
             Event::Key(key) => Some(key),
             _ => None,
         };
         let code = key.map(|key| &key.code);
         state.clear_message();
-        if key.is_some_and(|key| key.modifiers.ctrl && key.code == KeyEventCode::Char('s')) {
-            state.set_message(match self.save() {
-                Ok(()) => "Configuration saved".into(),
-                Err(error) => error.to_string(),
-            });
-            return EventOutcome::Consumed;
+        if tab == Some(3)
+            || key.is_some_and(|key| key.modifiers.ctrl && key.code == KeyEventCode::Char('s'))
+        {
+            return self.save_with_feedback(state);
         }
         if code == Some(&KeyEventCode::Esc) {
-            self.view = View::Main;
+            state.running = false;
+            return EventOutcome::Consumed;
+        }
+        let section = match code {
+            Some(KeyEventCode::F(number @ 1..=3)) => Some(usize::from(*number - 1)),
+            _ => tab,
+        };
+        if let Some(section) = section.and_then(|index| Section::ALL.get(index)) {
+            self.switch_section(*section);
             return EventOutcome::Consumed;
         }
 
-        match self.view {
-            View::Main => {
-                let row = click.and_then(|point| {
-                    rows(body, 3, 3)[..3]
-                        .iter()
-                        .position(|area| area.contains(point))
-                });
-                match (code, row) {
-                    (Some(KeyEventCode::Char('1')), _) | (_, Some(0)) => self.view = View::Fields,
-                    (Some(KeyEventCode::Char('2')), _) | (_, Some(1)) => self.view = View::Themes,
-                    (_, Some(2)) => {
-                        state.set_message(match self.save() {
-                            Ok(()) => "Configuration saved".into(),
-                            Err(error) => error.to_string(),
-                        });
-                    }
-                    (Some(KeyEventCode::Char('q')), _) => state.running = false,
-                    _ => return EventOutcome::Ignored,
+        let body = layout[1];
+        if self.section == Section::Themes {
+            let list = theme_layout(body)[1].inner(ratatui::layout::Margin::new(1, 1));
+            let offset = self
+                .themes
+                .selected
+                .saturating_sub(usize::from(list.height.saturating_sub(1)));
+            if let Some(point) = click {
+                if !list.contains(point) {
+                    return EventOutcome::Ignored;
                 }
+                let index = offset + usize::from(point.y - list.y);
+                if index >= THEMES.len() {
+                    return EventOutcome::Ignored;
+                }
+                self.themes.selected = index;
+            } else if code != Some(&KeyEventCode::Enter) {
+                if matches!(event, Event::Mouse(MouseCodeEvent::Press { .. })) {
+                    return EventOutcome::Ignored;
+                }
+                return self.themes.handle_event(event, state);
             }
-            View::Fields => {
-                let (start, count) = self.visible_fields(body);
-                if let Some(index) = click.and_then(|point| {
-                    rows(body, count, 4)[..count]
-                        .iter()
-                        .position(|area| area.contains(point))
-                }) {
-                    self.focus(start + index);
-                } else {
-                    match code {
-                        Some(KeyEventCode::Tab | KeyEventCode::Enter) => {
-                            self.focus((self.focus + 1) % KEYS.len())
-                        }
-                        Some(KeyEventCode::BackTab) => {
-                            self.focus((self.focus + KEYS.len() - 1) % KEYS.len())
-                        }
-                        _ if click.is_some() => return EventOutcome::Ignored,
-                        _ => return self.fields[self.focus].handle_event(event, state),
-                    }
-                }
+            if let Some(theme) = self.themes.selected_item() {
+                self.fields[0].value = theme.into();
+                self.fields[0].cursor = theme.len();
+                state.set_message(format!("Selected {theme}. Ctrl+S to save."));
             }
-            View::Themes => {
-                let list = body.inner(ratatui::layout::Margin::new(1, 1));
-                let offset = self
-                    .themes
-                    .selected
-                    .saturating_sub(usize::from(list.height.saturating_sub(1)));
-                let index = click
-                    .filter(|point| list.contains(*point))
-                    .map(|point| offset + usize::from(point.y - list.y));
-                if let Some(index) = index.filter(|&index| index < THEMES.len()) {
-                    self.themes.selected = index;
-                } else if code != Some(&KeyEventCode::Enter) {
-                    if matches!(event, Event::Mouse(MouseCodeEvent::Press { .. })) {
-                        return EventOutcome::Ignored;
-                    }
-                    return self.themes.handle_event(event, state);
-                }
-                if let Some(theme) = self.themes.selected_item() {
-                    self.fields[0].value = theme.into();
-                    self.fields[0].cursor = theme.len();
-                    self.view = View::Main;
-                    state.set_message(format!("Selected {theme}. Ctrl+S to save."));
-                }
-            }
+        } else if let Some(point) = click {
+            let target = self
+                .field_rows(body)
+                .find(|(_, _, area)| area.contains(point))
+                .map(|(index, _, _)| index);
+            let Some(index) = target else {
+                return EventOutcome::Ignored;
+            };
+            self.focus(index);
+        } else if matches!(
+            code,
+            Some(KeyEventCode::Tab | KeyEventCode::BackTab | KeyEventCode::Enter)
+        ) {
+            let fields = self.section.fields();
+            let position = fields
+                .iter()
+                .position(|&(index, _)| index == self.focus)
+                .unwrap_or(0);
+            let step = if code == Some(&KeyEventCode::BackTab) {
+                fields.len() - 1
+            } else {
+                1
+            };
+            self.focus(fields[(position + step) % fields.len()].0);
+        } else {
+            return self.fields[self.focus].handle_event(event, state);
         }
         EventOutcome::Consumed
     }

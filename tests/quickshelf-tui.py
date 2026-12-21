@@ -71,13 +71,18 @@ def main(config, shelf):
         listed = subprocess.check_output([shelf, "list", "--json"], env=env)
         assert json.loads(listed)["images"] == [str(image)]
         run_tui(config, env, [
-            (b"", b"DEVdotsConfiguration"),
-            (b"2", b"tokyonight"),
-            (b"j\r", b"Selectedtokyonight"),
-            (b"\x13", b"ionsaved"),
-            (b"q", None),
+            (b"", b"Wallpaperpath"),
+            # Click the second tab and edit the second field with Tab.
+            (b"\x1b[<0;35;2M", b"Defaulteditor"),
+            (b"\t\x7f\x7f\x7f\x7fmicro", b"micro"),
+            # F3 switches to Themes without interrupting unsaved edits.
+            (b"\x1bOR", b"tokyonight"),
+            (b"j\r", b"Ctrl+Stosave."),
+            (b"\x13\x1b", None),
         ])
         assert subprocess.check_output([config, "get", "theme"], env=env) == b"tokyonight\n"
+        assert subprocess.check_output([config, "get", "editor"], env=env) == b"micro\n"
+
 
 
 if __name__ == "__main__":
