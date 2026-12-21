@@ -12,23 +12,31 @@
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
 CACHE_FILE="$CACHE_DIR/rofi-spotlight.cache"
-DEFAULTS_FILE="$CONFIG_DIR/hypr/defaults.lua"
+SETTINGS_FILE="$CONFIG_DIR/devdots/settings.env"
 
 ROFI_THEME="$CONFIG_DIR/rofi/themes/launcher.rasi"
 if [ ! -f "$ROFI_THEME" ]; then
     ROFI_THEME="$CONFIG_DIR/rofi/theme-generated.rasi"
 fi
 
-# --- Defaults (from hypr/defaults.lua) ---
-browser="brave-origin"
-file_explorer="nautilus"
-if [ -f "$DEFAULTS_FILE" ]; then
-    _v=$(sed -n 's/^BROWSER\s*=\s*"\(.*\)"/\1/p' "$DEFAULTS_FILE" | head -1)
-    [ -n "$_v" ] && browser="$_v"
-    _v=$(sed -n 's/^FILE_EXPLORER\s*=\s*"\(.*\)"/\1/p' "$DEFAULTS_FILE" | head -1)
-    [ -n "$_v" ] && file_explorer="$_v"
+# Read overrides as data instead of evaluating a configuration file as shell.
+browser="${DEVDOTS_BROWSER:-brave-origin}"
+file_explorer="${DEVDOTS_FILE_MANAGER:-nautilus}"
+if [[ -r "$SETTINGS_FILE" ]]; then
+    while IFS= read -r line; do
+        case "$line" in
+            DEVDOTS_BROWSER=?*) browser="${line#*=}" ;;
+            DEVDOTS_FILE_MANAGER=?*) file_explorer="${line#*=}" ;;
+        esac
+    done < "$SETTINGS_FILE"
 fi
-unset _v
+open_web() {
+    if [[ "$browser" == *.desktop ]]; then
+        gtk-launch -- "$browser" "$1"
+    else
+        "$browser" "$1"
+    fi
+}
 
 if ! command -v rofi &>/dev/null; then
     notify-send -u critical "rofi not installed" "Spotlight search requires rofi"
@@ -37,8 +45,8 @@ fi
 
 # Find browser icon (theme name) for web search row
 browser_desktop=""
-for d in "/usr/share/applications/$browser.desktop" \
-         "$HOME/.local/share/applications/$browser.desktop" \
+for d in "/usr/share/applications/${browser%.desktop}.desktop" \
+         "$HOME/.local/share/applications/${browser%.desktop}.desktop" \
          "/usr/share/applications/"*"$browser"*.desktop \
          "$HOME/.local/share/applications/"*"$browser"*.desktop; do
     if [ -f "$d" ]; then
@@ -171,7 +179,7 @@ case "$entry" in
     web:)
         [ -n "$filter" ] || exit 0
         q=$(printf %s "$filter" | sed 's/ /+/g')
-        "$browser" "https://www.google.com/search?q=$q"
+        open_web "https://www.google.com/search?q=$q"
         ;;
     app:*)
         cmd="${entry#app:}"
@@ -190,7 +198,7 @@ case "$entry" in
         # Custom input (Enter with no matching row) -> web search
         [ -n "$entry" ] || exit 0
         q=$(printf %s "$entry" | sed 's/ /+/g')
-        "$browser" "https://www.google.com/search?q=$q"
+        open_web "https://www.google.com/search?q=$q"
         ;;
 esac
 

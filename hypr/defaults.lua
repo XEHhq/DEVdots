@@ -1,7 +1,17 @@
--- Global application defaults (single source of truth)
--- Referenced by keybinds.lua and by rofi/scripts/spotlight.sh
--- (which greps this file for BROWSER / FILE_EXPLORER).
+local setting = require("settings")
 
-BROWSER       = "brave-origin"
-FILE_EXPLORER = "nautilus"
-TERMINAL      = "kitty"
+local function app(key, fallback)
+    local value = setting(key, fallback)
+    if value:match("^[%w_][%w_.-]*$") then return value end
+    return fallback
+end
+
+FILE_EXPLORER = app("FILE_MANAGER", "nautilus")
+TERMINAL = app("TERMINAL", "kitty")
+
+local browser = app("BROWSER", "")
+if browser:match("%.desktop$") then
+    BROWSER = "gtk-launch " .. browser
+else
+    BROWSER = app("BROWSER", "brave-origin") .. " --force-dark-mode"
+end

@@ -4,7 +4,7 @@ use quickshelf::{
     components::{Input, List, Panel},
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
     state::AppState,
-    storage, App, Component, ComponentId, Event, EventOutcome,
+    App, Component, ComponentId, Event, EventOutcome,
 };
 use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
@@ -12,10 +12,13 @@ use ratatui::{
     widgets::Paragraph,
     Frame,
 };
-use serde::{Deserialize, Serialize};
-use std::{io, path::PathBuf};
+use std::io;
+mod settings;
+use settings::{
+    apply_wallpaper, choices, invalid, save_changes, set_system_browser, validate, Preview,
+    UserConfig, KEYS,
+};
 
-const KEYS: [&str; 5] = ["theme", "font", "terminal", "editor", "wallpaper"];
 const THEMES: [&str; 7] = [
     "catppuccin",
     "tokyonight",
@@ -26,82 +29,75 @@ const THEMES: [&str; 7] = [
     "rose-pine",
 ];
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(default)]
-struct UserConfig {
-    theme: String,
-    font: String,
-    terminal: String,
-    editor: String,
-    wallpaper: String,
-}
-
-impl UserConfig {
-    fn path() -> PathBuf {
-        dirs::config_dir()
-            .unwrap_or_else(std::env::temp_dir)
-            .join("devdots/config-screen.toml")
-    }
-
-    fn load() -> io::Result<Self> {
-        storage::load(&Self::path())
-    }
-
-    fn values(&self) -> [&str; 5] {
-        [
-            &self.theme,
-            &self.font,
-            &self.terminal,
-            &self.editor,
-            &self.wallpaper,
-        ]
-    }
-
-    fn set(&mut self, index: usize, value: String) {
-        *[
-            &mut self.theme,
-            &mut self.font,
-            &mut self.terminal,
-            &mut self.editor,
-            &mut self.wallpaper,
-        ][index] = value;
-    }
-}
-
-impl Default for UserConfig {
-    fn default() -> Self {
-        Self {
-            theme: "catppuccin".into(),
-            font: "JetBrainsMono Nerd Font".into(),
-            terminal: "kitty".into(),
-            editor: "nano".into(),
-            wallpaper: String::new(),
-        }
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Section {
     Gui,
     Defaults,
     Themes,
+    Wallpaper,
+    Animations,
+    Keybinds,
 }
 
 impl Section {
-    const ALL: [Self; 3] = [Self::Gui, Self::Defaults, Self::Themes];
+    const ALL: [Self; 6] = [
+        Self::Gui,
+        Self::Defaults,
+        Self::Themes,
+        Self::Wallpaper,
+        Self::Animations,
+        Self::Keybinds,
+    ];
 
     fn label(self) -> &'static str {
         match self {
             Self::Gui => "GUI",
             Self::Defaults => "Defaults",
             Self::Themes => "Themes",
+            Self::Wallpaper => "Wallpaper",
+            Self::Animations => "Animations",
+            Self::Keybinds => "Keybinds",
         }
     }
 
     fn fields(self) -> &'static [(usize, &'static str)] {
         match self {
-            Self::Gui => &[(1, "Font"), (4, "Wallpaper path")],
-            Self::Defaults => &[(2, "Default terminal"), (3, "Default editor")],
+            Self::Gui => &[
+                (1, "Font preference"),
+                (23, "Active opacity"),
+                (24, "Inactive opacity"),
+                (25, "Keyboard layout"),
+                (26, "Natural scrolling"),
+            ],
+            Self::Defaults => &[
+                (2, "Terminal"),
+                (3, "Editor"),
+                (5, "Default browser (.desktop ID)"),
+                (6, "File manager"),
+            ],
+            Self::Wallpaper => &[
+                (4, "Wallpaper path"),
+                (7, "Fit mode"),
+                (8, "Transition"),
+                (9, "Duration in seconds"),
+                (22, "Transition origin"),
+            ],
+            Self::Animations => &[
+                (10, "Animations enabled"),
+                (11, "Speed"),
+                (12, "Window style"),
+                (13, "Workspace style"),
+                (19, "Animate windows"),
+                (20, "Animate borders"),
+                (21, "Animate workspaces"),
+            ],
+            Self::Keybinds => &[
+                (14, "Open terminal"),
+                (15, "Open browser"),
+                (16, "Open files"),
+                (17, "Open settings"),
+                (18, "Close window"),
+            ],
             Self::Themes => &[],
         }
     }
@@ -113,6 +109,9 @@ struct ConfigScreen {
     fields: Vec<Input>,
     themes: List,
     focus: usize,
+    history: Vec<(usize, String)>,
+    preview: Preview,
+    confirm_discard: bool,
 }
 
 impl ConfigScreen {
@@ -133,7 +132,7 @@ impl ConfigScreen {
         themes.focused = true;
         themes.selected = THEMES
             .iter()
-            .position(|&theme| theme == original.theme)
+            .position(|&theme| theme == original.values()[0])
             .unwrap_or(0);
         Ok(Self {
             original,
@@ -141,6 +140,9 @@ impl ConfigScreen {
             fields,
             themes,
             focus: 1,
+            history: Vec::new(),
+            preview: Preview::default(),
+            confirm_discard: false,
         })
     }
 
@@ -185,42 +187,99 @@ impl ConfigScreen {
             })
     }
 
+    fn update_warning(&self, state: &mut AppState) {
+        if self
+            .fields
+            .iter()
+            .zip(self.original.values())
+            .any(|(field, old)| field.value != old)
+        {
+            state.warn(if self.confirm_discard {
+                "Unsaved changes. Press Esc again to discard, or Ctrl+S to save."
+            } else {
+                "Unsaved changes"
+            });
+        } else {
+            state.clear_warning();
+        }
+    }
+
+    fn set_value(&mut self, index: usize, value: String) {
+        self.fields[index].cursor = value.len();
+        self.fields[index].value = value;
+    }
+
+    fn draft(&self) -> UserConfig {
+        let mut draft = self.original.clone();
+        for (index, value) in self.fields.iter().enumerate() {
+            if value.value != self.original.values()[index] && validate(index, &value.value).is_ok()
+            {
+                draft.set(index, value.value.clone());
+            }
+        }
+        draft
+    }
+
+    fn preview_field(&mut self, index: usize, state: &mut AppState) {
+        let result = validate(index, &self.fields[index].value)
+            .and_then(|()| self.preview.apply(&self.original, &self.draft(), index));
+        match result {
+            Ok(()) => state.set_message("Preview ready. Ctrl+S to save."),
+            Err(error) => state.set_message(error.to_string()),
+        }
+    }
+
     fn save_with_feedback(&mut self, state: &mut AppState) -> EventOutcome {
         state.set_message(match self.save() {
             Ok(()) => "Configuration saved".into(),
             Err(error) => error.to_string(),
         });
+        self.update_warning(state);
         EventOutcome::Consumed
     }
 
     fn save(&mut self) -> io::Result<()> {
         let previous = self.original.values();
-        let changes = self
+        let changes: Vec<_> = self
             .fields
             .iter()
             .enumerate()
             .filter(|(index, field)| field.value != previous[*index])
-            .map(|(index, field)| (index, field.value.clone()));
+            .map(|(index, field)| (index, field.value.clone()))
+            .collect();
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let browser = changes.iter().any(|(index, _)| *index == 5);
+        let wallpaper = changes
+            .iter()
+            .any(|(index, _)| matches!(index, 4 | 7..=9 | 22));
+        let hypr = changes
+            .iter()
+            .any(|(index, _)| matches!(index, 2 | 5 | 6 | 10..=21 | 23..=26));
         self.original = save_changes(changes)?;
-        for (field, value) in self.fields.iter_mut().zip(self.original.values()) {
-            field.value = value.into();
-            field.cursor = value.len();
+        self.history.clear();
+        self.confirm_discard = false;
+        let values = self.original.values().map(str::to_owned);
+        for (index, value) in values.into_iter().enumerate() {
+            self.set_value(index, value);
         }
-        Ok(())
+        let apply = (|| {
+            self.preview.finish(None)?;
+            if hypr && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
+                settings::desktop_command("hyprctl", &["reload"])?;
+            }
+            if wallpaper {
+                apply_wallpaper(&self.original)?;
+            }
+            if browser {
+                set_system_browser(self.original.values()[5])?;
+            }
+            Ok::<_, io::Error>(())
+        })();
+        apply
+            .map_err(|error| io::Error::other(format!("Saved, but desktop update failed: {error}")))
     }
-}
-
-fn save_changes(changes: impl IntoIterator<Item = (usize, String)>) -> io::Result<UserConfig> {
-    storage::update(&UserConfig::path(), |config: &mut UserConfig| {
-        for (index, value) in changes {
-            config.set(index, value);
-        }
-        Ok(config.clone())
-    })
-}
-
-fn invalid(message: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, message.into())
 }
 
 fn key_index(key: &str) -> io::Result<usize> {
@@ -231,8 +290,9 @@ fn key_index(key: &str) -> io::Result<usize> {
 
 fn sections(area: Rect) -> std::rc::Rc<[Rect]> {
     Layout::vertical([
-        Constraint::Length(2),
+        Constraint::Length(3),
         Constraint::Min(0),
+        Constraint::Length(1),
         Constraint::Length(1),
     ])
     .margin(1)
@@ -244,8 +304,16 @@ fn theme_layout(body: Rect) -> std::rc::Rc<[Rect]> {
 }
 
 fn tabs(area: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::horizontal([Constraint::Ratio(1, 4); 4]).split(Rect {
+    Layout::horizontal([Constraint::Ratio(1, 6); 6]).split(Rect {
         height: area.height.min(1),
+        ..area
+    })
+}
+
+fn actions(area: Rect) -> std::rc::Rc<[Rect]> {
+    Layout::horizontal([Constraint::Ratio(1, 2); 2]).split(Rect {
+        y: area.y + area.height.min(1),
+        height: area.height.saturating_sub(1).min(1),
         ..area
     })
 }
@@ -283,12 +351,17 @@ impl Component for ConfigScreen {
             };
             frame.render_widget(Paragraph::new(section.label()).centered().style(style), tab);
         }
-        frame.render_widget(
-            Paragraph::new("Save")
-                .centered()
-                .style(Style::default().fg(Color::LightCyan)),
-            tab_areas[3],
-        );
+        for (label, &button) in ["Undo (Ctrl+Z)", "Save (Ctrl+S)"]
+            .iter()
+            .zip(actions(layout[0]).iter())
+        {
+            frame.render_widget(
+                Paragraph::new(*label)
+                    .centered()
+                    .style(Style::default().fg(Color::LightCyan)),
+                button,
+            );
+        }
 
         let body = layout[1];
         if self.section == Section::Themes {
@@ -305,7 +378,12 @@ impl Component for ConfigScreen {
                     ..area
                 };
                 let marker = if index == self.focus { "› " } else { "  " };
-                frame.render_widget(Paragraph::new(format!("{marker}{label}")), label_area);
+                let hint = if choices(index).is_empty() {
+                    ""
+                } else {
+                    "  ‹ / ›"
+                };
+                frame.render_widget(Paragraph::new(format!("{marker}{label}{hint}")), label_area);
                 if area.height > 1 {
                     self.fields[index].render(
                         frame,
@@ -316,9 +394,9 @@ impl Component for ConfigScreen {
             }
         }
         let hint = if self.section == Section::Themes {
-            "F1–F3 Sections   ↑↓ Browse   Enter Select   Ctrl+S Save   Esc Close"
+            "F1–F6 Sections   ↑↓ Browse   Enter Select   Esc Close"
         } else {
-            "F1–F3 Sections   Tab / Shift+Tab Fields   Ctrl+S Save   Esc Close"
+            "F1–F6 Sections   Tab Next   ←/→ Options   Enter Preview   Esc Close"
         };
         frame.render_widget(
             Paragraph::new(if state.message.is_empty() {
@@ -328,6 +406,9 @@ impl Component for ConfigScreen {
             }),
             layout[2],
         );
+        if state.warning.is_some() {
+            state.render_notice(frame, layout[3], "");
+        }
     }
 
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
@@ -341,21 +422,63 @@ impl Component for ConfigScreen {
         };
         let code = key.map(|key| &key.code);
         state.clear_message();
-        if tab == Some(3)
-            || key.is_some_and(|key| key.modifiers.ctrl && key.code == KeyEventCode::Char('s'))
-        {
+        let action = click.and_then(|point| {
+            actions(layout[0])
+                .iter()
+                .position(|area| area.contains(point))
+        });
+        let shortcut =
+            |ch| key.is_some_and(|key| key.modifiers.ctrl && key.code == KeyEventCode::Char(ch));
+        if code == Some(&KeyEventCode::Esc) {
+            self.update_warning(state);
+            if state.warning.is_none() || self.confirm_discard {
+                let restored =
+                    UserConfig::load().and_then(|saved| self.preview.finish(Some(&saved)));
+                if let Err(error) = restored {
+                    state.warn(format!(
+                        "Could not restore preview: {error}. Press Esc again to close."
+                    ));
+                } else {
+                    state.running = false;
+                }
+            } else {
+                self.confirm_discard = true;
+                self.update_warning(state);
+            }
+            return EventOutcome::Consumed;
+        }
+        self.confirm_discard = false;
+        if action == Some(1) || shortcut('s') {
             return self.save_with_feedback(state);
         }
-        if code == Some(&KeyEventCode::Esc) {
-            state.running = false;
+        if action == Some(0) || shortcut('z') {
+            if let Some((index, value)) = self.history.pop() {
+                self.set_value(index, value);
+                self.preview_field(index, state);
+                if index == 0 {
+                    self.themes.selected = THEMES
+                        .iter()
+                        .position(|theme| *theme == self.fields[0].value)
+                        .unwrap_or(0);
+                }
+                if let Some(section) = Section::ALL
+                    .into_iter()
+                    .find(|section| section.fields().iter().any(|(field, _)| *field == index))
+                {
+                    self.switch_section(section);
+                    self.focus(index);
+                }
+            }
+            self.update_warning(state);
             return EventOutcome::Consumed;
         }
         let section = match code {
-            Some(KeyEventCode::F(number @ 1..=3)) => Some(usize::from(*number - 1)),
+            Some(KeyEventCode::F(number @ 1..=6)) => Some(usize::from(*number - 1)),
             _ => tab,
         };
         if let Some(section) = section.and_then(|index| Section::ALL.get(index)) {
             self.switch_section(*section);
+            self.update_warning(state);
             return EventOutcome::Consumed;
         }
 
@@ -382,8 +505,11 @@ impl Component for ConfigScreen {
                 return self.themes.handle_event(event, state);
             }
             if let Some(theme) = self.themes.selected_item() {
-                self.fields[0].value = theme.into();
-                self.fields[0].cursor = theme.len();
+                let theme = theme.to_string();
+                if self.fields[0].value != theme {
+                    self.history.push((0, self.fields[0].value.clone()));
+                    self.set_value(0, theme.clone());
+                }
                 state.set_message(format!("Selected {theme}. Ctrl+S to save."));
             }
         } else if let Some(point) = click {
@@ -395,10 +521,7 @@ impl Component for ConfigScreen {
                 return EventOutcome::Ignored;
             };
             self.focus(index);
-        } else if matches!(
-            code,
-            Some(KeyEventCode::Tab | KeyEventCode::BackTab | KeyEventCode::Enter)
-        ) {
+        } else if matches!(code, Some(KeyEventCode::Tab | KeyEventCode::BackTab)) {
             let fields = self.section.fields();
             let position = fields
                 .iter()
@@ -410,9 +533,39 @@ impl Component for ConfigScreen {
                 1
             };
             self.focus(fields[(position + step) % fields.len()].0);
+        } else if code == Some(&KeyEventCode::Enter) {
+            self.preview_field(self.focus, state);
         } else {
-            return self.fields[self.focus].handle_event(event, state);
+            let index = self.focus;
+            let previous = self.fields[index].value.clone();
+            let options = choices(index);
+            let outcome = if !options.is_empty()
+                && matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right))
+            {
+                let current = options
+                    .iter()
+                    .position(|option| *option == previous)
+                    .unwrap_or(0);
+                let step = if code == Some(&KeyEventCode::Left) {
+                    options.len() - 1
+                } else {
+                    1
+                };
+                self.set_value(index, options[(current + step) % options.len()].into());
+                self.preview_field(index, state);
+                EventOutcome::Consumed
+            } else if options.is_empty() {
+                self.fields[index].handle_event(event, state)
+            } else {
+                EventOutcome::Ignored
+            };
+            if previous != self.fields[index].value {
+                self.history.push((index, previous));
+            }
+            self.update_warning(state);
+            return outcome;
         }
+        self.update_warning(state);
         EventOutcome::Consumed
     }
 
@@ -424,7 +577,7 @@ impl Component for ConfigScreen {
 fn run_cli(args: &[String]) -> io::Result<()> {
     match args {
         [help] if matches!(help.as_str(), "-h" | "--help") => {
-            println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | themes | theme NAME]");
+            println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | themes | theme NAME | apply-wallpaper]");
             println!("Keys: {}", KEYS.join(", "));
         }
         [command] if command == "list" => {
@@ -444,6 +597,7 @@ fn run_cli(args: &[String]) -> io::Result<()> {
                 .collect::<io::Result<Vec<_>>>()?;
             save_changes(changes)?;
         }
+        [command] if command == "apply-wallpaper" => apply_wallpaper(&UserConfig::load()?)?,
         [command] if command == "themes" => {
             println!("{}", THEMES.join("\n"));
         }

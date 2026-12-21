@@ -155,3 +155,28 @@ Run these commands in a terminal or a script. Run `devdots shelf`, `devdots conf
 Image indices start at zero. Removing a shelf entry leaves the image file on disk. Set `DEVDOTS_IMAGE_DIR` to use a different Pictures directory. The image shelf and configuration screen share their saved state with the CLI under `${XDG_CONFIG_HOME:-$HOME/.config}/devdots`. In the config screen, use Ctrl+S to save staged edits.
 
 The installed `qs shelf` and `qs config` wrappers accept the same subcommands. Use `devdots menu image-shelf list` to select a menu and run its command directly.
+
+## Configuration screen
+
+Open `devdots config` and click the section tabs, or press F1–F6. GUI contains
+opacity, keyboard layout, and scrolling. Defaults contains the terminal,
+editor, file manager, and browser. Enter a desktop ID such as
+`org.mozilla.firefox.desktop` for the browser. Saving sets the desktop's
+default browser through `xdg-settings` in a graphical session.
+
+Use Tab to move through fields and the arrow keys to cycle fixed choices.
+Animations, wallpaper, and Hyprland settings can preview before saving.
+Press Enter to preview a typed value once it is complete. Wallpaper preview
+requires a previous static wallpaper to restore. Some preferences, such as the
+stored font name and theme name, do not reload the desktop.
+
+Ctrl+Z or **Undo** reverses the last edit. Ctrl+S or **Save** keeps the changes.
+If you leave with unsaved edits, the screen warns you first. Press Esc again
+to discard and restore the saved settings.
+
+Overrides live in `${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.env`.
+Hyprland reads that file on reload alongside the tracked Lua defaults. The
+wallpaper selector reads the same position, resize, and transition values.
+Existing `config-screen.toml` values migrate on the first save. Keybind values
+are chords such as `SUPER + SHIFT + F12` for the actions listed in the Keybinds
+tab.

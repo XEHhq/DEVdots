@@ -4,20 +4,22 @@ local SA = "SUPER + ALT"
 local SS = "SUPER + SHIFT"
 local SC = "SUPER + CTRL"
 
+local setting = require("settings")
+
 -- Terminal
-hl.bind(S .. " + T", hl.dsp.exec_cmd(TERMINAL))
+hl.bind(setting("BIND_TERMINAL", S .. " + T"), hl.dsp.exec_cmd(TERMINAL))
 
 -- Close active window
-hl.bind(S .. " + Q", hl.dsp.window.close())
+hl.bind(setting("BIND_CLOSE", S .. " + Q"), hl.dsp.window.close())
 
 -- File manager (Nautilus)
-hl.bind(S .. " + E", hl.dsp.exec_cmd(FILE_EXPLORER))
+hl.bind(setting("BIND_FILES", S .. " + E"), hl.dsp.exec_cmd(FILE_EXPLORER))
 
 -- Fullscreen
 hl.bind(S .. " + F", hl.dsp.window.fullscreen())
 
 -- Browser (Chromium ignores GTK theming; force dark chrome)
-hl.bind(S .. " + W", hl.dsp.exec_cmd(BROWSER .. " --force-dark-mode"))
+hl.bind(setting("BIND_BROWSER", S .. " + W"), hl.dsp.exec_cmd(BROWSER))
 
 -- Lock screen
 hl.bind(S .. " + L", hl.dsp.exec_cmd("hyprlock"))
@@ -96,7 +98,7 @@ hl.bind(S  .. " + C",     hl.dsp.exec_cmd("chromium --force-dark-mode"))
 
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)
-hl.bind(SA .. " + C", hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))
+hl.bind(setting("BIND_CONFIG", SA .. " + C"), hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))
 
 -- QS app menu (select which app to launch)
 hl.bind(SA .. " + M", hl.dsp.exec_cmd("$HOME/.local/bin/devdots menu"))

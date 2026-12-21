@@ -164,11 +164,25 @@ set_static() {
             awww-daemon &
             sleep 0.5
         fi
-        awww img "$img" \
-            --transition-type grow \
-            --transition-pos center \
-            --transition-duration 2 \
-            --transition-fps 60 || true
+        local mode transition duration origin resize
+        local config_screen="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
+        mode="$("$config_screen" get wallpaper_mode 2>/dev/null)" || mode="${DEVDOTS_WALLPAPER_MODE:-fill}"
+        transition="$("$config_screen" get wallpaper_transition 2>/dev/null)" || transition="${DEVDOTS_WALLPAPER_TRANSITION:-grow}"
+        duration="$("$config_screen" get wallpaper_duration 2>/dev/null)" || duration="${DEVDOTS_WALLPAPER_DURATION:-1}"
+        origin="$("$config_screen" get wallpaper_position 2>/dev/null)" || origin="${DEVDOTS_WALLPAPER_POSITION:-center}"
+        case "$mode" in
+            fit|stretch) resize="$mode" ;;
+            center) resize=no ;;
+            *) resize=crop ;;
+        esac
+        case "$origin" in
+            top-left) origin=0,1 ;; top) origin=0.5,1 ;; top-right) origin=1,1 ;;
+            left) origin=0,0.5 ;; right) origin=1,0.5 ;;
+            bottom-left) origin=0,0 ;; bottom) origin=0.5,0 ;; bottom-right) origin=1,0 ;;
+            *) origin=center ;;
+        esac
+        awww img --resize "$resize" --transition-type "$transition" \
+            --transition-pos "$origin" --transition-duration "$duration" --transition-fps 60 -- "$img" || true
     fi
 
     if ! apply_cached_theme "$name"; then

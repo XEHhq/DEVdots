@@ -1,0 +1,467 @@
+use quickshelf::storage;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::{self, File, OpenOptions},
+    io::{self, Write},
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+pub const KEYS: [&str; 27] = [
+    "theme",
+    "font",
+    "terminal",
+    "editor",
+    "wallpaper",
+    "browser",
+    "file_manager",
+    "wallpaper_mode",
+    "wallpaper_transition",
+    "wallpaper_duration",
+    "animations",
+    "animation_speed",
+    "window_animation",
+    "workspace_animation",
+    "bind_terminal",
+    "bind_browser",
+    "bind_files",
+    "bind_config",
+    "bind_close",
+    "animate_windows",
+    "animate_borders",
+    "animate_workspaces",
+    "wallpaper_position",
+    "active_opacity",
+    "inactive_opacity",
+    "keyboard_layout",
+    "natural_scroll",
+];
+const DEFAULTS: [&str; KEYS.len()] = [
+    "catppuccin",
+    "JetBrainsMono Nerd Font",
+    "kitty",
+    "nano",
+    "",
+    "",
+    "nautilus",
+    "fill",
+    "grow",
+    "1",
+    "1",
+    "normal",
+    "slide",
+    "slidevert",
+    "SUPER + T",
+    "SUPER + W",
+    "SUPER + E",
+    "SUPER + ALT + C",
+    "SUPER + Q",
+    "1",
+    "1",
+    "1",
+    "center",
+    "0.95",
+    "0.85",
+    "us",
+    "0",
+];
+
+pub fn env_key(index: usize) -> String {
+    format!("DEVDOTS_{}", KEYS[index].to_ascii_uppercase())
+}
+
+pub fn choices(index: usize) -> &'static [&'static str] {
+    match KEYS[index] {
+        "wallpaper_mode" => &["fill", "fit", "stretch", "center"],
+        "wallpaper_transition" => &["none", "grow", "fade", "wipe"],
+        "wallpaper_position" => &[
+            "center",
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+        ],
+        "animations" | "animate_windows" | "animate_borders" | "animate_workspaces"
+        | "natural_scroll" => &["1", "0"],
+        "animation_speed" => &["slow", "normal", "fast"],
+        "window_animation" => &["slide", "popin"],
+        "workspace_animation" => &["slidevert", "slide", "fade"],
+        _ => &[],
+    }
+}
+
+pub fn invalid(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message.into())
+}
+
+pub fn validate(index: usize, value: &str) -> io::Result<()> {
+    let key = KEYS[index];
+    let options = choices(index);
+    let valid = !value.chars().any(char::is_control)
+        && if !options.is_empty() {
+            options.contains(&value)
+        } else {
+            match key {
+                "browser" => {
+                    value.is_empty() || (value.ends_with(".desktop") && simple_name(value))
+                }
+                "terminal" | "editor" | "file_manager" => simple_name(value),
+                "keyboard_layout" => {
+                    !value.is_empty()
+                        && value
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b",_".contains(&b))
+                }
+                "active_opacity" | "inactive_opacity" => {
+                    value.parse::<f32>().is_ok_and(|n| (0.1..=1.0).contains(&n))
+                }
+                "wallpaper_duration" => value
+                    .parse::<f32>()
+                    .is_ok_and(|n| (0.1..=60.0).contains(&n)),
+                key if key.starts_with("bind_") => valid_binding(value),
+                _ => true,
+            }
+        };
+    if valid {
+        Ok(())
+    } else {
+        Err(invalid(format!("Invalid value for {key}: {value:?}")))
+    }
+}
+
+fn simple_name(value: &str) -> bool {
+    !value.is_empty()
+        && !value.starts_with('-')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+}
+
+fn valid_binding(value: &str) -> bool {
+    let mut parts = value.split('+').map(str::trim).collect::<Vec<_>>();
+    let Some(key) = parts.pop() else { return false };
+    let mut seen = Vec::new();
+    simple_name(key)
+        && parts.into_iter().all(|modifier| {
+            let known = ["SUPER", "ALT", "SHIFT", "CTRL"].contains(&modifier);
+            let unique = !seen.contains(&modifier);
+            seen.push(modifier);
+            known && unique
+        })
+}
+
+pub fn config_dir() -> PathBuf {
+    dirs::config_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("devdots")
+}
+
+#[derive(Clone)]
+pub struct UserConfig {
+    values: BTreeMap<String, String>,
+}
+
+impl UserConfig {
+    pub fn load() -> io::Result<Self> {
+        Self::load_from(&config_dir())
+    }
+
+    fn load_from(directory: &Path) -> io::Result<Self> {
+        let mut values = BTreeMap::new();
+        for index in 0..KEYS.len() {
+            let key = env_key(index);
+            if let Ok(value) = std::env::var(&key) {
+                if validate(index, &value).is_ok() {
+                    values.insert(key, value);
+                }
+            }
+        }
+        match fs::read_to_string(directory.join("settings.env")) {
+            Ok(text) => values.extend(text.lines().filter_map(|line| {
+                let (key, value) = line.split_once('=')?;
+                key.starts_with("DEVDOTS_")
+                    .then(|| (key.into(), value.into()))
+            })),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let legacy: BTreeMap<String, toml::Value> =
+                    storage::load(&directory.join("config-screen.toml"))?;
+                for (index, key) in KEYS.iter().enumerate() {
+                    if let Some(value) = legacy
+                        .get(*key)
+                        .and_then(toml::Value::as_str)
+                        .filter(|value| validate(index, value).is_ok())
+                    {
+                        values.insert(env_key(index), value.to_string());
+                    }
+                }
+            }
+            Err(error) => return Err(error),
+        }
+        Ok(Self { values })
+    }
+
+    pub fn values(&self) -> [&str; KEYS.len()] {
+        std::array::from_fn(|index| {
+            self.values
+                .get(&env_key(index))
+                .map_or(DEFAULTS[index], String::as_str)
+        })
+    }
+
+    pub fn set(&mut self, index: usize, value: String) {
+        self.values.insert(env_key(index), value);
+    }
+
+    fn validate_bindings(&self) -> io::Result<()> {
+        let mut bindings = BTreeSet::new();
+        for value in &self.values()[14..=18] {
+            let mut parts: Vec<_> = value
+                .split('+')
+                .map(|part| part.trim().to_ascii_lowercase())
+                .collect();
+            parts.sort_unstable();
+            if !bindings.insert(parts) {
+                return Err(invalid(format!("Shortcut is assigned twice: {value}")));
+            }
+        }
+        Ok(())
+    }
+
+    fn write(&self, path: &Path, preview: bool) -> io::Result<()> {
+        let parent = path
+            .parent()
+            .ok_or_else(|| invalid("Missing settings directory"))?;
+        fs::create_dir_all(parent)?;
+        let temporary = path.with_added_extension(format!("{}.new", std::process::id()));
+        let result = (|| {
+            let mut file = File::create(&temporary)?;
+            if preview {
+                writeln!(file, "DEVDOTS_PREVIEW_PID={}", std::process::id())?;
+            }
+            for (key, value) in &self.values {
+                writeln!(file, "{key}={value}")?;
+            }
+            file.sync_all()?;
+            fs::rename(&temporary, path)
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        result
+    }
+}
+
+fn lock_file(path: PathBuf) -> io::Result<File> {
+    OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)
+}
+
+pub fn save_changes(changes: impl IntoIterator<Item = (usize, String)>) -> io::Result<UserConfig> {
+    let directory = config_dir();
+    fs::create_dir_all(&directory)?;
+    let lock = lock_file(directory.join("settings.lock"))?;
+    lock.lock()?;
+    let mut config = UserConfig::load_from(&directory)?;
+    for (index, value) in changes {
+        validate(index, &value)?;
+        config.set(index, value);
+    }
+    config.validate_bindings()?;
+    config.write(&directory.join("settings.env"), false)?;
+    Ok(config)
+}
+
+pub fn desktop_command(program: &str, args: &[&str]) -> io::Result<()> {
+    let status = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!("{program} exited with {status}")))
+    }
+}
+
+fn in_hyprland() -> bool {
+    std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+}
+
+pub fn set_system_browser(browser: &str) -> io::Result<()> {
+    if browser.is_empty() {
+        return Ok(());
+    }
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some() {
+        desktop_command("xdg-settings", &["set", "default-web-browser", browser])?;
+    }
+    Ok(())
+}
+
+pub fn apply_wallpaper(config: &UserConfig) -> io::Result<()> {
+    if !in_hyprland() {
+        return Ok(());
+    }
+    let values = config.values();
+    let fallback = dirs::cache_dir().map(|path| path.join("current_wallpaper.png"));
+    let path = if values[4].is_empty() {
+        fallback
+            .as_deref()
+            .and_then(Path::to_str)
+            .filter(|path| Path::new(path).is_file())
+    } else {
+        Some(values[4])
+    };
+    let Some(path) = path else { return Ok(()) };
+    if !Path::new(path).is_file() {
+        return Err(invalid("Wallpaper file does not exist"));
+    }
+    let resize = match values[7] {
+        "fit" => "fit",
+        "stretch" => "stretch",
+        "center" => "no",
+        _ => "crop",
+    };
+    let position = match values[22] {
+        "top-left" => "0,1",
+        "top" => "0.5,1",
+        "top-right" => "1,1",
+        "left" => "0,0.5",
+        "right" => "1,0.5",
+        "bottom-left" => "0,0",
+        "bottom" => "0.5,0",
+        "bottom-right" => "1,0",
+        _ => "center",
+    };
+    desktop_command(
+        "awww",
+        &[
+            "img",
+            "--resize",
+            resize,
+            "--transition-type",
+            values[8],
+            "--transition-duration",
+            values[9],
+            "--transition-pos",
+            position,
+            "--",
+            path,
+        ],
+    )
+}
+
+#[derive(Default)]
+pub struct Preview {
+    environment: Option<(PathBuf, File)>,
+    wallpaper: bool,
+}
+
+impl Preview {
+    pub fn apply(
+        &mut self,
+        baseline: &UserConfig,
+        draft: &UserConfig,
+        index: usize,
+    ) -> io::Result<()> {
+        if !in_hyprland() {
+            return Ok(());
+        }
+        if matches!(index, 4 | 7..=9 | 22) {
+            let path = baseline.values()[4];
+            let restorable = if path.is_empty() {
+                dirs::cache_dir().is_some_and(|p| p.join("current_wallpaper.png").is_file())
+            } else {
+                Path::new(path).is_file()
+            };
+            if !restorable {
+                return Err(invalid(
+                    "Save to apply wallpaper. No previous wallpaper is available for Undo.",
+                ));
+            }
+            apply_wallpaper(draft)?;
+            self.wallpaper = true;
+        } else if matches!(index, 2 | 5 | 6 | 10..=21 | 23..=26) {
+            draft.validate_bindings()?;
+            if self.environment.is_none() {
+                let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+                    .ok_or_else(|| invalid("Missing XDG_RUNTIME_DIR"))?;
+                let directory = PathBuf::from(runtime).join("devdots");
+                fs::create_dir_all(&directory)?;
+                let lock = lock_file(directory.join("settings-preview.lock"))?;
+                lock.try_lock()
+                    .map_err(|_| invalid("Another configuration screen is previewing settings"))?;
+                self.environment = Some((directory.join("settings-preview.env"), lock));
+            }
+            let (path, _) = self.environment.as_ref().unwrap();
+            draft.write(path, true)?;
+            desktop_command("hyprctl", &["reload"])?;
+        }
+        Ok(())
+    }
+
+    pub fn finish(&mut self, restore: Option<&UserConfig>) -> io::Result<()> {
+        let environment = if let Some((path, _lock)) = self.environment.take() {
+            let removal = fs::remove_file(path);
+            let reload = desktop_command("hyprctl", &["reload"]);
+            removal.and(reload)
+        } else {
+            Ok(())
+        };
+        let wallpaper = if std::mem::take(&mut self.wallpaper) {
+            restore.map_or(Ok(()), apply_wallpaper)
+        } else {
+            Ok(())
+        };
+        environment.and(wallpaper)
+    }
+}
+
+impl Drop for Preview {
+    fn drop(&mut self) {
+        let saved = UserConfig::load().ok();
+        let _ = self.finish(saved.as_ref());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_duplicate_keybinds_independent_of_modifier_order() {
+        let mut config = UserConfig {
+            values: BTreeMap::new(),
+        };
+        config.set(14, "ALT + SUPER + C".into());
+        assert!(config.validate_bindings().is_err());
+        config.set(14, "ALT + SUPER + F12".into());
+        assert!(config.validate_bindings().is_ok());
+    }
+
+    #[test]
+    fn rejects_invalid_numbers_controls_and_shell_syntax() {
+        for (index, value) in [
+            (2, "kitty; other"),
+            (5, "firefox"),
+            (9, "NaN"),
+            (14, "SUPER + SUPER + T"),
+            (23, "1.5"),
+            (4, "image.png\nDEVDOTS_ANIMATIONS=0"),
+        ] {
+            assert!(validate(index, value).is_err(), "{value:?}");
+        }
+        assert!(validate(5, "org.mozilla.firefox.desktop").is_ok());
+        assert!(validate(14, "SUPER + SHIFT + F12").is_ok());
+        assert!(validate(4, "/tmp/a wallpaper=1.png").is_ok());
+    }
+}

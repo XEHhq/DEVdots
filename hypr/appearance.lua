@@ -1,3 +1,4 @@
+local setting = require("settings")
 local ok, colors = pcall(require, "colors")
 if not ok then
     colors = {
@@ -27,8 +28,8 @@ hl.config({
     },
     decoration = {
         rounding           = 0,
-        active_opacity     = 0.95,
-        inactive_opacity   = 0.85,
+        active_opacity     = tonumber(setting("ACTIVE_OPACITY", "0.95")) or 0.95,
+        inactive_opacity   = tonumber(setting("INACTIVE_OPACITY", "0.85")) or 0.85,
         fullscreen_opacity = 1.0,
         blur = {
             enabled            = true,
