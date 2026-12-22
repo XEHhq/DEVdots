@@ -99,6 +99,13 @@ git -C "$SANDBOX_REPO" init -q
 git -C "$SANDBOX_REPO" -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
 export TEST_APP_TAG="devdots-apps-$(git -C "$SANDBOX_REPO" rev-parse HEAD)"
 export TEST_APP_ASSET="$FIXTURE/app"
+export TEST_FINDER_SHA="$(git -C "$SANDBOX_REPO" rev-parse HEAD)"
+cat > "$FIXTURE/bin/gh" <<'EOF'
+#!/bin/sh
+[ "$1" = api ] && [ "$2" = repos/XEHhq/XEHfinder/commits/pre-prod ] || exit 1
+printf '%s\n' "$TEST_FINDER_SHA"
+EOF
+chmod +x "$FIXTURE/bin/gh"
 cat > "$TEST_APP_ASSET" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*"
@@ -115,13 +122,13 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 case "$url" in
-    *"/releases/download/$TEST_APP_TAG/"*.sha256)
+    *"/releases/download/$TEST_APP_TAG/"*.sha256|*"/releases/download/xehfinder-$TEST_FINDER_SHA/"*.sha256)
         if [ "${TEST_BAD_CHECKSUM:-0}" = 1 ]; then
             printf "%064d  fixture\n" 0 > "$output"
         else
             sha256sum "$TEST_APP_ASSET" > "$output"
         fi ;;
-    *"/releases/download/$TEST_APP_TAG/"*) cp "$TEST_APP_ASSET" "$output" ;;
+    *"/releases/download/$TEST_APP_TAG/"*|*"/releases/download/xehfinder-$TEST_FINDER_SHA/"*) cp "$TEST_APP_ASSET" "$output" ;;
     *) exit 1 ;;
 esac
 EOF
@@ -144,6 +151,12 @@ export PATH="$FIXTURE/bin:$PATH"
 [ ! -L "$HOME/.config/matugen/theme-selector.sh" ] || fail "obsolete theme selector installed"
 [ -r "$HOME/Pictures/Wallpapers/nord-dusk.png" ] || fail "former theme artwork missing from wallpaper picker"
 [ -L "$HOME/.local/bin/devdots" ] || fail "devdots CLI not linked"
+if [[ $(uname -m) == x86_64 ]]; then
+    [ "$("$HOME/.local/bin/devdots" finder --inline --version)" = "--version" ] ||
+        fail "default Finder installation or launch failed"
+fi
+grep -Fq '"SUPER + I", hl.dsp.exec_cmd("$HOME/.local/bin/devdots finder")' hypr/keybinds.lua ||
+    fail "Finder shortcut is missing"
 [ -f "$HOME/.config/devdots/devdots.bash" ] || fail "bash aliases not installed"
     grep -q 'DEVdots aliases >>>' "$HOME/.bashrc" || fail "bashrc missing DEVdots managed block"
     grep -q 'Installation complete' "$FIXTURE/install.log" || fail "install did not reach completion banner"

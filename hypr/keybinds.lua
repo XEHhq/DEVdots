@@ -17,6 +17,7 @@ bind("BIND_CLOSE", "Close active window", "SUPER + Q", hl.dsp.window.close())
 
 -- File manager (Nautilus)
 bind("BIND_FILES", "Open file manager", "SUPER + E", hl.dsp.exec_cmd(FILE_EXPLORER))
+bind("BIND_FINDER", "Open XEHfinder", "SUPER + I", hl.dsp.exec_cmd("$HOME/.local/bin/devdots finder"))
 
 -- Fullscreen
 bind("BIND_FULLSCREEN", "Toggle fullscreen", "SUPER + F", hl.dsp.window.fullscreen())

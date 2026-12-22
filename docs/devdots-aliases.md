@@ -220,3 +220,14 @@ In **GUI → Battery indicator**, **Auto** shows battery percentage whenever a
 system battery is present. **On** keeps the indicator visible, showing N/A if
 there is no battery. **Off** hides it. The bar updates automatically and uses
 battery icons from JetBrainsMono Nerd Font.
+
+
+### XEHfinder
+
+Press **Super+I** or run `devdots finder` to open XEHfinder. **Super+E**
+continues to open the configured desktop file manager, which defaults to
+Nautilus. Installing Finder does not change the folder association.
+
+DEVdots installs the tested Finder build from the pre-production channel. With
+a private package, sign into `gh` with an account that can read
+`XEHhq/XEHfinder` and rerun `devdots update`.

@@ -720,6 +720,10 @@ if ! "$DOTFILES_DIR/scripts/fetch-devdots-apps.sh"; then
     warn "DEVdots Config Screen and Image Shelf were not updated. Retry devdots update when the build and GitHub are reachable."
 fi
 
+if ! "$DOTFILES_DIR/scripts/fetch-xehfinder.sh"; then
+    warn "XEHfinder could not be updated. An existing installation remains available."
+fi
+
 # Generate initial devdots.conf so Hyprland doesn't fail on first run
 generate_devdots_conf() {
     local conf="$HOME/.config/hypr/devdots.conf"

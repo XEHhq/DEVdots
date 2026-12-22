@@ -26,6 +26,7 @@ Commands:
                         See: devdots config --help. Use --inline for the current terminal.
   shelf [COMMAND]       Open Image Shelf or run a headless command.
                         See: devdots shelf --help. Use --inline for the current terminal.
+  finder [--inline]     Open XEHfinder.
   notifications [--inline] Open the QuickShelf notification drawer.
   app-shelf [COMMAND]   Open App Shelf or run a headless command.
                         See: devdots app-shelf --help
@@ -188,6 +189,7 @@ case "${1:-}" in
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
     wallpaper)    shift; exec "$REPO_DIR/scripts/wallpaper-select.sh" "$@" ;;
+    finder)        launch_app "${XDG_BIN_HOME:-$HOME/.local/bin}/xehfinder" xehfinder "${@:2}" ;;
     notifications)
         app="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
         if [ "${2:-}" = --inline ] || [ -z "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
