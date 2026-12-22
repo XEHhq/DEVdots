@@ -26,6 +26,7 @@ Commands:
                         See: devdots config --help. Use --inline for the current terminal.
   shelf [COMMAND]       Open Image Shelf or run a headless command.
                         See: devdots shelf --help. Use --inline for the current terminal.
+  notifications [--inline] Open the QuickShelf notification drawer.
   app-shelf [COMMAND]   Open App Shelf or run a headless command.
                         See: devdots app-shelf --help
   menu [--list|APP]     Show the installed QuickShelf apps or select one by name.
@@ -182,6 +183,14 @@ case "${1:-}" in
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
     wallpaper)    shift; exec "$REPO_DIR/scripts/wallpaper-select.sh" "$@" ;;
+    notifications)
+        app="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
+        if [ "${2:-}" = --inline ] || [ -z "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
+            exec "$app" notifications
+        fi
+        exec kitty --class devdots-notifications -o initial_window_width=70c \
+            -o initial_window_height=31c "$app" notifications
+        ;;
     config)       cmd_config "$@" ;;
     menu)         cmd_menu "$@" ;;
     shelf)        cmd_shelf "$@" ;;

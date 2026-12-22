@@ -193,3 +193,19 @@ Shortcut edits are stored as environment overrides, for example
 `DEVDOTS_BIND_WORKSPACE_1=ALT + 1`. To make a new Lua shortcut editable, declare
 it with `bind("BIND_MY_ACTION", "My action", "SUPER + F12", dispatcher)` on
 one line, or use `bind_resize` inside the resize submap.
+
+Highlight a shortcut and press Space, then press the new chord. Enter twice
+also starts capture. Escape cancels capture, and Ctrl+S saves. Manual text
+editing remains available with Enter once. Super requires an enhanced
+terminal such as Kitty. If Hyprland already intercepts a chord, enter it
+manually.
+
+## Notifications
+
+Super+N, the Waybar notification button, or `devdots notifications` opens
+the QuickShelf drawer. SwayNC still accepts notifications and controls Do Not
+Disturb. Its receive hook supplies text for the drawer and a short-lived Kitty
+popup. Use **d** to dismiss the selected notification, **c** to clear the
+drawer and SwayNC, and **Esc** to close. The drawer collects received messages
+for the current login session. Application action buttons are available in
+SwayNC's native panel via `swaync-client --toggle-panel`.

@@ -256,7 +256,7 @@ install_scripts() {
     if [[ "$(readlink "$CONFIG_DIR/matugen/theme-selector.sh")" == "$DOTFILES_DIR/scripts/theme-selector.sh" ]]; then
         rm -- "$CONFIG_DIR/matugen/theme-selector.sh"
     fi
-    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
+    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py notification-receive.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 

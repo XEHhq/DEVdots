@@ -19,11 +19,11 @@ def terminal_text(output):
     return re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output).replace(b" ", b"")
 
 
-def run_tui(executable, env, actions):
+def run_tui(executable, env, actions, args=()):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
     process = subprocess.Popen(
-        [executable], stdin=slave, stdout=slave, stderr=slave, env=env
+        [executable, *args], stdin=slave, stdout=slave, stderr=slave, env=env
     )
     os.close(slave)
     try:
@@ -120,13 +120,23 @@ def main(config, shelf):
         run_tui(config, env, [
             (b"", b"Font"),
             (b"\x1b[D", b"F8"),
-            (b"\r\x7f9", b"Unsavedchanges"),
-            (b"\x13", b"Configurationsaved"),
+            (b" ", b"Press"),
+            (b"\x1b[20~", b"Unsavedchanges"),
+            (b"\x13", b"gurationsaved"),
             (b"\x1b", b"Tabs"),
             (b"\x1b", None),
         ])
         assert declarations.read_text() == source
         assert subprocess.check_output([config, "get", "bind_local_1"], env=env) == b"F9\n"
+
+        notice_env = dict(env, XDG_RUNTIME_DIR=str(runtime), SWAYNC_ID="42",
+                          SWAYNC_APP_NAME="Test App", SWAYNC_SUMMARY="First message",
+                          SWAYNC_BODY="Notification body")
+        subprocess.run([config, "notification-receive"], env=notice_env, check=True)
+        run_tui(config, notice_env, [(b"", b"Notificationbody"), (b"q", None)],
+                args=["notifications"])
+        run_tui(config, notice_env, [(b"", b"Notificationbody")],
+                args=["notification-popup", "42"])
 
 
 

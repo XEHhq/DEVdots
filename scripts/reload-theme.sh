@@ -18,7 +18,7 @@ fi
 
 # --- SwayNC : reload CSS in-place ---
 if pgrep -x swaync > /dev/null; then
-    swaync-client --reload-css 2>/dev/null || swaync-client -R 2>/dev/null || true
+    timeout --kill-after=1s 3s swaync-client --reload-css 2>/dev/null || true
     echo "   SwayNC CSS reloaded"
 fi
 
@@ -28,10 +28,10 @@ if command -v hyprctl &>/dev/null && [ -f "$CONFIG_DIR/hypr/colors.lua" ]; then
     c4=$(grep "color4" "$CONFIG_DIR/hypr/colors.lua" | head -1 | sed "s/.*= \"\(.*\)\",/\1/" || true)
     c8=$(grep "color8" "$CONFIG_DIR/hypr/colors.lua" | head -1 | sed "s/.*= \"\(.*\)\",/\1/" || true)
     if [ -n "$c1" ] && [ -n "$c4" ]; then
-        hyprctl keyword general:col.active_border "rgba(${c1}ee) rgba(${c4}ee) 45deg" &>/dev/null || true
+        timeout --kill-after=1s 3s hyprctl keyword general:col.active_border "rgba(${c1}ee) rgba(${c4}ee) 45deg" &>/dev/null || true
     fi
     if [ -n "$c8" ]; then
-        hyprctl keyword general:col.inactive_border "rgba(${c8}ee)" &>/dev/null || true
+        timeout --kill-after=1s 3s hyprctl keyword general:col.inactive_border "rgba(${c8}ee)" &>/dev/null || true
     fi
     echo "   Hyprland border colors updated"
 fi
@@ -58,14 +58,15 @@ BROWSER_COLOR
     fi
 fi
 
-# --- Quick Shelf: reload the generated TUI palette ---
+# Older QuickShelf builds exposed a reload command over IPC. A stale or
+# unresponsive shelf must never hold the installer or wallpaper picker open.
 if pgrep -x quick-shelf > /dev/null; then
-    if command -v quick-shelf &>/dev/null; then
-        quick-shelf --reload-style >/dev/null 2>&1 || true
-        echo "   Quick Shelf CSS reloaded"
-    elif [ -x "$HOME/.local/bin/quick-shelf" ]; then
-        "$HOME/.local/bin/quick-shelf" --reload-style >/dev/null 2>&1 || true
-        echo "   Quick Shelf CSS reloaded"
+    shelf=$(command -v quick-shelf || true)
+    if [ -z "$shelf" ] && [ -x "$HOME/.local/bin/quick-shelf" ]; then
+        shelf="$HOME/.local/bin/quick-shelf"
+    fi
+    if [ -n "$shelf" ] && timeout --kill-after=1s 2s "$shelf" --reload-style >/dev/null 2>&1; then
+        echo "   QuickShelf CSS reloaded"
     fi
 fi
 

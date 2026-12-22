@@ -60,6 +60,42 @@ fn parse(source: &str) -> io::Result<Vec<Binding>> {
     Ok(bindings)
 }
 
+pub fn captured_chord(key: &quickshelf::event::KeyCodeEvent) -> Option<String> {
+    use quickshelf::event::KeyEventCode as Code;
+    let name = match key.code {
+        Code::Char(' ') => "space".into(),
+        Code::Char(c) if c.is_ascii_alphanumeric() => c.to_ascii_uppercase().to_string(),
+        Code::F(n) => format!("F{n}"),
+        Code::Enter => "Return".into(),
+        Code::Backspace => "BackSpace".into(),
+        Code::Tab | Code::BackTab => "Tab".into(),
+        Code::Left => "Left".into(),
+        Code::Right => "Right".into(),
+        Code::Up => "Up".into(),
+        Code::Down => "Down".into(),
+        Code::Home => "Home".into(),
+        Code::End => "End".into(),
+        Code::PageUp => "Page_Up".into(),
+        Code::PageDown => "Page_Down".into(),
+        Code::Delete => "Delete".into(),
+        Code::Insert => "Insert".into(),
+        _ => return None,
+    };
+    let mut chord = Vec::new();
+    for (active, modifier) in [
+        (key.modifiers.super_key, "SUPER"),
+        (key.modifiers.ctrl, "CTRL"),
+        (key.modifiers.alt, "ALT"),
+        (key.modifiers.shift || key.code == Code::BackTab, "SHIFT"),
+    ] {
+        if active {
+            chord.push(modifier);
+        }
+    }
+    chord.push(&name);
+    Some(chord.join(" + "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

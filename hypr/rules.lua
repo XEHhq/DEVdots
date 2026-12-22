@@ -126,3 +126,20 @@ hl.window_rule({
     match  = { class = ".*" },
     opacity = "0.95 override 0.85 override",
 })
+
+hl.window_rule({
+    name = "quickshelf-notification-drawer",
+    match = { class = "^devdots-notifications$" },
+    float = true,
+    center = true,
+    size = { 640, 680 },
+})
+
+hl.window_rule({
+    name = "quickshelf-notification-popup",
+    match = { class = "^devdots-notification-popup$" },
+    float = true,
+    no_focus = true,
+    no_initial_focus = true,
+    move = "monitor_w-window_w-16 16",
+})

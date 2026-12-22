@@ -153,7 +153,7 @@
     "exec": "~/.config/waybar/scripts/notification.sh",
     "return-type": "json",
     "interval": 10,
-    "on-click": "swaync-client -t",
+    "on-click": "$HOME/.local/bin/devdots notifications",
     "on-click-right": "swaync-client -d",
     "tooltip": true
   },

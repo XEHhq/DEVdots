@@ -14,6 +14,7 @@ use ratatui::{
 };
 use std::io;
 mod bindings;
+mod notifications;
 mod settings;
 use settings::{
     apply_wallpaper, choices, invalid, save_changes, set_system_browser, validate, Preview,
@@ -90,6 +91,7 @@ struct ConfigScreen {
     fields: Vec<Input>,
     focus: usize,
     editing: bool,
+    capturing: bool,
     history: Vec<(usize, String)>,
     preview: Preview,
     confirm_discard: bool,
@@ -115,6 +117,7 @@ impl ConfigScreen {
             fields,
             focus: 0,
             editing: false,
+            capturing: false,
             history: Vec::new(),
             preview: Preview::default(),
             confirm_discard: false,
@@ -129,6 +132,7 @@ impl ConfigScreen {
 
     fn set_editing(&mut self, enabled: bool) {
         self.editing = enabled;
+        self.capturing = false;
         self.fields[self.focus].focused = enabled;
     }
 
@@ -431,7 +435,11 @@ impl Component for ConfigScreen {
                 );
             }
         }
-        let hint = if self.editing {
+        let hint = if self.capturing {
+            "Press the new shortcut   Esc Cancel"
+        } else if self.editing && self.section == Section::Keybinds {
+            "↑/↓ Shortcuts   Enter Capture   Type to edit manually   Esc Back"
+        } else if self.editing {
             "↑/↓ Fields   ←/→ Choices   Enter Preview   Esc Back"
         } else {
             "←/→ Tabs   ↑/↓ Fields   Enter Edit   Esc Close"
@@ -460,6 +468,28 @@ impl Component for ConfigScreen {
         };
         let code = key.map(|key| &key.code);
         state.clear_message();
+        if self.capturing {
+            if let Some(key) = key {
+                if key.code == KeyEventCode::Esc && key.modifiers == Default::default() {
+                    self.capturing = false;
+                } else if let Some(chord) = bindings::captured_chord(key) {
+                    self.capturing = false;
+                    let index = self.focus;
+                    let previous = self.fields[index].value.clone();
+                    if previous != chord {
+                        self.history.push((index, previous));
+                        self.set_value(index, chord);
+                        self.preview_field(index, state);
+                    }
+                    self.update_warning(state);
+                } else {
+                    state.set_message(
+                        "This key was not recognized. Try another chord or press Esc.",
+                    );
+                }
+            }
+            return EventOutcome::Consumed;
+        }
         let action = click.and_then(|point| {
             actions(layout[0])
                 .iter()
@@ -540,11 +570,20 @@ impl Component for ConfigScreen {
                 Some(KeyEventCode::Up | KeyEventCode::BackTab)
             ));
         } else if code == Some(&KeyEventCode::Enter) {
-            if self.editing {
+            if self.editing && self.section == Section::Keybinds {
+                self.capturing = true;
+            } else if self.editing {
                 self.preview_field(self.focus, state);
             } else if !self.fields_for(self.section).is_empty() {
                 self.set_editing(true);
             }
+        } else if !self.editing
+            && self.section == Section::Keybinds
+            && code == Some(&KeyEventCode::Char(' '))
+            && !self.fields_for(self.section).is_empty()
+        {
+            self.set_editing(true);
+            self.capturing = true;
         } else if !self.editing {
             if matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right)) {
                 let at = Section::ALL
@@ -601,6 +640,11 @@ impl Component for ConfigScreen {
 
 fn run_cli(args: &[String]) -> io::Result<()> {
     match args {
+        [command] if command == "notification-receive" => notifications::receive()?,
+        [command] if command == "notifications" => notifications::run(None)?,
+        [command, id] if command == "notification-popup" => notifications::run(Some(
+            id.parse().map_err(|_| invalid("Invalid notification ID"))?,
+        ))?,
         [help] if matches!(help.as_str(), "-h" | "--help") => {
             println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | apply-wallpaper]");
             println!("Keys: {}", UserConfig::load()?.keys().join(", "));

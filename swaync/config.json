@@ -15,6 +15,17 @@
   "timeout": 3,
   "hide-on-clear": false,
   
+  "script-fail-notify": false,
+  "scripts": {
+    "quickshelf": {
+      "app-name": ".*",
+      "run-on": "receive",
+      "exec": "exec bash \"${XDG_CONFIG_HOME:-$HOME/.config}/matugen/notification-receive.sh\""
+    }
+  },
+  "notification-visibility": {
+    "quickshelf": { "app-name": ".*", "state": "muted" }
+  },
   "widgets": [
   "title",
   "dnd",
