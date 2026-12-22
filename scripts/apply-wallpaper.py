@@ -39,11 +39,15 @@ def read_command(args):
 
 
 def image_size(image):
-    for command in (["magick", "identify"], ["identify"]):
+    commands = (
+        ["magick", "identify", "-ping", "-format", "%w %h", f"{image}[0]"],
+        ["identify", "-ping", "-format", "%w %h", f"{image}[0]"],
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=width,height", "-of", "csv=p=0:s=x", str(image)],
+    )
+    for command in commands:
         try:
-            width, height = map(int, read_command([
-                *command, "-ping", "-format", "%w %h", f"{image}[0]"
-            ]).split())
+            width, height = map(int, read_command(command).replace("x", " ").split())
             if width > 0 and height > 0:
                 return width, height
         except (OSError, ValueError, subprocess.SubprocessError):

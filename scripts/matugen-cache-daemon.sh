@@ -135,9 +135,11 @@ generate_thumbnail() {
     local img="$1"
     local thumb; thumb=$(thumb_for "$img")
     [ -f "$thumb" ] && return 0
-    command -v convert &>/dev/null || return 0
+    command -v ffmpeg &>/dev/null || return 0
     mkdir -p "$(dirname "$thumb")"
-    convert "$img" -resize "200x200>" -quality 85 "$thumb" 2>/dev/null || true
+    ffmpeg -nostdin -v error -y -i "$img" -frames:v 1 \
+            -vf "scale='min(200,iw)':'min(200,ih)':force_original_aspect_ratio=decrease" \
+            -q:v 3 "$thumb" 2>/dev/null || true
 }
 
 # ── Palette generation ───────────────────────────────────────────

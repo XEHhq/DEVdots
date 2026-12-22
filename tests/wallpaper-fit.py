@@ -30,6 +30,10 @@ with patch.object(wallpaper, "read_command", side_effect=["3840 2160", json.dump
 with patch.object(wallpaper, "read_command", side_effect=[FileNotFoundError, "640 480"]):
     assert wallpaper.image_size(Path("wallpaper.png")) == (640, 480)
 
+with patch.object(wallpaper, "read_command", side_effect=[FileNotFoundError, FileNotFoundError, "640x480"]) as command:
+    assert wallpaper.image_size(Path("wallpaper.png")) == (640, 480)
+    assert command.call_args.args[0][0] == "ffprobe"
+
 with patch.object(wallpaper, "read_command", side_effect=FileNotFoundError):
     assert wallpaper.auto_outputs(Path("wallpaper.png")) == {"fit": []}
 

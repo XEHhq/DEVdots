@@ -53,8 +53,10 @@ cache_wallpaper() (
     local thumb_path="$THUMB_DIR/${name}.jpg"
 
     # Generate small thumbnail for rofi grid (regardless of matugen cache freshness)
-    if [ ! -f "$thumb_path" ] && command -v convert &>/dev/null; then
-        convert "$img" -resize "200x200>" -quality 85 "$thumb_path" 2>/dev/null || true
+    if [ ! -f "$thumb_path" ] && command -v ffmpeg &>/dev/null; then
+        ffmpeg -nostdin -v error -y -i "$img" -frames:v 1 \
+            -vf "scale='min(200,iw)':'min(200,ih)':force_original_aspect_ratio=decrease" \
+            -q:v 3 "$thumb_path" 2>/dev/null || true
     fi
 
     # Check if matugen cache is still fresh

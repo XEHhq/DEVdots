@@ -36,6 +36,26 @@ detect_distro() {
     echo "unsupported"
 }
 
+install_finder_tools() {
+    local choice="$1"
+    if [ "$choice" = ask ]; then
+        local answer
+        if [ -t 0 ] &&
+            read -r -p "Install XEHfinder image and PDF conversion tools (ImageMagick and Poppler)? [y/N] " answer; then
+            case "$answer" in
+                [yY]|[yY][eE][sS]) choice=yes ;;
+            esac
+        fi
+    fi
+    if [ "$choice" = yes ]; then
+        if sudo pacman -S --needed --noconfirm imagemagick poppler; then
+            ok "XEHfinder conversion tools installed"
+        else
+            warn "Could not install XEHfinder conversion tools"
+        fi
+    fi
+}
+
 install_deps() {
     local distro
     distro=$(detect_distro)
@@ -53,13 +73,14 @@ install_deps() {
                 btop pulsemixer wf-recorder python
                 power-profiles-daemon breeze inotify-tools fish fastfetch
                 brightnessctl bluez bluez-utils libnotify networkmanager
-                wireplumber pipewire-pulse curl jq imagemagick poppler
+                wireplumber pipewire-pulse curl jq
                 nautilus wofi papirus-icon-theme tesseract
                 qt5ct qt6ct matugen
             )
             sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" || \
                 warn "Some repo packages failed - the rest were likely installed"
             ok "Repo packages installed"
+            install_finder_tools "$FINDER_TOOLS"
 
             # Stage 2: packages that may be in community or AUR
             # Install individually so a single failure doesn't block the rest
@@ -652,6 +673,7 @@ echo -e "${CYAN}╚════════════════════�
 echo ""
 
 SKIP_DEPS=false
+FINDER_TOOLS=ask
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -661,11 +683,19 @@ while [[ $# -gt 0 ]]; do
         --with-deps)
             # Accepted for compatibility; installing deps is the default.
             ;;
+        --with-finder-tools)
+            FINDER_TOOLS=yes
+            ;;
+        --without-finder-tools)
+            FINDER_TOOLS=no
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "  --skip-deps    Skip installation of dependencies"
             echo "  --with-deps    Accepted for compatibility (default)"
+            echo "  --with-finder-tools     Install ImageMagick and Poppler for XEHfinder"
+            echo "  --without-finder-tools Skip the Finder tools prompt and installation"
             echo "  --help, -h     Show this help"
             exit 0
             ;;

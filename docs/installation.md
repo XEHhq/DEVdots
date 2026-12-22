@@ -18,6 +18,17 @@ chmod +x install.sh
 
 The installer detects Arch by looking at `/etc/os-release` (ID and ID_LIKE containing `arch`). On anything else it exits with an error. On Arch-based systems it uses pacman and, for AUR-only packages, paru or yay when present.
 
+### Optional XEHfinder conversion tools
+
+The installer asks whether to install ImageMagick and Poppler for XEHfinder.
+The default answer is No. For unattended installs, use `--with-finder-tools`
+to install them or `--without-finder-tools` to skip the question.
+`--skip-deps` skips the optional packages as well.
+
+XEHfinder is installed either way. The optional packages provide image
+conversion, compression, and PDF page export. An existing installation can
+add them with `sudo pacman -S --needed imagemagick poppler`.
+
 ## Running During Arch Install
 
 DEVdots is designed for the same one-shot flow whether the system is bare or already configured. The two supported entry points:
@@ -47,7 +58,7 @@ archinstall lets you run code against the target system after the base install. 
 sudo pacman -S hyprland waybar swaync rofi kitty cava \
   awww hyprpicker wl-clipboard playerctl pavucontrol \
   polkit-kde-agent grim slurp cliphist hyprlock ffmpeg wf-recorder \
-  btop pulsemixer inotify-tools imagemagick fastfetch fish \
+  btop pulsemixer inotify-tools fastfetch fish \
   power-profiles-daemon brightnessctl bluez bluez-utils libnotify \
   networkmanager wireplumber pipewire-pulse curl jq nautilus wofi \
   papirus-icon-theme rust qt5ct qt6ct breeze python

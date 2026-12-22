@@ -64,6 +64,7 @@ trap 'rm -rf "$FIXTURE"' EXIT
 bash scripts/wallpaper-select.sh --help | grep -Fq 'devdots wallpaper'
 python3 -B tests/browser-colors.py
 python3 -B tests/wallpaper-fit.py
+python3 -B tests/finder-tools.py
 python3 -B tests/battery.py
 pass "wallpaper and browser colors"
 
