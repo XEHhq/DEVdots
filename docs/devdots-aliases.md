@@ -226,7 +226,8 @@ battery icons from JetBrainsMono Nerd Font.
 
 Press **Super+I** or run `devdots finder` to open XEHfinder. **Super+E**
 continues to open the configured desktop file manager, which defaults to
-Nautilus. Installing Finder does not change the folder association.
+Nautilus. When Nautilus is installed, DEVdots sets it as the default for
+opening folders.
 
 DEVdots installs the tested Finder build from the pre-production channel. With
 a private package, sign into `gh` with an account that can read

@@ -133,6 +133,12 @@ case "$url" in
 esac
 EOF
 chmod +x "$FIXTURE/bin/curl"
+printf '#!/bin/sh\nexit 0\n' > "$FIXTURE/bin/nautilus"
+cat > "$FIXTURE/bin/xdg-mime" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" > "$XDG_CONFIG_HOME/folder-default"
+EOF
+chmod +x "$FIXTURE/bin/nautilus" "$FIXTURE/bin/xdg-mime"
 export HOME="$FIXTURE/home"
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache"
@@ -155,6 +161,8 @@ if [[ $(uname -m) == x86_64 ]]; then
     [ "$("$HOME/.local/bin/devdots" finder --inline --version)" = "--version" ] ||
         fail "default Finder installation or launch failed"
 fi
+grep -Fxq 'default org.gnome.Nautilus.desktop inode/directory' "$XDG_CONFIG_HOME/folder-default" ||
+    fail "Nautilus folder association was not set"
 grep -Fq '"SUPER + I", hl.dsp.exec_cmd("$HOME/.local/bin/devdots finder")' hypr/keybinds.lua ||
     fail "Finder shortcut is missing"
 [ -f "$HOME/.config/devdots/devdots.bash" ] || fail "bash aliases not installed"

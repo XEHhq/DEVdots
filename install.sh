@@ -724,6 +724,11 @@ if ! "$DOTFILES_DIR/scripts/fetch-xehfinder.sh"; then
     warn "XEHfinder could not be updated. An existing installation remains available."
 fi
 
+if command -v nautilus >/dev/null && command -v xdg-mime >/dev/null; then
+    xdg-mime default org.gnome.Nautilus.desktop inode/directory ||
+        warn "Could not set Nautilus as the default for opening folders."
+fi
+
 # Generate initial devdots.conf so Hyprland doesn't fail on first run
 generate_devdots_conf() {
     local conf="$HOME/.config/hypr/devdots.conf"
