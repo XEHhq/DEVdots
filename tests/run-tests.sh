@@ -114,7 +114,12 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 case "$url" in
-    *"/releases/download/$TEST_APP_TAG/"*.sha256) sha256sum "$TEST_APP_ASSET" > "$output" ;;
+    *"/releases/download/$TEST_APP_TAG/"*.sha256)
+        if [ "${TEST_BAD_CHECKSUM:-0}" = 1 ]; then
+            printf "%064d  fixture\n" 0 > "$output"
+        else
+            sha256sum "$TEST_APP_ASSET" > "$output"
+        fi ;;
     *"/releases/download/$TEST_APP_TAG/"*) cp "$TEST_APP_ASSET" "$output" ;;
     *) exit 1 ;;
 esac
@@ -142,6 +147,43 @@ export PATH="$FIXTURE/bin:$PATH"
     grep -q 'DEVdots aliases >>>' "$HOME/.bashrc" || fail "bashrc missing DEVdots managed block"
     grep -q 'Installation complete' "$FIXTURE/install.log" || fail "install did not reach completion banner"
 pass "sandboxed install (configs linked, aliases added, wallpapers seeded)"
+
+echo "== app download timeout fallback =="
+mkdir -p "$FIXTURE/download-fallback"
+printf '#!/bin/sh\necho "curl: (28) Connection timeout" >&2\nexit 28\n' > "$FIXTURE/download-fallback/curl"
+cat > "$FIXTURE/download-fallback/gh" <<'EOF'
+#!/bin/bash
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -R) [ "$2" = XEHhq/DEVdots ] || exit 1; shift ;;
+        -O) output="$2"; shift ;;
+    esac
+    shift
+done
+if [[ "$output" == *.sha256 ]]; then
+    sha256sum "$TEST_APP_ASSET" > "$output"
+else
+    cp "$TEST_APP_ASSET" "$output"
+fi
+EOF
+chmod +x "$FIXTURE/download-fallback/"*
+PATH="$FIXTURE/download-fallback:$PATH" bash "$SANDBOX_REPO/scripts/fetch-devdots-apps.sh" > "$FIXTURE/fallback.log" 2>&1 ||
+    fail "gh did not recover a curl timeout"
+grep -Fq "Installed DEVdots Config Screen and Image Shelf from XEHhq/DEVdots GitHub Releases" "$FIXTURE/fallback.log" ||
+    fail "fallback source was not reported"
+! grep -Fq "curl: (28)" "$FIXTURE/fallback.log" || fail "recovered curl timeout was reported"
+pass "app download timeout fallback"
+
+echo "== app download checksum failure =="
+cp "$HOME/.local/bin/devdots-config-screen" "$FIXTURE/config.before"
+cp "$HOME/.local/bin/devdots-image-shelf" "$FIXTURE/shelf.before"
+if TEST_BAD_CHECKSUM=1 bash "$SANDBOX_REPO/scripts/fetch-devdots-apps.sh" > "$FIXTURE/fetch.log" 2>&1; then
+    fail "download accepted a bad checksum"
+fi
+grep -Fq "checksum mismatch" "$FIXTURE/fetch.log" || fail "checksum error was not reported"
+cmp "$FIXTURE/config.before" "$HOME/.local/bin/devdots-config-screen" || fail "existing config screen replaced"
+cmp "$FIXTURE/shelf.before" "$HOME/.local/bin/devdots-image-shelf" || fail "existing image shelf replaced"
+pass "app download preserves installed binaries"
 
 echo "== repo hygiene guards =="
 # CHANGELOG.md and docs/agent-handoff.md document the migration history and may

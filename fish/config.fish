@@ -100,13 +100,13 @@ if test -f /etc/arch-release
                     case fetch update
                         set -l fetched 1
                         if test -f "$HOME/.config/quick/shelf/fetch-binary.sh"
-                            "$HOME/.config/quick/shelf/fetch-binary.sh"
+                            "$HOME/.config/quick/shelf/fetch-binary.sh"; or set fetched 0
                         else if test -f "$HOME/.local/bin/fetch-quick-shelf"
-                            "$HOME/.local/bin/fetch-quick-shelf"
+                            "$HOME/.local/bin/fetch-quick-shelf"; or set fetched 0
                         else
                             set -l git_script (git rev-parse --show-toplevel 2>/dev/null)/scripts/fetch-quick-shelf.sh
                             if test -f "$git_script"
-                                "$git_script"
+                                "$git_script"; or set fetched 0
                             else
                                 echo "fetch-quick-shelf.sh not found."
                                 set fetched 0

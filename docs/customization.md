@@ -271,6 +271,11 @@ Settings are stored in `$XDG_CONFIG_HOME/devdots/settings.toml` (default schema
 in `config/settings.toml`) and flow into the dynamic theming pipeline, so the
 TUI itself recolors to match your current wallpaper via matugen.
 
-The `quick-shelf` binary is built and tested exclusively in GitHub Actions CI
-and distributed as a prebuilt release asset; the installer downloads it
-(`install.sh` → `install_config_tui`) rather than compiling on your device.
+The installer downloads the Config Screen and Image Shelf for the current
+DEVdots commit from `ghcr.io/xehhq/devdots-dist`. If the package is unavailable,
+it tries the same commit in DEVdots GitHub Releases. The downloads are verified
+before either installed app is replaced.
+
+Run `fetch-quick-shelf` for the optional standalone QuickShelf runtime. That
+command uses `ghcr.io/xehhq/quickshelf-dist` and falls back to QuickShelf GitHub
+Releases. The `qs` launcher supplied by DEVdots opens its own apps.

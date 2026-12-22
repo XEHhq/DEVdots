@@ -17,9 +17,8 @@
 - `prod` is not promoted without explicit user approval.
 
 ## Installer
-- `install_quick_shelf()` fetches the prebuilt `quick-shelf-x86_64-unknown-linux-gnu` binary from `xehhq/quickShelf` GitHub Releases (public → curl/HTTPS, private → gh CLI).
-- `install_config_screen()` fetches/builds `devdots-config-screen-x86_64-unknown-linux-gnu` from `xehhq/DEVdots` releases.
-- `install_image_shelf()` fetches/builds `devdots-image-shelf-x86_64-unknown-linux-gnu` from `xehhq/DEVdots` releases.
+- The installer fetches the Config Screen and Image Shelf from the DEVdots package for the checkout commit. DEVdots GitHub Releases provide a fallback for the same commit.
+- `fetch-quick-shelf` fetches the standalone QuickShelf runtime from the QuickShelf package or QuickShelf GitHub Releases.
 - `ripgdrag` is installed as an AUR package (with cargo fallback) in `install.sh` Stage 2.
 - `qs` container at `~/.local/bin/qs` uses `QS_MODE` (default `shelf`; `export QS_MODE=config` opens the config screen).
 - `devdots config` launches the QuickShelf config screen via `devdots-config-screen`.

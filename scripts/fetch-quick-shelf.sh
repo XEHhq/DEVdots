@@ -1,79 +1,30 @@
-#!/bin/bash
-# ============================================================
-# Fetch Precompiled Binaries from GitHub Releases
-# ============================================================
+#!/usr/bin/env bash
+# Install the standalone QuickShelf runtime from its own repository.
 set -euo pipefail
 
-BIN_DIR="${XDG_BIN_HOME:-$HOME/.local/bin}"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quick/shelf"
-DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/quick-shelf"
-TARGET_NAME="quick-shelf-x86_64-unknown-linux-gnu"
-DEST_BIN="$BIN_DIR/quick-shelf"
+source "$(dirname "$(readlink -f "$0")")/download-release-asset.sh"
+repo="XEHhq/quickShelf"
+tag="quick-shelf-latest"
+asset="quick-shelf-x86_64"
+bin_dir="${XDG_BIN_HOME:-$HOME/.local/bin}"
 
-# QuickShelf binary from xehhq/quickShelf
-QS_REPO="xehhq/quickShelf"
-# DEVdots app binaries from xehhq/DEVdots
+mkdir -p "$bin_dir"
+staging="$(mktemp -d "$bin_dir/.quick-shelf.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
 
-TAG="config-tui-dev"
-
-
-mkdir -p "$BIN_DIR" "$CONFIG_DIR" "$DATA_DIR/images"
-
-echo ":: Fetching QuickShelf and DEVdots binaries from GitHub Releases..."
-
-TEMP_FILE="$(mktemp /tmp/quick-shelf-bin.XXXXXX)"
-cleanup() { rm -f "$TEMP_FILE"; }
-trap cleanup EXIT
-
-# Try downloading a specific repo/tag/asset via HTTPS.
-# Returns 0 if a valid ELF binary was downloaded.
-try_https() {
-    local repo="$1" tag="$2" asset="$3"
-    local url
-    for url in \
-        "https://github.com/$repo/releases/download/$tag/$asset" \
-        "https://github.com/$repo/releases/latest/download/$asset"; do
-        if curl -fL --retry 2 --connect-timeout 10 \
-               -o "$TEMP_FILE" "$url" 2>/dev/null; then
-            # Accept only if it's a real ELF binary (not a 404 HTML page).
-            if [ -s "$TEMP_FILE" ] && file "$TEMP_FILE" 2>/dev/null | grep -qi "ELF.*executable"; then
-                return 0
-            fi
-        fi
-    done
-    return 1
-}
-
-# Try gh CLI download (for private repos).
-try_gh() {
-    local repo="$1" tag="$2" asset="$3"
-    if command -v gh >/dev/null 2>&1; then
-        if gh release download "$tag" \
-                -R "$repo" \
-                -p "$asset" \
-                -O "$TEMP_FILE" 2>/dev/null \
-           && [ -s "$TEMP_FILE" ]; then
-            return 0
-        fi
-    fi
-    return 1
-}
-
-# 1. Fetch QuickShelf binary from xehhq/quickShelf
-echo "   Trying $QS_REPO for quick-shelf..."
-
-if ! curl -sf "https://api.github.com/repos/$QS_REPO" >/dev/null 2>&1; then
-    echo "   $QS_REPO not found on GitHub, skipping."
+package_asset="quick-shelf-x86_64-unknown-linux-gnu"
+source_name="GitHub Packages (ghcr.io/xehhq/quickshelf-dist)"
+if download_package quickshelf --channel dev "$staging" --asset "$package_asset"; then
+    asset="$package_asset"
 else
-    if try_https "$QS_REPO" "$TAG" "$TARGET_NAME" || try_gh "$QS_REPO" "$TAG" "$TARGET_NAME"; then
-        chmod +x "$TEMP_FILE"
-        mv "$TEMP_FILE" "$DEST_BIN"
-        chmod +x "$DEST_BIN"
-        echo "   Quick Shelf binary installed successfully to $DEST_BIN"
-    else
-        echo "   Could not fetch quick-shelf from $QS_REPO."
+    source_name="$repo GitHub Releases"
+    download_release_asset "$repo" "$tag" "$asset" "$staging/$asset"
+    download_release_asset "$repo" "$tag" "$asset.sha256" "$staging/$asset.sha256"
+    if ! verify_release_asset "$staging/$asset"; then
+        echo "error: checksum mismatch for QuickShelf" >&2
+        exit 1
     fi
 fi
-
-# The DEVdots apps have a separate build for each dotfiles revision.
-"$(dirname "$(readlink -f "$0")")/fetch-devdots-apps.sh"
+chmod 755 "$staging/$asset"
+mv -fT "$staging/$asset" "$bin_dir/quick-shelf"
+printf 'Installed QuickShelf from %s at %s\n' "$source_name" "$bin_dir/quick-shelf"
