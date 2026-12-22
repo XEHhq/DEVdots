@@ -108,12 +108,14 @@ their own styling.
 ### Static wallpaper fit
 
 **Auto** is the default for new configurations. It evaluates each Hyprland
-monitor separately, including portrait rotation. Images with one dimension at
+monitor separately using the wallpaper daemon’s output geometry, including
+fractional scaling and portrait rotation. Images with one dimension at
 60% of the screen or less are centered at native resolution when they fit.
 Auto stretches near-matching ratios (within 3%), fills when the crop retains at
 least 85% of the image, and otherwise fits the entire image. With no screen or
 image geometry it uses Fit. Saved choices for Fill, Fit, Stretch, and Center
-take precedence.
+take precedence. Adding or removing a monitor reapplies the static wallpaper
+with the current mode.
 
 ## Backup/Restore Safety
 

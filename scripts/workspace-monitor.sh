@@ -12,16 +12,26 @@ sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 sock.connect(sock_path)
 
 events = {'workspace', 'focusedmon', 'movewindow', 'openwindow', 'closewindow'}
+display_events = {'monitoradded', 'monitoraddedv2', 'monitorremoved'}
+buffer = b''
 
 while True:
     try:
         data = sock.recv(4096)
         if not data:
             break
-        for line in data.decode().split(chr(10)):
-            if line and line.split('>>')[0] in events:
-                subprocess.run(['pkill', '-RTMIN+1', '-x', 'waybar'],
-                             capture_output=True)
+        lines = (buffer + data).split(bytes([10]))
+        buffer = lines.pop()
+        changes = {line.split(b'>>', 1)[0].decode(errors='replace') for line in lines}
+        if changes & events:
+            subprocess.run(['pkill', '-RTMIN+1', '-x', 'waybar'], capture_output=True)
+        if changes & display_events and subprocess.run(
+            ['pgrep', '-x', 'mpvpaper'], capture_output=True
+        ).returncode != 0:
+            bin_dir = os.environ.get('XDG_BIN_HOME') or os.path.expanduser('~/.local/bin')
+            app = os.path.join(bin_dir, 'devdots-config-screen')
+            if os.access(app, os.X_OK):
+                subprocess.run(['timeout', '40s', app, 'apply-wallpaper'], capture_output=True)
     except socket.timeout:
         continue
     except OSError as e:

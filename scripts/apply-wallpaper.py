@@ -38,31 +38,63 @@ def read_command(args):
     return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL, timeout=3)
 
 
-def auto_outputs(image):
-    try:
-        dimensions = read_command(
-            ["magick", "identify", "-ping", "-format", "%w %h", f"{image}[0]"]
-        )
-        width, height = map(int, dimensions.split())
-        monitors = json.loads(read_command(["hyprctl", "-j", "monitors"]))
-        if width <= 0 or height <= 0 or not isinstance(monitors, list):
-            return {"fit": []}
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return {"fit": []}
+def image_size(image):
+    for command in (["magick", "identify"], ["identify"]):
+        try:
+            width, height = map(int, read_command([
+                *command, "-ping", "-format", "%w %h", f"{image}[0]"
+            ]).split())
+            if width > 0 and height > 0:
+                return width, height
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+    return None
 
-    groups = defaultdict(list)
+
+def output_sizes():
+    try:
+        namespaces = json.loads(read_command(["awww", "query", "--json"]))
+        outputs = {}
+        for output in namespaces.get("", []):
+            width = round(output["width"] * output["scale"])
+            height = round(output["height"] * output["scale"])
+            if width > 0 and height > 0:
+                outputs[output["name"]] = (width, height)
+        if outputs:
+            return outputs
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError):
+        pass
+
+    try:
+        monitors = json.loads(read_command(["hyprctl", "-j", "monitors"]))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+    if not isinstance(monitors, list):
+        return {}
+
+    outputs = {}
     for monitor in monitors:
-        if not isinstance(monitor, dict):
+        if not isinstance(monitor, dict) or monitor.get("disabled") or monitor.get("mirrorOf") not in (None, "", "none"):
             continue
         name = monitor.get("name")
-        screen_width, screen_height = monitor.get("width"), monitor.get("height")
+        width, height = monitor.get("width"), monitor.get("height")
         if not isinstance(name, str) or not name or not all(
-            isinstance(dimension, int) and dimension > 0 for dimension in (screen_width, screen_height)
+            isinstance(dimension, int) and dimension > 0 for dimension in (width, height)
         ):
             continue
         if monitor.get("transform", 0) in (1, 3, 5, 7):
-            screen_width, screen_height = screen_height, screen_width
-        groups[best_resize((width, height), (screen_width, screen_height))].append(name)
+            width, height = height, width
+        outputs[name] = (width, height)
+    return outputs
+
+
+def auto_outputs(image):
+    size = image_size(image)
+    if size is None:
+        return {"fit": []}
+    groups = defaultdict(list)
+    for name, screen in output_sizes().items():
+        groups[best_resize(size, screen)].append(name)
     return groups or {"fit": []}
 
 
@@ -82,7 +114,7 @@ def main():
                    "--transition-pos", POSITIONS[args.origin], "--transition-fps", "60"]
         if outputs:
             command.extend(["--outputs", ",".join(outputs)])
-        subprocess.run([*command, "--", str(image)], check=True)
+        subprocess.run([*command, "--", str(image)], check=True, timeout=15)
 
 
 if __name__ == "__main__":

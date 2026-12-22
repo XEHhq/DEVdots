@@ -133,10 +133,22 @@ def main(config, shelf):
                           SWAYNC_APP_NAME="Test App", SWAYNC_SUMMARY="First message",
                           SWAYNC_BODY="Notification body")
         subprocess.run([config, "notification-receive"], env=notice_env, check=True)
-        run_tui(config, notice_env, [(b"", b"Notificationbody"), (b"q", None)],
-                args=["notifications"])
-        run_tui(config, notice_env, [(b"", b"Notificationbody")],
+        second = dict(notice_env, SWAYNC_ID="43", SWAYNC_SUMMARY="Second message",
+                      SWAYNC_BODY="Another alert", SWAYNC_URGENCY="Critical")
+        subprocess.run([config, "notification-receive"], env=second, check=True)
+        run_tui(config, notice_env, [(b"", b"Anotheralert"),
+                                    (b"\x1b[<0;10;4M", b"Notificationbody"),
+                                    (b"q", None)], args=["notifications"])
+        run_tui(config, notice_env, [(b"", b"Notificationbody"),
+                                    (b"\x1b[<0;98;1M", None)],
                 args=["notification-popup", "42"])
+        run_tui(config, notice_env, [(b"", b"Anotheralert")],
+                args=["notification-popup", "43"])
+
+        subprocess.run([config, "set", "battery_display", "off",
+                        "notification_corner", "bottom-left"], env=env, check=True)
+        assert subprocess.check_output([config, "get", "battery_display"], env=env) == b"off\n"
+        assert subprocess.check_output([config, "get", "notification_corner"], env=env) == b"bottom-left\n"
 
 
 

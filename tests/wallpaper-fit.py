@@ -19,11 +19,17 @@ monitors = [
     {"name": "DP-2", "width": 1920, "height": 1080, "transform": 1},
     {"name": "HDMI-A-1", "width": 1920, "height": 1080, "transform": 0},
 ]
-with patch.object(wallpaper, "read_command", side_effect=["3840 2160", json.dumps(monitors)]):
+with patch.object(wallpaper, "read_command", side_effect=["3840 2160", "unsupported", json.dumps(monitors)]):
     assert wallpaper.auto_outputs(Path("wallpaper.png")) == {
         "stretch": ["DP-1", "HDMI-A-1"],
         "fit": ["DP-2"],
     }
+awww = {"": [{"name": "scaled", "width": 1280, "height": 720, "scale": 1.5}]}
+with patch.object(wallpaper, "read_command", side_effect=["3840 2160", json.dumps(awww)]):
+    assert wallpaper.auto_outputs(Path("wallpaper.png")) == {"stretch": ["scaled"]}
+with patch.object(wallpaper, "read_command", side_effect=[FileNotFoundError, "640 480"]):
+    assert wallpaper.image_size(Path("wallpaper.png")) == (640, 480)
+
 with patch.object(wallpaper, "read_command", side_effect=FileNotFoundError):
     assert wallpaper.auto_outputs(Path("wallpaper.png")) == {"fit": []}
 

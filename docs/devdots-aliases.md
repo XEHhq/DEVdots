@@ -202,10 +202,21 @@ manually.
 
 ## Notifications
 
-Super+N, the Waybar notification button, or `devdots notifications` opens
-the QuickShelf drawer. SwayNC still accepts notifications and controls Do Not
-Disturb. Its receive hook supplies text for the drawer and a short-lived Kitty
-popup. Use **d** to dismiss the selected notification, **c** to clear the
-drawer and SwayNC, and **Esc** to close. The drawer collects received messages
-for the current login session. Application action buttons are available in
-SwayNC's native panel via `swaync-client --toggle-panel`.
+Super+N, the Waybar notification button, or `devdots notifications` opens the
+QuickShelf drawer on the right. Use the arrow keys, mouse wheel, or click a
+notification to read it. The footer buttons dismiss a notification, clear the
+list, or close the drawer. The keyboard shortcuts are D, C, and Esc.
+
+SwayNC handles delivery and Do Not Disturb. QuickShelf displays compact Kitty
+toasts that close after five seconds or when their close button is clicked.
+Change **GUI → Notification popup corner** and save to move new toasts. Each
+toast slides from the side of its selected corner when animations are enabled.
+Application action buttons remain available through
+`swaync-client --toggle-panel`.
+
+### Battery indicator
+
+In **GUI → Battery indicator**, **Auto** shows battery percentage whenever a
+system battery is present. **On** keeps the indicator visible, showing N/A if
+there is no battery. **Off** hides it. The bar updates automatically and uses
+battery icons from JetBrainsMono Nerd Font.

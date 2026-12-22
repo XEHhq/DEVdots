@@ -188,8 +188,9 @@ case "${1:-}" in
         if [ "${2:-}" = --inline ] || [ -z "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
             exec "$app" notifications
         fi
-        exec kitty --class devdots-notifications -o initial_window_width=70c \
-            -o initial_window_height=31c "$app" notifications
+        exec kitty --class devdots-notifications -o remember_window_size=no \
+            -o background_opacity=1 -o window_padding_width=0 -o initial_window_width=48c \
+            -o initial_window_height=32c "$app" notifications
         ;;
     config)       cmd_config "$@" ;;
     menu)         cmd_menu "$@" ;;

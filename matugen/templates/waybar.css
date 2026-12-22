@@ -313,3 +313,9 @@ tooltip label {
 #custom-notification.none {
     opacity: 0.35;
 }
+
+
+#custom-battery {
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    padding: 0 7px;
+}

@@ -141,7 +141,8 @@ cache_current_theme() {
 set_static() (
     exec 9>"$CACHE_DIR/matugen/palette.lock"
     flock -x 9 || exit 1
-    local img="$1"
+    local img
+    img="$(realpath -e -- "$1")" || exit 1
     local name
     name="$(basename "$img" | sed 's/\.[^.]*$//')"
 
@@ -149,9 +150,6 @@ set_static() (
         alert "matugen not installed" critical
         exit 1
     fi
-
-    echo "$img" > "$CACHE_DIR/current_wallpaper.txt"
-    ln -sf "$img" "$CACHE_DIR/current_wallpaper.png" 2>/dev/null || true
 
     # Stop any running live wallpaper first (awww can't override mpvpaper)
     pkill mpvpaper 2>/dev/null || true
@@ -171,6 +169,9 @@ set_static() (
             "$img" "$mode" "$transition" "$duration" "$origin" || return 1
     fi
 
+    echo "$img" > "$CACHE_DIR/current_wallpaper.txt"
+    ln -sf "$img" "$CACHE_DIR/current_wallpaper.png"
+
     if ! apply_cached_theme "$name"; then
         alert "Generating theme..." normal "Calculating color palette..."
         backup_theme
@@ -186,6 +187,10 @@ set_static() (
 
     "$CONFIG_DIR/matugen/reload-theme.sh" || true
 
+    if [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" ]; then
+        "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" set wallpaper "$img" ||
+            alert "Wallpaper settings could not be saved" normal
+    fi
     alert "Theme updated" normal "Wallpaper and colors applied"
 
     # Restart waybar to pick up new config.jsonc and CSS
@@ -213,6 +218,10 @@ set_live() (
 
     pkill mpvpaper 2>/dev/null || true
     mpvpaper --fork -o "loop no-audio" '*' "$video" 9>&- || return 1
+
+    if [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" ]; then
+        "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" set wallpaper "" || true
+    fi
 
     if command -v ffmpeg &>/dev/null && command -v matugen &>/dev/null; then
         local frame="$CACHE_DIR/live-frame.jpg"

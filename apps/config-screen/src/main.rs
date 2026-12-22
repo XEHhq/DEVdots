@@ -57,6 +57,8 @@ impl Section {
                 (23, "Inactive opacity"),
                 (24, "Keyboard layout"),
                 (25, "Natural scrolling"),
+                (26, "Battery indicator"),
+                (27, "Notification popup corner"),
             ],
             Self::Defaults => &[
                 (1, "Terminal"),

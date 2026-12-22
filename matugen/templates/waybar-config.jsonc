@@ -12,7 +12,7 @@
 
   "modules-left": ["custom/workspaces", "custom/runcat", "custom/media"],
   "modules-center": ["clock"],
-  "modules-right": ["tray", "custom/shelf", "custom/recording", "custom/brightness", "pulseaudio", "cpu", "memory", "custom/power-profiles", "custom/notification", "network", "bluetooth", "custom/power"],
+  "modules-right": ["tray", "custom/shelf", "custom/recording", "custom/brightness", "pulseaudio", "cpu", "memory", "custom/power-profiles", "custom/battery", "custom/notification", "network", "bluetooth", "custom/power"],
 
   "tray": {
     "spacing": 8
@@ -147,6 +147,14 @@
     "on-scroll-up": "~/.config/waybar/scripts/brightness-adjust.sh up",
     "on-scroll-down": "~/.config/waybar/scripts/brightness-adjust.sh down",
     "tooltip": true
+  },
+
+  "custom/battery": {
+    "exec": "python3 ~/.config/waybar/scripts/battery.py",
+    "return-type": "json",
+    "interval": 2,
+    "hide-empty-text": true,
+    "escape": true
   },
 
   "custom/notification": {

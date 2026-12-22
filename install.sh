@@ -296,7 +296,7 @@ install_waybar_config() {
     link_config "$DOTFILES_DIR/waybar/scripts/launch.sh" "$CONFIG_DIR/waybar/scripts/launch.sh" "waybar"
     link_config "$DOTFILES_DIR/waybar/scripts/media.sh" "$CONFIG_DIR/waybar/scripts/media.sh" "waybar"
     link_config "$DOTFILES_DIR/waybar/scripts/weather.sh" "$CONFIG_DIR/waybar/scripts/weather.sh" "waybar"
-    for s in brightness.sh brightness-adjust.sh notification.sh power-profile.sh power-profile-switch.sh system-power.sh workspaces.sh workspace-click.sh workspace-next.sh workspace-prev.sh tui-wifi.sh tui-bluetooth.sh tui-audio.sh tui-cpu.sh shelf-status.sh; do
+    for s in brightness.sh brightness-adjust.sh battery.py notification.sh power-profile.sh power-profile-switch.sh system-power.sh workspaces.sh workspace-click.sh workspace-next.sh workspace-prev.sh tui-wifi.sh tui-bluetooth.sh tui-audio.sh tui-cpu.sh shelf-status.sh; do
         link_config "$DOTFILES_DIR/waybar/scripts/$s" "$CONFIG_DIR/waybar/scripts/$s" "waybar"
     done
     for s in "$DOTFILES_DIR/scripts"/record*.sh; do
@@ -442,7 +442,10 @@ generate_initial_theme() {
         if [ -f "$img" ]; then
             local color_file="$CONFIG_DIR/matugen/chromium-theme.json"
             local color_template="$CONFIG_DIR/matugen/templates/chromium-theme.json"
-            if [ -r "$color_file" ] && [ ! "$color_template" -nt "$color_file" ]; then
+            local waybar_config="$CONFIG_DIR/waybar/config.jsonc"
+            if [ -r "$color_file" ] && [ ! "$color_template" -nt "$color_file" ] &&
+                [ -r "$waybar_config" ] &&
+                [ ! "$CONFIG_DIR/matugen/templates/waybar-config.jsonc" -nt "$waybar_config" ]; then
                 return
             fi
             # Refresh the current image or live wallpaper's cached frame in place.

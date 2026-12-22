@@ -7,7 +7,7 @@ hl.on("hyprland.start", function()
 
     -- Start wallpaper daemon and restore last wallpaper
     hl.exec_cmd("awww-daemon")
-    hl.exec_cmd([[bash -c 'sleep 0.5 && if test -x "$HOME/.local/bin/devdots-config-screen"; then "$HOME/.local/bin/devdots-config-screen" apply-wallpaper; else test -f "$HOME/.cache/current_wallpaper.png" && awww img "$HOME/.cache/current_wallpaper.png"; fi']])
+    hl.exec_cmd([[bash -c 'sleep 0.5 && if test -x "$HOME/.local/bin/devdots-config-screen"; then "$HOME/.local/bin/devdots-config-screen" apply-wallpaper; else image="${XDG_CACHE_HOME:-$HOME/.cache}/current_wallpaper.png"; test -f "$image" && python3 "${XDG_CONFIG_HOME:-$HOME/.config}/matugen/apply-wallpaper.py" "$image" auto none 1 center; fi']])
 
     -- Workspace event monitor for instant waybar updates
     hl.exec_cmd("bash -c '~/.config/waybar/scripts/workspace-monitor.sh &'")

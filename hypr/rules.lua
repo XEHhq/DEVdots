@@ -131,15 +131,38 @@ hl.window_rule({
     name = "quickshelf-notification-drawer",
     match = { class = "^devdots-notifications$" },
     float = true,
-    center = true,
-    size = { 640, 680 },
+    pin = true,
+    decorate = false,
+    border_size = 0,
+    rounding = 12,
+    opacity = "1 override 1 override",
+    size = { 420, "monitor_h - 58" },
+    max_size = { "monitor_w - 24", "monitor_h - 58" },
+    move = { "monitor_w - window_w - 12", "44" },
+    animation = "slide right",
 })
 
-hl.window_rule({
-    name = "quickshelf-notification-popup",
-    match = { class = "^devdots-notification-popup$" },
-    float = true,
-    no_focus = true,
-    no_initial_focus = true,
-    move = "monitor_w-window_w-16 16",
-})
+for _, vertical in ipairs({ "top", "bottom" }) do
+    for _, side in ipairs({ "left", "right" }) do
+        local corner = vertical .. "-" .. side
+        hl.window_rule({
+            name = "quickshelf-notification-popup-" .. corner,
+            match = { class = "^devdots-notification-popup-" .. corner .. "$" },
+            float = true,
+            pin = true,
+            no_initial_focus = true,
+            no_follow_mouse = true,
+            decorate = false,
+            border_size = 0,
+            rounding = 12,
+            opacity = "1 override 1 override",
+            size = { 374, 108 },
+            max_size = { "monitor_w - 24", "monitor_h - 24" },
+            move = {
+                side == "right" and "monitor_w - window_w - 12" or "12",
+                vertical == "bottom" and "monitor_h - window_h - 14" or "44",
+            },
+            animation = "slide " .. side,
+        })
+    end
+end
