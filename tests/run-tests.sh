@@ -122,6 +122,8 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 case "$url" in
+    https://api.github.com/repos/XEHhq/XEHfinder/commits/pre-prod)
+        printf '{"sha":"%s"}\n' "$TEST_FINDER_SHA" ;;
     *"/releases/download/$TEST_APP_TAG/"*.sha256|*"/releases/download/xehfinder-$TEST_FINDER_SHA/"*.sha256)
         if [ "${TEST_BAD_CHECKSUM:-0}" = 1 ]; then
             printf "%064d  fixture\n" 0 > "$output"

@@ -229,6 +229,6 @@ continues to open the configured desktop file manager, which defaults to
 Nautilus. When Nautilus is installed, DEVdots sets it as the default for
 opening folders.
 
-DEVdots installs the tested Finder build from the pre-production channel. With
-a private package, sign into `gh` with an account that can read
-`XEHhq/XEHfinder` and rerun `devdots update`.
+DEVdots installs the tested Finder build from the public pre-production
+package, with the matching GitHub release as a fallback. No account is
+required.
