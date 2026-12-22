@@ -53,7 +53,7 @@ install_deps() {
                 btop pulsemixer wf-recorder python
                 power-profiles-daemon breeze inotify-tools fish fastfetch
                 brightnessctl bluez bluez-utils libnotify networkmanager
-                wireplumber pipewire-pulse curl jq imagemagick
+                wireplumber pipewire-pulse curl jq imagemagick poppler
                 nautilus wofi papirus-icon-theme tesseract
                 qt5ct qt6ct matugen
             )
