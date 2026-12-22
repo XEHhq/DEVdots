@@ -1,5 +1,6 @@
 """Exercise both installed terminal UIs and check their state through the CLI."""
 
+import base64
 import fcntl
 import json
 import os
@@ -80,11 +81,15 @@ def main(config, shelf):
         assert json.loads(entries)["items"] == [str(image), str(folder), str(note)]
         appdir = root / "data/applications"
         appdir.mkdir(parents=True)
-        (appdir / "fixture.desktop").write_text("[Desktop Entry]\nType=Application\nName=Fixture Editor\nExec=true\n")
+        (appdir / "fixture.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Fixture Editor\nIcon=fixture\nExec=true\n")
+        icons = root / "data/icons/hicolor/256x256/apps"
+        icons.mkdir(parents=True)
+        (icons / "fixture.png").write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAADElEQVR4nGP4zwCGAA/4A/3M8+FlAAAAAElFTkSuQmCC"))
         system_data = root / "system"
         system_data.mkdir()
         run_tui(shelf, dict(env, XDG_DATA_DIRS=str(system_data)),
-                [(b"", b"FixtureEditor"), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
+                [(b"", "▀".encode()), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
                 args=["--apps"])
 
         run_tui(config, env, [

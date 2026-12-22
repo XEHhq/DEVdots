@@ -7,6 +7,7 @@ use quickshelf::{
 use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
     style::{Color, Modifier, Style},
+    text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
     Frame,
 };
@@ -15,11 +16,81 @@ use std::{
     env, fs, io,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::OnceLock,
 };
 
 struct Entry {
     name: String,
     path: PathBuf,
+    icon: Option<String>,
+    thumbnail: OnceLock<Option<Vec<Line<'static>>>>,
+}
+
+impl Entry {
+    fn thumbnail(&self, data_roots: &[PathBuf]) -> Option<&[Line<'static>]> {
+        self.thumbnail
+            .get_or_init(|| {
+                let name = self.icon.as_deref()?;
+                let path = Path::new(name);
+                let icon = if path.is_absolute() {
+                    path.to_owned()
+                } else {
+                    if name.is_empty() || name.contains('/') || name == "." || name == ".." {
+                        return None;
+                    }
+                    data_roots.iter().find_map(|root| {
+                        ["256x256", "64x64", "48x48", "32x32"]
+                            .into_iter()
+                            .map(|size| {
+                                root.join("icons/hicolor")
+                                    .join(size)
+                                    .join("apps")
+                                    .join(format!("{name}.png"))
+                            })
+                            .chain([root.join("pixmaps").join(format!("{name}.png"))])
+                            .find(|path| path.is_file())
+                    })?
+                };
+                if !icon
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+                    || !icon.is_file()
+                {
+                    return None;
+                }
+                let mut reader = image::ImageReader::open(icon).ok()?;
+                let mut limits = image::Limits::default();
+                limits.max_image_width = Some(1024);
+                limits.max_image_height = Some(1024);
+                limits.max_alloc = Some(16 * 1024 * 1024);
+                reader.limits(limits);
+                let pixels = reader.decode().ok()?.thumbnail_exact(12, 12).to_rgba8();
+                let color = |x, y| {
+                    let [r, g, b, a] = pixels.get_pixel(x, y).0;
+                    let blend =
+                        |v| ((u16::from(v) * u16::from(a) + 30 * (255 - u16::from(a))) / 255) as u8;
+                    Color::Rgb(blend(r), blend(g), blend(b))
+                };
+                Some(
+                    (0..12)
+                        .step_by(2)
+                        .map(|y| {
+                            Line::from(
+                                (0..12)
+                                    .map(|x| {
+                                        Span::styled(
+                                            "▀",
+                                            Style::default().fg(color(x, y)).bg(color(x, y + 1)),
+                                        )
+                                    })
+                                    .collect::<Vec<_>>(),
+                            )
+                        })
+                        .collect(),
+                )
+            })
+            .as_deref()
+    }
 }
 
 fn desktop_files(
@@ -70,6 +141,8 @@ fn desktop_files(
             apps.push(Entry {
                 name: name.chars().filter(|ch| !ch.is_control()).collect(),
                 path,
+                icon: fields.get("Icon").map(|value| value.trim().to_owned()),
+                thumbnail: OnceLock::new(),
             });
         }
     }
@@ -88,6 +161,7 @@ fn rows(area: Rect) -> std::rc::Rc<[Rect]> {
 struct Launcher {
     query: Input,
     apps: Vec<Entry>,
+    data_roots: Vec<PathBuf>,
     matches: Vec<usize>,
     selected: usize,
 }
@@ -113,6 +187,21 @@ impl Launcher {
         self.selected
             .saturating_add(1)
             .saturating_sub(area.height.into())
+    }
+
+    fn icon(&self, area: Rect) -> Option<&[Line<'static>]> {
+        if area.width < 38 || area.height < 6 {
+            return None;
+        }
+        let selected = *self.matches.get(self.selected)?;
+        self.apps[selected].thumbnail(&self.data_roots)
+    }
+
+    fn list_area(&self, area: Rect) -> Rect {
+        Rect {
+            width: area.width - if self.icon(area).is_some() { 14 } else { 0 },
+            ..area
+        }
     }
 
     fn launch(&self, state: &mut AppState) {
@@ -154,17 +243,29 @@ impl Component for Launcher {
         );
         let rows = rows(area);
         self.query.render(frame, rows[0], state);
+        let list = self.list_area(rows[1]);
+        if let Some(icon) = self.icon(rows[1]) {
+            frame.render_widget(
+                Paragraph::new(icon.to_vec()),
+                Rect {
+                    x: rows[1].right() - 12,
+                    width: 12,
+                    height: 6,
+                    ..rows[1]
+                },
+            );
+        }
         if self.matches.is_empty() {
             frame.render_widget(Paragraph::new("No matching applications"), rows[1]);
         }
         for (row, index) in self
             .matches
             .iter()
-            .skip(self.start(rows[1]))
-            .take(rows[1].height.into())
+            .skip(self.start(list))
+            .take(list.height.into())
             .enumerate()
         {
-            let selected = row + self.start(rows[1]) == self.selected;
+            let selected = row + self.start(list) == self.selected;
             let style = if selected {
                 Style::default()
                     .fg(Color::Black)
@@ -176,9 +277,9 @@ impl Component for Launcher {
             frame.render_widget(
                 Paragraph::new(self.apps[*index].name.as_str()).style(style),
                 Rect {
-                    y: rows[1].y + row as u16,
+                    y: list.y + row as u16,
                     height: 1,
-                    ..rows[1]
+                    ..list
                 },
             );
         }
@@ -210,7 +311,7 @@ impl Component for Launcher {
                 column,
                 row,
             }) => {
-                let area = rows(state.dims)[1];
+                let area = self.list_area(rows(state.dims)[1]);
                 if area.contains(Position::new(*column, *row)) {
                     let index = self.start(area) + usize::from(*row - area.y);
                     if index < self.matches.len() {
@@ -236,10 +337,11 @@ pub fn run() -> io::Result<()> {
         env::var_os("XDG_DATA_DIRS").unwrap_or_else(|| "/usr/local/share:/usr/share".into());
     let mut apps = Vec::new();
     let mut seen = BTreeSet::new();
-    for dir in dirs::data_dir()
+    let data_roots = dirs::data_dir()
         .into_iter()
         .chain(env::split_paths(&system))
-    {
+        .collect::<Vec<_>>();
+    for dir in &data_roots {
         let root = dir.join("applications");
         desktop_files(&root, &root, &mut seen, &mut apps);
     }
@@ -247,6 +349,7 @@ pub fn run() -> io::Result<()> {
     let mut launcher = Launcher {
         query: Input::new("search").placeholder("Search applications"),
         apps,
+        data_roots,
         matches: Vec::new(),
         selected: 0,
     };
