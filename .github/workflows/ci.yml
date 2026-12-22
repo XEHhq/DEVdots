@@ -154,6 +154,8 @@ jobs:
           for app in config-screen image-shelf; do
             install -m 755 "apps/$app/target/release/$app" "app-release/devdots-$app-x86_64-unknown-linux-gnu"
           done
+          cp LICENSE app-release/LICENSE
+          cp quickShell/LICENSE app-release/LICENSE-QuickShelf
           cd app-release
           for asset in devdots-*; do
             sha256sum "$asset" > "$asset.sha256"
@@ -211,7 +213,7 @@ jobs:
         run: |
           package=ghcr.io/xehhq/devdots-dist
           reference="$package:sha-$GITHUB_SHA"
-          assets=(devdots-config-screen-x86_64-unknown-linux-gnu devdots-image-shelf-x86_64-unknown-linux-gnu)
+          assets=(devdots-config-screen-x86_64-unknown-linux-gnu devdots-image-shelf-x86_64-unknown-linux-gnu LICENSE LICENSE-QuickShelf)
           total=$(stat -c %s "${assets[@]}" | awk '{ sum += $1 } END { print sum }')
           test "$total" -le 134217728
           printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
