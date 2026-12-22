@@ -7,7 +7,7 @@ local function read(path)
     local file = io.open(path, "r")
     if file then
         for line in file:lines() do
-            local key, value = line:match("^(DEVDOTS_[A-Z_]+)=(.*)$")
+            local key, value = line:match("^(DEVDOTS_[A-Z0-9_]+)=(.*)$")
             if key then values[key] = value end
         end
         file:close()

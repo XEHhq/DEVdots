@@ -157,13 +157,18 @@ The installed `qs shelf` and `qs config` wrappers accept the same subcommands. U
 
 ## Configuration screen
 
-Open `devdots config` and click the section tabs, or press F1–F5. GUI contains
-opacity, keyboard layout, and scrolling. Defaults contains the terminal,
-editor, file manager, and browser. Enter a desktop ID such as
+Open `devdots config`. Use Left and Right to switch tabs, and Up and Down
+to highlight fields. Enter activates editing. In edit mode, Left and Right
+cycle fixed choices or move the text cursor, and Up and Down still move
+between fields. Enter previews a typed value and Esc returns to tab
+navigation. Clicking a field starts editing it. F1–F5 and mouse clicks can
+also select tabs.
+
+GUI contains opacity, keyboard layout, and scrolling. Defaults contains the
+terminal, editor, file manager, and browser. Enter a desktop ID such as
 `org.mozilla.firefox.desktop` for the browser. Saving sets the desktop's
 default browser through `xdg-settings` in a graphical session.
 
-Use Tab to move through fields and the arrow keys to cycle fixed choices.
 Animations, wallpaper, and Hyprland settings can preview before saving.
 Press Enter to preview a typed value once it is complete. Wallpaper preview
 requires a previous static wallpaper to restore. Some preferences, such as the
@@ -173,9 +178,18 @@ Ctrl+Z or **Undo** reverses the last edit. Ctrl+S or **Save** keeps the changes.
 If you leave with unsaved edits, the screen warns you first. Press Esc again
 to discard and restore the saved settings.
 
+Wallpaper fit defaults to Auto. See [Wallpaper and browser colors](theming.md#wallpaper-and-browser-colors) for how it picks a mode per monitor.
+
 Overrides live in `${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.env`.
 Hyprland reads that file on reload alongside the tracked Lua defaults. The
 wallpaper selector reads the same position, resize, and transition values.
-Existing `config-screen.toml` values migrate on the first save. Keybind values
-are chords such as `SUPER + SHIFT + F12` for the actions listed in the Keybinds
-tab.
+Existing `config-screen.toml` values migrate on the first save.
+
+The Keybinds tab reads named declarations from the installed
+`hypr/keybinds.lua`. All shipped keyboard and mouse shortcuts are available,
+including workspace numbers, media keys, and resize-mode keys. The resize
+submap's `catchall` is an automatic fallback, so it has no shortcut to edit.
+Shortcut edits are stored as environment overrides, for example
+`DEVDOTS_BIND_WORKSPACE_1=ALT + 1`. To make a new Lua shortcut editable, declare
+it with `bind("BIND_MY_ACTION", "My action", "SUPER + F12", dispatcher)` on
+one line, or use `bind_resize` inside the resize submap.

@@ -256,7 +256,7 @@ install_scripts() {
     if [[ "$(readlink "$CONFIG_DIR/matugen/theme-selector.sh")" == "$DOTFILES_DIR/scripts/theme-selector.sh" ]]; then
         rm -- "$CONFIG_DIR/matugen/theme-selector.sh"
     fi
-    for s in reload-theme.sh wallpaper-select.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
+    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 
@@ -439,12 +439,24 @@ generate_initial_theme() {
     local initial_wall="" img
     if [ -r "$CACHE_DIR/current_wallpaper.txt" ]; then
         IFS= read -r img < "$CACHE_DIR/current_wallpaper.txt"
-        if [ -f "$img" ] && [ -r "$CONFIG_DIR/matugen/chromium-theme.json" ]; then
-            return
+        if [ -f "$img" ]; then
+            local color_file="$CONFIG_DIR/matugen/chromium-theme.json"
+            local color_template="$CONFIG_DIR/matugen/templates/chromium-theme.json"
+            if [ -r "$color_file" ] && [ ! "$color_template" -nt "$color_file" ]; then
+                return
+            fi
+            # Refresh the current image or live wallpaper's cached frame in place.
+            if [ -f "$CACHE_DIR/current_wallpaper.png" ]; then
+                mkdir -p "$CACHE_DIR/matugen"
+                if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 matugen image "$CACHE_DIR/current_wallpaper.png" --config "$CONFIG_DIR/matugen/config.toml" -q; then
+                    return
+                fi
+            fi
         fi
     fi
+    mkdir -p "$CACHE_DIR/matugen"
     while IFS= read -r -d '' img; do
-        if timeout 20 matugen image "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
+        if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 matugen image "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
             initial_wall="$img"
             break
         fi
@@ -458,7 +470,7 @@ generate_initial_theme() {
 
     if command -v awww &>/dev/null; then
         pgrep -x awww-daemon > /dev/null 2>&1 || { awww-daemon & sleep 0.5; }
-        awww img "$initial_wall" --transition-type grow --transition-duration 1 2>/dev/null || true
+        python3 "$DOTFILES_DIR/scripts/apply-wallpaper.py" "$initial_wall" auto grow 1 center 2>/dev/null || true
     fi
 
     # Verify key outputs exist

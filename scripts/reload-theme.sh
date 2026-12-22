@@ -36,7 +36,7 @@ if command -v hyprctl &>/dev/null && [ -f "$CONFIG_DIR/hypr/colors.lua" ]; then
     echo "   Hyprland border colors updated"
 fi
 
-# Publish the wallpaper accent to all supported Chromium policy locations.
+# Replacing the policy file notifies Chromium’s live Linux policy watcher.
 if [ -r "$CONFIG_DIR/matugen/chromium-theme.json" ]; then
     color=$(python3 - "$CONFIG_DIR/matugen/chromium-theme.json" <<'BROWSER_COLOR'
 import json
@@ -51,7 +51,7 @@ BROWSER_COLOR
     )
     if [ -n "$color" ]; then
         if sudo -n /usr/local/bin/devdots-browser-color "$color"; then
-            echo "   Chromium browser colors updated"
+            echo "   Chromium dark palette published (open browsers refresh automatically)"
         else
             echo "   Could not sync Chromium browser colors. Re-run devdots setup." >&2
         fi

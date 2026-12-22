@@ -41,7 +41,10 @@ MATUGEN_OUTPUTS=(
     "qt6ct/qt6ct.conf"
 )
 
-cache_wallpaper() {
+cache_wallpaper() (
+    mkdir -p "$CACHE_DIR/matugen"
+    exec 9>"$CACHE_DIR/matugen/palette.lock"
+    flock -x 9 || return 1
     local img="$1"
     local name
     name="$(basename "$img" | sed 's/\.[^.]*$//')"
@@ -92,7 +95,7 @@ cache_wallpaper() {
 
     # Restore the user's active theme
     restore_backup "$backup_dir"
-}
+)
 
 restore_backup() {
     local backup_dir="$1"

@@ -92,16 +92,28 @@ Open the wallpaper picker with `SUPER + SHIFT + W` or `devdots wallpaper`.
 Add images under `~/Pictures/Wallpapers/`, including subdirectories. Videos in
 `live/` appear in the live wallpaper picker.
 
-On each successful wallpaper palette reload, DEVdots publishes the Matugen
-primary color through `BrowserThemeColor` in the Linux managed policy
+On each wallpaper palette reload, DEVdots publishes Matugen’s dark
+primary-container color through `BrowserThemeColor` in the Linux managed policy
 directories for Chromium, Chrome, Brave, Edge, Vivaldi, Thorium, and Opera.
 The installer authorizes your account to invoke a root-owned helper that
 accepts only a hex color. It does not grant write access to policy directories.
 
 Browser releases and packaging must support the policy and use a covered path.
-Use the browser's policy page (for example, `chrome://policy` or `brave://policy`)
-to check for `BrowserThemeColor` and reload policies or restart if needed.
-This changes the browser frame accent. Websites keep their own styling.
+Open browsers that support dynamic policy refresh pick up the new accent
+automatically after Chromium’s brief file-watch delay. The browser derives its
+frame and New Tab colors from the dark seed. For diagnostics, check
+`BrowserThemeColor` at `chrome://policy` or `brave://policy`. Websites retain
+their own styling.
+
+### Static wallpaper fit
+
+**Auto** is the default for new configurations. It evaluates each Hyprland
+monitor separately, including portrait rotation. Images with one dimension at
+60% of the screen or less are centered at native resolution when they fit.
+Auto stretches near-matching ratios (within 3%), fills when the crop retains at
+least 85% of the image, and otherwise fits the entire image. With no screen or
+image geometry it uses Fit. Saved choices for Fill, Fit, Stretch, and Center
+take precedence.
 
 ## Backup/Restore Safety
 

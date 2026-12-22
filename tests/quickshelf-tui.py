@@ -72,11 +72,12 @@ def main(config, shelf):
         assert json.loads(listed)["images"] == [str(image)]
         run_tui(config, env, [
             (b"", b"Font"),
-            # Click the second tab and edit the second field with Tab.
-            (b"\x1b[<0;26;2M", b"Defaultbrowser"),
-            (b"\t\x7f\x7f\x7f\x7fmicro", b"micro"),
-            # F3 switches to Wallpaper without interrupting unsaved edits.
-            (b"\x1bOR", b"Wallpaperpath"),
+            # Browse with the arrows, then edit the highlighted field.
+            (b"\x1b[C", b"Defaultbrowser"),
+            (b"\x1b[B\r\x7f\x7f\x7f\x7fmicro", b"micro"),
+            # Escape returns to tab navigation, allowing Right to switch tabs.
+            (b"\x1b", b"Tabs"),
+            (b"\x1b[C", b"Wallpaperpath"),
             (b"\x13\x1b", None),
         ])
         assert subprocess.check_output([config, "get", "editor"], env=env) == b"micro\n"
@@ -101,13 +102,31 @@ def main(config, shelf):
         run_tui(config, preview_env, [
             (b"", b"Font"),
             (b"\x1bOS", b"Workspacestyle"),
-            (b"\x1b[C", b"Unsavedchanges"),
-            (b"\x1a\x1b[C\x1b", b"discard"),
+            (b"\r\x1b[C", b"Unsavedchanges"),
+            (b"\x1a\r\x1b[C", b"Unsavedchanges"),
+            (b"\x1b", b"Tabs"),
+            (b"\x1b", b"discard"),
             (b"\x1b", None),
         ])
         assert settings.read_bytes() == saved
         assert not (runtime / "devdots/settings-preview.env").exists()
         assert log.read_text().splitlines() == ["reload"] * 4
+
+        hypr = root / "config/hypr"
+        hypr.mkdir()
+        declarations = hypr / "keybinds.lua"
+        source = 'bind("BIND_LOCAL_1", "Custom shortcut", "F8", hl.dsp.exec_cmd("true"))\n'
+        declarations.write_text(source)
+        run_tui(config, env, [
+            (b"", b"Font"),
+            (b"\x1b[D", b"F8"),
+            (b"\r\x7f9", b"Unsavedchanges"),
+            (b"\x13", b"Configurationsaved"),
+            (b"\x1b", b"Tabs"),
+            (b"\x1b", None),
+        ])
+        assert declarations.read_text() == source
+        assert subprocess.check_output([config, "get", "bind_local_1"], env=env) == b"F9\n"
 
 
 

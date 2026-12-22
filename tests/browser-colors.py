@@ -10,6 +10,9 @@ spec = importlib.util.spec_from_loader("browser_color", importlib.machinery.Sour
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
+template = script.parents[1] / "matugen/templates/chromium-theme.json"
+assert json.loads(template.read_text())["BrowserThemeColor"] == "{{colors.primary_container.dark.hex}}"
+
 with tempfile.TemporaryDirectory() as temporary:
     root = Path(temporary)
     legacy = root / "chromium/policies/managed"
@@ -21,6 +24,12 @@ with tempfile.TemporaryDirectory() as temporary:
         path = root / directory / "color.json"
         assert json.loads(path.read_text()) == expected
         assert path.stat().st_mode & 0o777 == 0o644
+    policy = legacy / "color.json"
+    timestamp = policy.stat().st_mtime_ns
+    assert not module.publish(root, "#123456")
+    assert policy.stat().st_mtime_ns == timestamp
+    assert not module.publish(root, "#556677")
+    assert json.loads(policy.read_text()) == {"BrowserThemeColor": "#556677"}
     assert legacy.stat().st_mode & 0o777 == 0o755
     try:
         module.publish(root, "#abcdef\n{}")

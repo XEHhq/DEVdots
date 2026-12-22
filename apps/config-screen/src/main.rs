@@ -13,10 +13,11 @@ use ratatui::{
     Frame,
 };
 use std::io;
+mod bindings;
 mod settings;
 use settings::{
     apply_wallpaper, choices, invalid, save_changes, set_system_browser, validate, Preview,
-    UserConfig, KEYS,
+    UserConfig,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -78,13 +79,7 @@ impl Section {
                 (19, "Animate borders"),
                 (20, "Animate workspaces"),
             ],
-            Self::Keybinds => &[
-                (13, "Open terminal"),
-                (14, "Open browser"),
-                (15, "Open files"),
-                (16, "Open settings"),
-                (17, "Close window"),
-            ],
+            Self::Keybinds => &[],
         }
     }
 }
@@ -94,6 +89,7 @@ struct ConfigScreen {
     section: Section,
     fields: Vec<Input>,
     focus: usize,
+    editing: bool,
     history: Vec<(usize, String)>,
     preview: Preview,
     confirm_discard: bool,
@@ -102,7 +98,8 @@ struct ConfigScreen {
 impl ConfigScreen {
     fn new() -> io::Result<Self> {
         let original = UserConfig::load()?;
-        let mut fields: Vec<_> = KEYS
+        let fields: Vec<_> = original
+            .keys()
             .iter()
             .zip(original.values())
             .map(|(&key, value)| {
@@ -112,12 +109,12 @@ impl ConfigScreen {
                 field
             })
             .collect();
-        fields[0].focused = true;
         Ok(Self {
             original,
             section: Section::Gui,
             fields,
             focus: 0,
+            editing: false,
             history: Vec::new(),
             preview: Preview::default(),
             confirm_discard: false,
@@ -127,18 +124,54 @@ impl ConfigScreen {
     fn focus(&mut self, index: usize) {
         self.fields[self.focus].focused = false;
         self.focus = index;
-        self.fields[index].focused = true;
+        self.fields[index].focused = self.editing;
+    }
+
+    fn set_editing(&mut self, enabled: bool) {
+        self.editing = enabled;
+        self.fields[self.focus].focused = enabled;
+    }
+
+    fn fields_for(&self, section: Section) -> Vec<(usize, &str)> {
+        if section == Section::Keybinds {
+            let keys = self.original.keys();
+            return self
+                .original
+                .bindings
+                .iter()
+                .filter_map(|binding| {
+                    let index = keys.iter().position(|key| *key == binding.key)?;
+                    Some((index, binding.label.as_str()))
+                })
+                .collect();
+        }
+        section.fields().to_vec()
     }
 
     fn switch_section(&mut self, section: Section) {
+        self.set_editing(false);
         self.section = section;
-        if let Some(&(index, _)) = section.fields().first() {
+        if let Some((index, _)) = self.fields_for(section).first().copied() {
             self.focus(index);
         }
     }
 
-    fn field_rows(&self, body: Rect) -> impl Iterator<Item = (usize, &'static str, Rect)> {
-        let fields = self.section.fields();
+    fn move_field(&mut self, backwards: bool) {
+        let fields = self.fields_for(self.section);
+        if fields.is_empty() {
+            return;
+        }
+        let position = fields
+            .iter()
+            .position(|&(index, _)| index == self.focus)
+            .unwrap_or(0);
+        let step = if backwards { fields.len() - 1 } else { 1 };
+        let index = fields[(position + step) % fields.len()].0;
+        self.focus(index);
+    }
+
+    fn field_rows(&self, body: Rect) -> impl Iterator<Item = (usize, &str, Rect)> {
+        let fields = self.fields_for(self.section);
         let focused = fields
             .iter()
             .position(|&(index, _)| index == self.focus)
@@ -146,11 +179,11 @@ impl ConfigScreen {
         let count = usize::from((body.height / 4).max(1));
         let start = focused.saturating_sub(count - 1);
         fields
-            .iter()
+            .into_iter()
             .skip(start)
             .take(count)
             .enumerate()
-            .map(move |(row, &(index, label))| {
+            .map(move |(row, (index, label))| {
                 let offset = row as u16 * 4;
                 (
                     index,
@@ -189,9 +222,9 @@ impl ConfigScreen {
 
     fn draft(&self) -> UserConfig {
         let mut draft = self.original.clone();
-        for (index, value) in self.fields.iter().enumerate() {
-            if value.value != self.original.values()[index] && validate(index, &value.value).is_ok()
-            {
+        for (index, (value, previous)) in self.fields.iter().zip(self.original.values()).enumerate()
+        {
+            if value.value != previous && validate(index, &value.value).is_ok() {
                 draft.set(index, value.value.clone());
             }
         }
@@ -235,11 +268,29 @@ impl ConfigScreen {
             .any(|(index, _)| matches!(index, 3 | 6..=8 | 21));
         let hypr = changes
             .iter()
-            .any(|(index, _)| matches!(index, 1 | 4 | 5 | 9..=20 | 22..=25));
-        self.original = save_changes(changes)?;
+            .any(|(index, _)| matches!(index, 1 | 4 | 5 | 9..=20 | 22..));
+        let keys = self.original.keys();
+        self.original = save_changes(
+            changes
+                .into_iter()
+                .map(|(index, value)| (keys[index].to_owned(), value)),
+        )?;
         self.history.clear();
         self.confirm_discard = false;
-        let values = self.original.values().map(str::to_owned);
+        let values = self
+            .original
+            .values()
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        self.fields = self
+            .original
+            .keys()
+            .into_iter()
+            .map(|key| Input::new(key).placeholder("value"))
+            .collect();
+        self.focus = self.focus.min(self.fields.len() - 1);
+        self.fields[self.focus].focused = self.editing;
         for (index, value) in values.into_iter().enumerate() {
             self.set_value(index, value);
         }
@@ -275,12 +326,6 @@ impl ConfigScreen {
         apply
             .map_err(|error| io::Error::other(format!("Saved, but desktop update failed: {error}")))
     }
-}
-
-fn key_index(key: &str) -> io::Result<usize> {
-    KEYS.iter()
-        .position(|&candidate| candidate == key)
-        .ok_or_else(|| invalid(format!("unknown config key '{key}'")))
 }
 
 fn sections(area: Rect) -> std::rc::Rc<[Rect]> {
@@ -360,7 +405,15 @@ impl Component for ConfigScreen {
                 height: area.height.min(1),
                 ..area
             };
-            let marker = if index == self.focus { "› " } else { "  " };
+            let marker = if index == self.focus {
+                if self.editing {
+                    "» "
+                } else {
+                    "› "
+                }
+            } else {
+                "  "
+            };
             let choice_hint = if choices(index).is_empty() {
                 ""
             } else {
@@ -378,7 +431,11 @@ impl Component for ConfigScreen {
                 );
             }
         }
-        let hint = "F1–F5 Sections   Tab Next   ←/→ Options   Enter Preview   Esc Close";
+        let hint = if self.editing {
+            "↑/↓ Fields   ←/→ Choices   Enter Preview   Esc Back"
+        } else {
+            "←/→ Tabs   ↑/↓ Fields   Enter Edit   Esc Close"
+        };
         frame.render_widget(
             Paragraph::new(if state.message.is_empty() {
                 hint
@@ -411,6 +468,11 @@ impl Component for ConfigScreen {
         let shortcut =
             |ch| key.is_some_and(|key| key.modifiers.ctrl && key.code == KeyEventCode::Char(ch));
         if code == Some(&KeyEventCode::Esc) {
+            if self.editing {
+                self.set_editing(false);
+                self.update_warning(state);
+                return EventOutcome::Consumed;
+            }
             self.update_warning(state);
             if state.warning.is_none() || self.confirm_discard {
                 let restored =
@@ -436,10 +498,11 @@ impl Component for ConfigScreen {
             if let Some((index, value)) = self.history.pop() {
                 self.set_value(index, value);
                 self.preview_field(index, state);
-                if let Some(section) = Section::ALL
-                    .into_iter()
-                    .find(|section| section.fields().iter().any(|(field, _)| *field == index))
-                {
+                if let Some(section) = Section::ALL.into_iter().find(|section| {
+                    self.fields_for(*section)
+                        .iter()
+                        .any(|(field, _)| *field == index)
+                }) {
                     self.switch_section(section);
                     self.focus(index);
                 }
@@ -467,20 +530,36 @@ impl Component for ConfigScreen {
                 return EventOutcome::Ignored;
             };
             self.focus(index);
-        } else if matches!(code, Some(KeyEventCode::Tab | KeyEventCode::BackTab)) {
-            let fields = self.section.fields();
-            let position = fields
-                .iter()
-                .position(|&(index, _)| index == self.focus)
-                .unwrap_or(0);
-            let step = if code == Some(&KeyEventCode::BackTab) {
-                fields.len() - 1
-            } else {
-                1
-            };
-            self.focus(fields[(position + step) % fields.len()].0);
+            self.set_editing(true);
+        } else if matches!(
+            code,
+            Some(KeyEventCode::Up | KeyEventCode::Down | KeyEventCode::Tab | KeyEventCode::BackTab)
+        ) {
+            self.move_field(matches!(
+                code,
+                Some(KeyEventCode::Up | KeyEventCode::BackTab)
+            ));
         } else if code == Some(&KeyEventCode::Enter) {
-            self.preview_field(self.focus, state);
+            if self.editing {
+                self.preview_field(self.focus, state);
+            } else if !self.fields_for(self.section).is_empty() {
+                self.set_editing(true);
+            }
+        } else if !self.editing {
+            if matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right)) {
+                let at = Section::ALL
+                    .iter()
+                    .position(|section| *section == self.section)
+                    .unwrap();
+                let step = if code == Some(&KeyEventCode::Left) {
+                    Section::ALL.len() - 1
+                } else {
+                    1
+                };
+                self.switch_section(Section::ALL[(at + step) % Section::ALL.len()]);
+            } else {
+                return EventOutcome::Ignored;
+            }
         } else {
             let index = self.focus;
             let previous = self.fields[index].value.clone();
@@ -524,23 +603,24 @@ fn run_cli(args: &[String]) -> io::Result<()> {
     match args {
         [help] if matches!(help.as_str(), "-h" | "--help") => {
             println!("Usage: config-screen [list | get KEY | set KEY VALUE [KEY VALUE ...] | apply-wallpaper]");
-            println!("Keys: {}", KEYS.join(", "));
+            println!("Keys: {}", UserConfig::load()?.keys().join(", "));
         }
         [command] if command == "list" => {
-            for (key, value) in KEYS.iter().zip(UserConfig::load()?.values()) {
+            let config = UserConfig::load()?;
+            for (key, value) in config.keys().into_iter().zip(config.values()) {
                 println!("{key}: {value}");
             }
         }
         [command, key] if command == "get" => {
-            println!("{}", UserConfig::load()?.values()[key_index(key)?]);
+            let config = UserConfig::load()?;
+            println!("{}", config.values()[config.key_index(key)?]);
         }
         [command, pairs @ ..] if command == "set" && pairs.len() >= 2 && pairs.len() % 2 == 0 => {
             let changes = pairs
                 .as_chunks::<2>()
                 .0
                 .iter()
-                .map(|pair| Ok((key_index(&pair[0])?, pair[1].clone())))
-                .collect::<io::Result<Vec<_>>>()?;
+                .map(|pair| (pair[0].clone(), pair[1].clone()));
             save_changes(changes)?;
         }
         [command] if command == "apply-wallpaper" => apply_wallpaper(&UserConfig::load()?)?,

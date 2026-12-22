@@ -3,6 +3,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 python3 -B "$repo/tests/browser-colors.py"
+python3 -B "$repo/tests/wallpaper-fit.py"
 config_bin="$(realpath "${1:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"
 image_bin="$(realpath "${2:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"
 fixture="$(mktemp -d)"
@@ -72,6 +73,21 @@ terminal_pid=$!
 wait "$edit_pid" "$terminal_pid"
 [[ "$(devdots config get terminal)" == kitty ]]
 [[ "$(devdots config get editor)" == emacs ]]
+
+# Read the actual installed Lua declarations and preserve that file when editing chords.
+mkdir -p "$XDG_CONFIG_HOME/hypr"
+cp "$repo/hypr/keybinds.lua" "$XDG_CONFIG_HOME/hypr/keybinds.lua"
+cat >> "$XDG_CONFIG_HOME/hypr/keybinds.lua" <<'LUA'
+bind("BIND_EXTRA_7", "Custom test shortcut", "SUPER + F11", hl.dsp.exec_cmd("true"))
+LUA
+[[ "$(devdots config get bind_workspace_2)" == 'SUPER + 2' ]]
+[[ "$(devdots config get bind_extra_7)" == 'SUPER + F11' ]]
+before="$(sha256sum "$XDG_CONFIG_HOME/hypr/keybinds.lua")"
+devdots config set bind_extra_7 'SUPER + F12' bind_volume_up 'SUPER + F10'
+[[ "$(devdots config get bind_extra_7)" == 'SUPER + F12' ]]
+[[ "$(devdots config get bind_volume_up)" == 'SUPER + F10' ]]
+[[ "$(sha256sum "$XDG_CONFIG_HOME/hypr/keybinds.lua")" == "$before" ]]
+grep -Fxq 'DEVDOTS_BIND_EXTRA_7=SUPER + F12' "$XDG_CONFIG_HOME/devdots/settings.env"
 
 make_image() {
     base64 -d > "$1" <<'PNG'

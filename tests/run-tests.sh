@@ -63,6 +63,7 @@ FIXTURE="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE"' EXIT
 bash scripts/wallpaper-select.sh --help | grep -Fq 'devdots wallpaper'
 python3 -B tests/browser-colors.py
+python3 -B tests/wallpaper-fit.py
 pass "wallpaper and browser colors"
 
 echo "== sandboxed install =="
@@ -142,8 +143,8 @@ fi
 pass "no bitzdots references"
 grep -qE 'fedora|debian_version|nixos' install.sh && fail "install.sh still references a non-Arch distro"
 pass "Arch-only installer"
-grep -q 'hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to OCR"
-grep -Fq 'hl.bind(setting("BIND_CONFIG", SA .. " + C"), hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
+grep -q 'bind("BIND_OCR", "Select text from image", "SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to OCR"
+grep -Fq 'bind("BIND_CONFIG", "Open settings", "SUPER + ALT + C", hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
 grep -q 'eink-ocr' hypr/keybinds.lua && fail "eink-ocr binding still present"
 pass "keybinds"
 

@@ -51,6 +51,9 @@ def publish(root, color):
                 data = json.loads(target.read_text())
                 if not isinstance(data, dict) or set(data) != {"BrowserThemeColor"}:
                     raise ValueError(f"Existing policy contains unrelated settings: {target}")
+                if data["BrowserThemeColor"] == color and target.stat().st_mode & 0o777 == 0o644:
+                    # Leave Chromium's reload timer alone when the palette is unchanged.
+                    continue
             temporary = None
             try:
                 with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as stream:

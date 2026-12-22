@@ -138,7 +138,9 @@ cache_current_theme() {
 }
 
 # ── Helper: set static wallpaper ─────────────────────────────────
-set_static() {
+set_static() (
+    exec 9>"$CACHE_DIR/matugen/palette.lock"
+    flock -x 9 || exit 1
     local img="$1"
     local name
     name="$(basename "$img" | sed 's/\.[^.]*$//')"
@@ -156,28 +158,17 @@ set_static() {
 
     if command -v awww &>/dev/null; then
         if ! pgrep -x awww-daemon > /dev/null; then
-            awww-daemon &
+            awww-daemon 9>&- &
             sleep 0.5
         fi
-        local mode transition duration origin resize
+        local mode transition duration origin
         local config_screen="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
-        mode="$("$config_screen" get wallpaper_mode 2>/dev/null)" || mode="${DEVDOTS_WALLPAPER_MODE:-fill}"
+        mode="$("$config_screen" get wallpaper_mode 2>/dev/null)" || mode="${DEVDOTS_WALLPAPER_MODE:-auto}"
         transition="$("$config_screen" get wallpaper_transition 2>/dev/null)" || transition="${DEVDOTS_WALLPAPER_TRANSITION:-grow}"
         duration="$("$config_screen" get wallpaper_duration 2>/dev/null)" || duration="${DEVDOTS_WALLPAPER_DURATION:-1}"
         origin="$("$config_screen" get wallpaper_position 2>/dev/null)" || origin="${DEVDOTS_WALLPAPER_POSITION:-center}"
-        case "$mode" in
-            fit|stretch) resize="$mode" ;;
-            center) resize=no ;;
-            *) resize=crop ;;
-        esac
-        case "$origin" in
-            top-left) origin=0,1 ;; top) origin=0.5,1 ;; top-right) origin=1,1 ;;
-            left) origin=0,0.5 ;; right) origin=1,0.5 ;;
-            bottom-left) origin=0,0 ;; bottom) origin=0.5,0 ;; bottom-right) origin=1,0 ;;
-            *) origin=center ;;
-        esac
-        awww img --resize "$resize" --transition-type "$transition" \
-            --transition-pos "$origin" --transition-duration "$duration" --transition-fps 60 -- "$img" || true
+        python3 "$(dirname "${BASH_SOURCE[0]}")/apply-wallpaper.py" \
+            "$img" "$mode" "$transition" "$duration" "$origin" || return 1
     fi
 
     if ! apply_cached_theme "$name"; then
@@ -201,12 +192,14 @@ set_static() {
     if pgrep -x waybar > /dev/null; then
         pkill -x waybar 2>/dev/null || true
         sleep 0.3
-        waybar &>/dev/null &
+        waybar 9>&- &>/dev/null &
     fi
-}
+)
 
 # ── Helper: set live wallpaper ───────────────────────────────────
-set_live() {
+set_live() (
+    exec 9>"$CACHE_DIR/matugen/palette.lock"
+    flock -x 9 || exit 1
     local video="$1"
     local name
     name="$(basename "$video" | sed 's/\.[^.]*$//')"
@@ -219,7 +212,7 @@ set_live() {
     echo "$video" > "$CACHE_DIR/current_wallpaper.txt"
 
     pkill mpvpaper 2>/dev/null || true
-    mpvpaper -o "loop no-audio" '*' "$video"
+    mpvpaper --fork -o "loop no-audio" '*' "$video" 9>&- || return 1
 
     if command -v ffmpeg &>/dev/null && command -v matugen &>/dev/null; then
         local frame="$CACHE_DIR/live-frame.jpg"
@@ -246,11 +239,11 @@ set_live() {
             if pgrep -x waybar > /dev/null; then
                 pkill -x waybar 2>/dev/null || true
                 sleep 0.3
-                waybar &>/dev/null &
+                waybar 9>&- &>/dev/null &
             fi
         fi
     fi
-}
+)
 
 # ── Generate thumbnail for video ─────────────────────────────────
 generate_thumb() {

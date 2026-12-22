@@ -1,3 +1,4 @@
+use crate::bindings::{self, Binding};
 use quickshelf::storage;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -42,7 +43,7 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "",
     "",
     "nautilus",
-    "fill",
+    "auto",
     "grow",
     "1",
     "1",
@@ -64,13 +65,9 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "0",
 ];
 
-pub fn env_key(index: usize) -> String {
-    format!("DEVDOTS_{}", KEYS[index].to_ascii_uppercase())
-}
-
 pub fn choices(index: usize) -> &'static [&'static str] {
-    match KEYS[index] {
-        "wallpaper_mode" => &["fill", "fit", "stretch", "center"],
+    match KEYS.get(index).copied().unwrap_or_default() {
+        "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],
         "wallpaper_transition" => &["none", "grow", "fade", "wipe"],
         "wallpaper_position" => &[
             "center",
@@ -97,7 +94,7 @@ pub fn invalid(message: impl Into<String>) -> io::Error {
 }
 
 pub fn validate(index: usize, value: &str) -> io::Result<()> {
-    let key = KEYS[index];
+    let key = KEYS.get(index).copied().unwrap_or("bind_custom");
     let options = choices(index);
     let valid = !value.chars().any(char::is_control)
         && if !options.is_empty() {
@@ -143,7 +140,13 @@ fn valid_binding(value: &str) -> bool {
     let mut parts = value.split('+').map(str::trim).collect::<Vec<_>>();
     let Some(key) = parts.pop() else { return false };
     let mut seen = Vec::new();
-    simple_name(key)
+    let valid_key = simple_name(key)
+        || key.split_once(':').is_some_and(|(kind, code)| {
+            matches!(kind, "mouse" | "code")
+                && !code.is_empty()
+                && code.bytes().all(|byte| byte.is_ascii_digit())
+        });
+    valid_key
         && parts.into_iter().all(|modifier| {
             let known = ["SUPER", "ALT", "SHIFT", "CTRL"].contains(&modifier);
             let unique = !seen.contains(&modifier);
@@ -161,6 +164,7 @@ pub fn config_dir() -> PathBuf {
 #[derive(Clone)]
 pub struct UserConfig {
     values: BTreeMap<String, String>,
+    pub bindings: Vec<Binding>,
 }
 
 impl UserConfig {
@@ -169,9 +173,19 @@ impl UserConfig {
     }
 
     fn load_from(directory: &Path) -> io::Result<Self> {
-        let mut values = BTreeMap::new();
-        for index in 0..KEYS.len() {
-            let key = env_key(index);
+        let bindings = bindings::load(
+            directory
+                .parent()
+                .ok_or_else(|| invalid("Invalid configuration directory"))?,
+        )?;
+        let mut config = Self {
+            values: BTreeMap::new(),
+            bindings,
+        };
+        let keys: Vec<_> = config.keys().into_iter().map(str::to_owned).collect();
+        let values = &mut config.values;
+        for (index, name) in keys.iter().enumerate() {
+            let key = format!("DEVDOTS_{}", name.to_ascii_uppercase());
             if let Ok(value) = std::env::var(&key) {
                 if validate(index, &value).is_ok() {
                     values.insert(key, value);
@@ -187,42 +201,80 @@ impl UserConfig {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 let legacy: BTreeMap<String, toml::Value> =
                     storage::load(&directory.join("config-screen.toml"))?;
-                for (index, key) in KEYS.iter().enumerate() {
+                for (index, key) in keys.iter().enumerate() {
                     if let Some(value) = legacy
-                        .get(*key)
+                        .get(key)
                         .and_then(toml::Value::as_str)
                         .filter(|value| validate(index, value).is_ok())
                     {
-                        values.insert(env_key(index), value.to_string());
+                        values.insert(
+                            format!("DEVDOTS_{}", key.to_ascii_uppercase()),
+                            value.to_string(),
+                        );
                     }
                 }
             }
             Err(error) => return Err(error),
         }
-        Ok(Self { values })
+        Ok(config)
     }
 
-    pub fn values(&self) -> [&str; KEYS.len()] {
-        std::array::from_fn(|index| {
-            self.values
-                .get(&env_key(index))
-                .map_or(DEFAULTS[index], String::as_str)
-        })
+    pub fn keys(&self) -> Vec<&str> {
+        KEYS.into_iter()
+            .chain(
+                self.bindings
+                    .iter()
+                    .map(|binding| binding.key.as_str())
+                    .filter(|key| !KEYS.contains(key)),
+            )
+            .collect()
+    }
+
+    pub fn key_index(&self, key: &str) -> io::Result<usize> {
+        self.keys()
+            .iter()
+            .position(|candidate| *candidate == key)
+            .ok_or_else(|| invalid(format!("unknown config key '{key}'")))
+    }
+
+    pub fn values(&self) -> Vec<&str> {
+        self.keys()
+            .into_iter()
+            .enumerate()
+            .map(|(index, key)| {
+                self.values
+                    .get(&format!("DEVDOTS_{}", key.to_ascii_uppercase()))
+                    .map(String::as_str)
+                    .or_else(|| {
+                        self.bindings
+                            .iter()
+                            .find(|binding| binding.key == key)
+                            .map(|binding| binding.chord.as_str())
+                    })
+                    .unwrap_or_else(|| DEFAULTS[index])
+            })
+            .collect()
     }
 
     pub fn set(&mut self, index: usize, value: String) {
-        self.values.insert(env_key(index), value);
+        let key = self.keys()[index].to_ascii_uppercase();
+        self.values.insert(format!("DEVDOTS_{key}"), value);
     }
 
     fn validate_bindings(&self) -> io::Result<()> {
-        let mut bindings = BTreeSet::new();
-        for value in &self.values()[13..=17] {
+        let mut seen = BTreeSet::new();
+        for binding in &self.bindings {
+            let env = format!("DEVDOTS_{}", binding.key.to_ascii_uppercase());
+            let value = self
+                .values
+                .get(&env)
+                .map_or(binding.chord.as_str(), String::as_str);
             let mut parts: Vec<_> = value
                 .split('+')
                 .map(|part| part.trim().to_ascii_lowercase())
                 .collect();
             parts.sort_unstable();
-            if !bindings.insert(parts) {
+            if !seen.insert((binding.resize_scope, parts)) {
                 return Err(invalid(format!("Shortcut is assigned twice: {value}")));
             }
         }
@@ -262,13 +314,14 @@ fn lock_file(path: PathBuf) -> io::Result<File> {
         .open(path)
 }
 
-pub fn save_changes(changes: impl IntoIterator<Item = (usize, String)>) -> io::Result<UserConfig> {
+pub fn save_changes(changes: impl IntoIterator<Item = (String, String)>) -> io::Result<UserConfig> {
     let directory = config_dir();
     fs::create_dir_all(&directory)?;
     let lock = lock_file(directory.join("settings.lock"))?;
     lock.lock()?;
     let mut config = UserConfig::load_from(&directory)?;
-    for (index, value) in changes {
+    for (key, value) in changes {
+        let index = config.key_index(&key)?;
         validate(index, &value)?;
         config.set(index, value);
     }
@@ -323,38 +376,15 @@ pub fn apply_wallpaper(config: &UserConfig) -> io::Result<()> {
     if !Path::new(path).is_file() {
         return Err(invalid("Wallpaper file does not exist"));
     }
-    let resize = match values[6] {
-        "fit" => "fit",
-        "stretch" => "stretch",
-        "center" => "no",
-        _ => "crop",
-    };
-    let position = match values[21] {
-        "top-left" => "0,1",
-        "top" => "0.5,1",
-        "top-right" => "1,1",
-        "left" => "0,0.5",
-        "right" => "1,0.5",
-        "bottom-left" => "0,0",
-        "bottom" => "0.5,0",
-        "bottom-right" => "1,0",
-        _ => "center",
-    };
+    let helper = dirs::config_dir()
+        .ok_or_else(|| invalid("Missing user configuration directory"))?
+        .join("matugen/apply-wallpaper.py");
+    let helper = helper
+        .to_str()
+        .ok_or_else(|| invalid("Invalid wallpaper helper path"))?;
     desktop_command(
-        "awww",
-        &[
-            "img",
-            "--resize",
-            resize,
-            "--transition-type",
-            values[7],
-            "--transition-duration",
-            values[8],
-            "--transition-pos",
-            position,
-            "--",
-            path,
-        ],
+        "python3",
+        &[helper, path, values[6], values[7], values[8], values[21]],
     )
 }
 
@@ -388,7 +418,7 @@ impl Preview {
             }
             apply_wallpaper(draft)?;
             self.wallpaper = true;
-        } else if matches!(index, 1 | 4 | 5 | 9..=20 | 22..=25) {
+        } else if matches!(index, 1 | 4 | 5 | 9..=20 | 22..) {
             draft.validate_bindings()?;
             if self.environment.is_none() {
                 let runtime = std::env::var_os("XDG_RUNTIME_DIR")
@@ -439,6 +469,7 @@ mod tests {
     fn detects_duplicate_keybinds_independent_of_modifier_order() {
         let mut config = UserConfig {
             values: BTreeMap::new(),
+            bindings: bindings::load(Path::new("nonexistent-config")).unwrap(),
         };
         config.set(13, "ALT + SUPER + C".into());
         assert!(config.validate_bindings().is_err());

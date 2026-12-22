@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Set a static wallpaper with a resize strategy for each Hyprland output."""
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+RESIZE = {"fill": "crop", "fit": "fit", "stretch": "stretch", "center": "no"}
+POSITIONS = {
+    "top-left": "0,1", "top": "0.5,1", "top-right": "1,1",
+    "left": "0,0.5", "center": "center", "right": "1,0.5",
+    "bottom-left": "0,0", "bottom": "0.5,0", "bottom-right": "1,0",
+}
+
+
+def best_resize(image, screen):
+    width, height = image
+    screen_width, screen_height = screen
+
+    # Display small images at native resolution instead of visibly upscaling.
+    if width <= screen_width and height <= screen_height:
+        if min(width / screen_width, height / screen_height) <= 0.6:
+            return "no"
+
+    scaled_width, scaled_height = width * screen_height, height * screen_width
+    retained = min(scaled_width, scaled_height) / max(scaled_width, scaled_height)
+    if retained >= 0.97:
+        return "stretch"
+    if retained >= 0.85:
+        return "crop"
+    return "fit"
+
+
+def read_command(args):
+    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL, timeout=3)
+
+
+def auto_outputs(image):
+    try:
+        dimensions = read_command(
+            ["magick", "identify", "-ping", "-format", "%w %h", f"{image}[0]"]
+        )
+        width, height = map(int, dimensions.split())
+        monitors = json.loads(read_command(["hyprctl", "-j", "monitors"]))
+        if width <= 0 or height <= 0 or not isinstance(monitors, list):
+            return {"fit": []}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"fit": []}
+
+    groups = defaultdict(list)
+    for monitor in monitors:
+        if not isinstance(monitor, dict):
+            continue
+        name = monitor.get("name")
+        screen_width, screen_height = monitor.get("width"), monitor.get("height")
+        if not isinstance(name, str) or not name or not all(
+            isinstance(dimension, int) and dimension > 0 for dimension in (screen_width, screen_height)
+        ):
+            continue
+        if monitor.get("transform", 0) in (1, 3, 5, 7):
+            screen_width, screen_height = screen_height, screen_width
+        groups[best_resize((width, height), (screen_width, screen_height))].append(name)
+    return groups or {"fit": []}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", type=Path)
+    parser.add_argument("mode", choices=["auto", *RESIZE])
+    parser.add_argument("transition")
+    parser.add_argument("duration")
+    parser.add_argument("origin", choices=POSITIONS)
+    args = parser.parse_args()
+    image = args.image.resolve()
+    groups = auto_outputs(image) if args.mode == "auto" else {RESIZE[args.mode]: []}
+    for resize, outputs in groups.items():
+        command = ["awww", "img", "--resize", resize,
+                   "--transition-type", args.transition, "--transition-duration", args.duration,
+                   "--transition-pos", POSITIONS[args.origin], "--transition-fps", "60"]
+        if outputs:
+            command.extend(["--outputs", ",".join(outputs)])
+        subprocess.run([*command, "--", str(image)], check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, subprocess.SubprocessError) as error:
+        sys.exit(f"Could not apply wallpaper: {error}")

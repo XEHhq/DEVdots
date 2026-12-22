@@ -142,7 +142,10 @@ generate_thumbnail() {
 
 # ── Palette generation ───────────────────────────────────────────
 
-generate_palette() {
+generate_palette() (
+    mkdir -p "$CACHE_DIR/matugen"
+    exec 9>"$CACHE_DIR/matugen/palette.lock"
+    flock -x 9 || return 1
     local img="$1"
     local cache_dir; cache_dir=$(cache_dir_for "$img")
     local marker; marker=$(marker_for "$img")
@@ -192,7 +195,7 @@ generate_palette() {
 
     touch "$marker"
     return 0
-}
+)
 
 # ── Single wallpaper processing ──────────────────────────────────
 
