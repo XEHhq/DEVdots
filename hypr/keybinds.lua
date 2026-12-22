@@ -92,7 +92,7 @@ bind("BIND_COLOR_PICKER", "Pick a color", "SUPER + SHIFT + C", hl.dsp.exec_cmd("
 bind("BIND_NOTIFICATIONS", "Open notifications", "SUPER + N", hl.dsp.exec_cmd("$HOME/.local/bin/devdots notifications"))
 
 -- Rofi launcher
-bind("BIND_LAUNCHER", "Open app launcher", "SUPER + space", hl.dsp.exec_cmd("rofi -show drun -theme ~/.config/rofi/themes/launcher.rasi"))
+bind("BIND_LAUNCHER", "Open app launcher", "SUPER + space", hl.dsp.exec_cmd("$HOME/.local/bin/devdots app-shelf"))
 
 -- Spotlight search (apps, commands, files, windows) - on-demand, no daemon
 bind("BIND_SPOTLIGHT", "Open Spotlight", "ALT + space", hl.dsp.exec_cmd("~/.config/rofi/scripts/spotlight.sh"))

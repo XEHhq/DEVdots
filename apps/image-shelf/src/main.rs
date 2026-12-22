@@ -1,5 +1,7 @@
 //! DEVdots Image Shelf and its headless command interface.
 
+mod launcher;
+
 use quickshelf::{
     components::{List, Panel},
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -57,7 +59,7 @@ impl Shelf {
         let previous = std::mem::take(&mut self.images);
         for path in previous {
             let path = path.canonicalize().unwrap_or(path);
-            if is_image(&path) && !self.images.contains(&path) {
+            if !self.images.contains(&path) {
                 self.images.push(path);
             }
         }
@@ -75,7 +77,7 @@ impl Shelf {
                 let mut scanned = Vec::new();
                 for entry in entries {
                     let path = entry?.path();
-                    if is_image(&path) && path.is_file() {
+                    if path.is_file() || path.is_dir() {
                         match path.canonicalize() {
                             Ok(path) if path.to_str().is_some() => scanned.push(path),
                             Ok(_) => {}
@@ -108,14 +110,14 @@ impl Shelf {
 
     fn add(&mut self, path: &Path) -> io::Result<()> {
         let path = path.canonicalize()?;
-        if !is_image(&path) || !path.is_file() {
+        if !(path.is_file() || path.is_dir()) {
             return Err(invalid(format!(
-                "expected an image file: {}",
+                "expected a regular file or folder: {}",
                 path.display()
             )));
         }
         if path.to_str().is_none() {
-            return Err(invalid("image paths must be valid UTF-8"));
+            return Err(invalid("shelf paths must be valid UTF-8"));
         }
         self.hidden.retain(|hidden| hidden != &path);
         if !self.images.contains(&path) {
@@ -130,7 +132,7 @@ impl Shelf {
             .position(|candidate| candidate == path)
             .ok_or_else(|| {
                 invalid(format!(
-                    "image is no longer on the shelf: {}",
+                    "item is no longer on the shelf: {}",
                     path.display()
                 ))
             })
@@ -180,7 +182,7 @@ impl Shelf {
             None => self
                 .selected
                 .as_deref()
-                .ok_or_else(|| invalid("no image selected")),
+                .ok_or_else(|| invalid("no item selected")),
         }
     }
 }
@@ -199,7 +201,7 @@ fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.into())
 }
 
-fn open_image(path: &Path) -> io::Result<()> {
+fn open_item(path: &Path) -> io::Result<()> {
     let status = Command::new("xdg-open")
         .arg(path)
         .stdin(Stdio::null())
@@ -260,7 +262,7 @@ impl ImageShelf {
             .shelf
             .images
             .get(index)
-            .ok_or_else(|| invalid("no image selected"))?
+            .ok_or_else(|| invalid("no item selected"))?
             .clone();
         self.update(|shelf| shelf.select(&path))
     }
@@ -289,7 +291,7 @@ impl ImageShelf {
             KeyEventCode::Enter | KeyEventCode::Char('a') => {
                 let path = self.shelf.item(None)?.to_owned();
                 std::thread::spawn(move || {
-                    if let Err(error) = open_image(&path) {
+                    if let Err(error) = open_item(&path) {
                         eprintln!("{error}");
                     }
                 });
@@ -414,7 +416,7 @@ impl Component for ImageShelf {
 
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
         Panel::new("shelf")
-            .title(" DEVdots Image Shelf ")
+            .title(" DEVdots Image Shelf · Files & folders ")
             .render(frame, area, state);
         let (list, preview, status) = sections(area);
         self.list.render(frame, list, state);
@@ -424,20 +426,26 @@ impl Component for ImageShelf {
         let (caption, content) = preview_area(area);
         if let Some(path) = &self.shelf.selected {
             frame.render_widget(Paragraph::new(path.display().to_string()), caption);
-            if !self.kitty {
-                frame.render_widget(
-                    Paragraph::new("Press Enter to open the selected image."),
-                    content,
-                );
-            }
+            let detail = if path.is_dir() {
+                "Folder · Press Enter to open"
+            } else if !path.exists() {
+                "Unavailable · Press d to remove from shelf"
+            } else if !is_image(path) {
+                "File · Press Enter to open"
+            } else if !self.kitty {
+                "Image · Press Enter to open"
+            } else {
+                ""
+            };
+            frame.render_widget(Paragraph::new(detail), content);
         } else {
             frame.render_widget(
-                Paragraph::new("Drag an image here or paste its path."),
+                Paragraph::new("Drag a file or folder here, or paste its path."),
                 content,
             );
         }
         let text = if state.message.is_empty() {
-            "Paste files   ↑↓ Select   Enter Open   d Remove   J/K Move   q Quit"
+            "Paste files or folders   ↑↓ Select   Enter Open   d Remove   J/K Move   q Quit"
         } else {
             &state.message
         };
@@ -453,7 +461,7 @@ impl Component for ImageShelf {
             .shelf
             .selected
             .as_ref()
-            .filter(|path| path.is_file() && area.width > 0 && area.height > 0)
+            .filter(|path| is_image(path) && path.is_file() && area.width > 0 && area.height > 0)
             .map(|path| (path.clone(), area));
         if preview != self.preview {
             if let Err(error) = kitty_preview(preview.as_ref()) {
@@ -537,7 +545,7 @@ fn print_json<T: Serialize>(value: &T) -> io::Result<()> {
 fn run_cli(args: &[String]) -> io::Result<()> {
     if matches!(args, [arg] if matches!(arg.as_str(), "-h" | "--help")) {
         println!("Usage: image-shelf [list [--json] | add PATH... | remove INDEX | select INDEX | move FROM TO | inspect [INDEX] | open [INDEX]]");
-        println!("Indices start at zero. DEVDOTS_IMAGE_DIR overrides the Pictures directory.");
+        println!("Add files and folders by path. Indices start at zero. DEVDOTS_IMAGE_DIR overrides the Pictures directory.");
         return Ok(());
     }
     let shelf = Shelf::load()?;
@@ -558,6 +566,7 @@ fn run_cli(args: &[String]) -> io::Result<()> {
         }
         [command, option] if command == "list" && option == "--json" => {
             print_json(&serde_json::json!({
+                "items": shelf.images,
                 "images": shelf.images,
                 "selected": shelf.selected,
             }))?;
@@ -586,7 +595,7 @@ fn run_cli(args: &[String]) -> io::Result<()> {
         [command, rest @ ..] if rest.len() <= 1 && (command == "inspect" || command == "open") => {
             let path = shelf.item(rest.first().map(String::as_str))?;
             if command == "open" {
-                open_image(path)?;
+                open_item(path)?;
             } else {
                 print_json(&ImageItem::new(path))?;
             }
@@ -598,6 +607,11 @@ fn run_cli(args: &[String]) -> io::Result<()> {
 
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if matches!(args.as_slice(), [mode] if mode == "--apps")
+        || (args.is_empty() && std::env::var_os("DEVDOTS_SHELF_APPS").is_some())
+    {
+        return launcher::run();
+    }
     if !args.is_empty() {
         return run_cli(&args);
     }

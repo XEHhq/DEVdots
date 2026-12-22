@@ -64,12 +64,29 @@ def main(config, shelf):
         image = root / "an image.png"
         image.touch()
         run_tui(shelf, env, [
-            (b"", b"Draganimagehere"),
+            (b"", b"Dragafileorfolderhere"),
             (b"\x1b[200~" + image.as_uri().encode() + b"\x1b[201~", b"animage.png"),
             (b"q", None),
         ])
         listed = subprocess.check_output([shelf, "list", "--json"], env=env)
         assert json.loads(listed)["images"] == [str(image)]
+
+        folder = root / "Folder with spaces"
+        folder.mkdir()
+        note = root / "notes.txt"
+        note.write_text("test")
+        subprocess.run([shelf, "add", folder, note], env=env, check=True)
+        entries = subprocess.check_output([shelf, "list", "--json"], env=env)
+        assert json.loads(entries)["items"] == [str(image), str(folder), str(note)]
+        appdir = root / "data/applications"
+        appdir.mkdir(parents=True)
+        (appdir / "fixture.desktop").write_text("[Desktop Entry]\nType=Application\nName=Fixture Editor\nExec=true\n")
+        system_data = root / "system"
+        system_data.mkdir()
+        run_tui(shelf, dict(env, XDG_DATA_DIRS=str(system_data)),
+                [(b"", b"FixtureEditor"), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
+                args=["--apps"])
+
         run_tui(config, env, [
             (b"", b"Font"),
             # Browse with the arrows, then edit the highlighted field.

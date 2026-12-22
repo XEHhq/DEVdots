@@ -154,7 +154,7 @@ for _, vertical in ipairs({ "top", "bottom" }) do
             no_follow_mouse = true,
             decorate = false,
             border_size = 0,
-            rounding = 12,
+            rounding = 0,
             opacity = "1 override 1 override",
             size = { 374, 108 },
             max_size = { "monitor_w - 24", "monitor_h - 24" },

@@ -13,7 +13,7 @@ use ratatui::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    env, io,
+    env, fs, io,
     path::PathBuf,
     process::Command,
     time::{Duration, Instant},
@@ -79,6 +79,7 @@ struct Drawer {
     popup: Option<u32>,
     expires: Instant,
     refresh: Instant,
+    palette: Palette,
 }
 
 impl Drawer {
@@ -130,12 +131,95 @@ impl Drawer {
     }
 }
 
-const SURFACE: Color = Color::Rgb(28, 32, 40);
-const CARD: Color = Color::Rgb(42, 48, 60);
-const SELECTED: Color = Color::Rgb(55, 67, 85);
-const TEXT: Color = Color::Rgb(245, 247, 251);
-const MUTED: Color = Color::Rgb(184, 196, 213);
-const ACCENT: Color = Color::LightCyan;
+struct Palette {
+    surface: Color,
+    card: Color,
+    selected: Color,
+    text: Color,
+    selected_text: Color,
+    muted: Color,
+    accent: Color,
+    warning: Color,
+    error: Color,
+}
+
+fn rgb(value: &str) -> Option<Color> {
+    let hex = value.strip_prefix('#').filter(|hex| hex.len() == 6)?;
+    let value = u32::from_str_radix(hex, 16).ok()?;
+    Some(Color::Rgb(
+        (value >> 16) as u8,
+        (value >> 8) as u8,
+        value as u8,
+    ))
+}
+
+fn contrast(color: Color, background: Color) -> f64 {
+    fn luminance(color: Color) -> f64 {
+        let Color::Rgb(r, g, b) = color else {
+            return 0.0;
+        };
+        [r, g, b]
+            .into_iter()
+            .zip([0.2126, 0.7152, 0.0722])
+            .map(|(value, weight)| {
+                let channel = f64::from(value) / 255.0;
+                let linear = if channel <= 0.04045 {
+                    channel / 12.92
+                } else {
+                    ((channel + 0.055) / 1.055).powf(2.4)
+                };
+                weight * linear
+            })
+            .sum()
+    }
+    let (a, b) = (luminance(color), luminance(background));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+impl Palette {
+    fn load() -> Self {
+        let theme = dirs::config_dir()
+            .and_then(|dir| fs::read_to_string(dir.join("kitty/colors.conf")).ok())
+            .unwrap_or_default();
+        let get = |name, fallback| {
+            theme
+                .lines()
+                .find_map(|line| {
+                    let mut fields = line.split_whitespace();
+                    (fields.next()? == name)
+                        .then(|| rgb(fields.next().unwrap_or_default()))
+                        .flatten()
+                })
+                .unwrap_or(fallback)
+        };
+        let surface = get("background", Color::Rgb(28, 32, 40));
+        let card = get("color0", Color::Rgb(42, 48, 60));
+        let selected = get("selection_background", Color::Rgb(55, 67, 85));
+        let readable = |color, background| {
+            let white = Color::Rgb(255, 255, 255);
+            let black = Color::Rgb(0, 0, 0);
+            if contrast(color, background) >= 4.5 {
+                color
+            } else if contrast(white, background) >= contrast(black, background) {
+                white
+            } else {
+                black
+            }
+        };
+        let foreground = get("foreground", Color::Rgb(245, 247, 251));
+        Self {
+            surface,
+            card,
+            selected,
+            text: readable(foreground, card),
+            selected_text: readable(foreground, selected),
+            muted: readable(get("color7", foreground), surface),
+            accent: readable(get("color4", Color::Rgb(140, 224, 246)), card),
+            warning: readable(get("color2", Color::Rgb(255, 216, 120)), card),
+            error: readable(get("color1", Color::Rgb(255, 148, 148)), card),
+        }
+    }
+}
 
 fn inset(area: Rect) -> Rect {
     area.inner(Margin::new(1, 0))
@@ -167,16 +251,25 @@ fn single_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn draw_card(frame: &mut Frame<'_>, area: Rect, notice: &Notice, close: bool) {
-    frame.render_widget(Block::default().style(Style::default().bg(CARD)), area);
+fn draw_card(frame: &mut Frame<'_>, area: Rect, notice: &Notice, close: bool, palette: &Palette) {
+    frame.render_widget(
+        Block::default().style(Style::default().bg(palette.card)),
+        area,
+    );
     let stripe = Rect {
         width: area.width.min(1),
         ..area
     };
-    let accent = if notice.critical {
-        Color::LightRed
-    } else {
-        ACCENT
+    let title = single_line(&notice.title);
+    let prefix = title
+        .split(|c: char| !c.is_alphabetic())
+        .next()
+        .unwrap_or_default();
+    let (accent, severity) = match prefix.to_ascii_lowercase().as_str() {
+        "error" | "failed" | "failure" => (palette.error, "Error · "),
+        "warning" | "warn" | "caution" => (palette.warning, "Warning · "),
+        _ if notice.critical => (palette.error, "Urgent · "),
+        _ => (palette.accent, ""),
     };
     frame.render_widget(Block::default().style(Style::default().bg(accent)), stripe);
     let inner = inset(area);
@@ -192,27 +285,32 @@ fn draw_card(frame: &mut Frame<'_>, area: Rect, notice: &Notice, close: bool) {
     ])
     .split(rows[0]);
     frame.render_widget(
-        Paragraph::new(format!(" \u{f0f3}  {}", single_line(&notice.app)))
+        Paragraph::new(format!(" \u{f0f3}  {severity}{}", single_line(&notice.app)))
             .style(Style::default().fg(accent).add_modifier(Modifier::BOLD)),
         header[0],
     );
     if close {
         frame.render_widget(
-            Paragraph::new("×")
-                .alignment(Alignment::Center)
-                .style(Style::default().fg(TEXT).bg(SELECTED)),
+            Paragraph::new("×").alignment(Alignment::Center).style(
+                Style::default()
+                    .fg(palette.selected_text)
+                    .bg(palette.selected),
+            ),
             header[1],
         );
     }
     frame.render_widget(
-        Paragraph::new(format!(" {}", single_line(&notice.title)))
-            .style(Style::default().fg(TEXT).add_modifier(Modifier::BOLD)),
+        Paragraph::new(format!(" {title}")).style(
+            Style::default()
+                .fg(palette.text)
+                .add_modifier(Modifier::BOLD),
+        ),
         rows[1],
     );
     frame.render_widget(
         Paragraph::new(notice.body.as_str())
             .wrap(Wrap { trim: true })
-            .style(Style::default().fg(TEXT)),
+            .style(Style::default().fg(palette.text)),
         inset(rows[2]),
     );
 }
@@ -258,10 +356,14 @@ impl Component for Drawer {
     }
 
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
-        frame.render_widget(Block::default().style(Style::default().bg(SURFACE)), area);
+        let palette = &self.palette;
+        frame.render_widget(
+            Block::default().style(Style::default().bg(palette.surface)),
+            area,
+        );
         if let Some(id) = self.popup {
             if let Some(notice) = self.history.entries.iter().find(|notice| notice.id == id) {
-                draw_card(frame, area, notice, true);
+                draw_card(frame, area, notice, true, palette);
             }
             return;
         }
@@ -272,7 +374,11 @@ impl Component for Drawer {
                 " \u{f0f3}  Notifications   {}",
                 self.history.entries.len()
             ))
-            .style(Style::default().fg(TEXT).add_modifier(Modifier::BOLD)),
+            .style(
+                Style::default()
+                    .fg(palette.text)
+                    .add_modifier(Modifier::BOLD),
+            ),
             rows[0],
         );
         let start = self.visible_start(rows[1].height);
@@ -294,17 +400,25 @@ impl Component for Drawer {
             frame.render_widget(
                 Paragraph::new(format!("{} {item}", if active { "›" } else { " " })).style(
                     Style::default()
-                        .fg(if active { TEXT } else { MUTED })
-                        .bg(if active { SELECTED } else { SURFACE }),
+                        .fg(if active {
+                            palette.selected_text
+                        } else {
+                            palette.muted
+                        })
+                        .bg(if active {
+                            palette.selected
+                        } else {
+                            palette.surface
+                        }),
                 ),
                 line,
             );
         }
         if let Some(notice) = self.history.entries.get(self.list.selected) {
-            draw_card(frame, rows[2], notice, false);
+            draw_card(frame, rows[2], notice, false, palette);
         } else {
             frame.render_widget(
-                Paragraph::new("No notifications").style(Style::default().fg(MUTED)),
+                Paragraph::new("No notifications").style(Style::default().fg(palette.muted)),
                 rows[2],
             );
         }
@@ -315,7 +429,7 @@ impl Component for Drawer {
             frame.render_widget(
                 Paragraph::new(*label)
                     .alignment(Alignment::Center)
-                    .style(Style::default().bg(CARD).fg(ACCENT)),
+                    .style(Style::default().bg(palette.card).fg(palette.accent)),
                 button,
             );
         }
@@ -403,6 +517,7 @@ pub fn run(popup: Option<u32>) -> io::Result<()> {
         popup,
         expires: now + Duration::from_secs(5),
         refresh: now,
+        palette: Palette::load(),
     };
     drawer.list.focused = true;
     drawer.update()?;

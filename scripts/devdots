@@ -103,7 +103,12 @@ app_shelf_path() {
 }
 
 cmd_app_shelf() {
-    launch_app "$(app_shelf_path)" quick-shelf "${@:2}"
+    if [ "$#" -eq 1 ] || [ "${2:-}" = --inline ]; then
+        export DEVDOTS_SHELF_APPS=1
+        launch_app "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-image-shelf" quick-shelf "${@:2}"
+    else
+        launch_app "$(app_shelf_path)" quick-shelf "${@:2}"
+    fi
 }
 
 launch_menu_app() {
