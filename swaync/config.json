@@ -20,7 +20,7 @@
     "quickshelf": {
       "app-name": ".*",
       "run-on": "receive",
-      "exec": "exec bash \"${XDG_CONFIG_HOME:-$HOME/.config}/matugen/notification-receive.sh\""
+      "exec": "exec bash \\\"${XDG_CONFIG_HOME:-$HOME/.config}/matugen/notification-receive.sh\\\""
     }
   },
   "notification-visibility": {
