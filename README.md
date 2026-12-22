@@ -1,12 +1,3 @@
-## ⚠️ Repository Moved to bitzzdev Organization
-
-This repository has been moved to the **bitzzdev organization**.
-
-**New location:** https://github.com/bitzzdev/DEVdots
-
-Please use the organization repository for all future work. This repository is kept for reference only.
-
----
 
 
 <div align="center">
