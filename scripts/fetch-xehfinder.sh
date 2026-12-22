@@ -25,4 +25,7 @@ if ! download_package xehfinder --channel pre-prod "$staging" --asset "$asset"; 
 fi
 chmod 755 "$staging/$asset"
 mv -fT "$staging/$asset" "$bin_dir/xehfinder"
+if ! "$bin_dir/xehfinder" --install-desktop; then
+    echo "XEHfinder was installed, but the desktop entry could not be registered." >&2
+fi
 printf 'Installed XEHfinder at %s\n' "$bin_dir/xehfinder"

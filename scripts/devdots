@@ -189,7 +189,13 @@ case "${1:-}" in
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
     wallpaper)    shift; exec "$REPO_DIR/scripts/wallpaper-select.sh" "$@" ;;
-    finder)        launch_app "${XDG_BIN_HOME:-$HOME/.local/bin}/xehfinder" xehfinder "${@:2}" ;;
+    finder)
+        finder="${XDG_BIN_HOME:-$HOME/.local/bin}/xehfinder"
+        if [ -x "$finder" ] && [ "$#" -eq 1 ] && [ -n "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
+            exec "$finder" --desktop
+        fi
+        launch_app "$finder" xehfinder "${@:2}"
+        ;;
     notifications)
         app="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
         if [ "${2:-}" = --inline ] || [ -z "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
