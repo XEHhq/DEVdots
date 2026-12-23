@@ -41,7 +41,7 @@ install_finder_tools() {
     if [ "$choice" = ask ]; then
         local answer
         if [ -t 0 ] &&
-            read -r -p "Install XEHfinder image and PDF conversion tools (ImageMagick and Poppler)? [y/N] " answer; then
+            read -r -p "Install XEHfinder file conversion tools (ImageMagick and Poppler)? [y/N] " answer; then
             case "$answer" in
                 [yY]|[yY][eE][sS]) choice=yes ;;
             esac
@@ -63,6 +63,7 @@ install_deps() {
 
     case "$distro" in
         arch)
+            install_finder_tools "$FINDER_TOOLS"
             log "Installing packages (Arch)..."
 
             # Stage 1: guaranteed repo packages (core + extra) via pacman
@@ -80,7 +81,6 @@ install_deps() {
             sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" || \
                 warn "Some repo packages failed - the rest were likely installed"
             ok "Repo packages installed"
-            install_finder_tools "$FINDER_TOOLS"
 
             # Stage 2: packages that may be in community or AUR
             # Install individually so a single failure doesn't block the rest

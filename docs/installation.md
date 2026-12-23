@@ -20,13 +20,14 @@ The installer detects Arch by looking at `/etc/os-release` (ID and ID_LIKE conta
 
 ### Optional XEHfinder conversion tools
 
-The installer asks whether to install ImageMagick and Poppler for XEHfinder.
+Running `./install.sh` in a terminal asks whether to install ImageMagick and
+Poppler for XEHfinder before the package transactions.
 The default answer is No. For unattended installs, use `--with-finder-tools`
 to install them or `--without-finder-tools` to skip the question.
 `--skip-deps` skips the optional packages as well.
 
 XEHfinder is installed either way. The optional packages provide image
-conversion, compression, and PDF page export. An existing installation can
+conversion, compression, and PDF tools such as merge, split, and text export. An existing installation can
 add them with `sudo pacman -S --needed imagemagick poppler`.
 
 ## Running During Arch Install
