@@ -54,7 +54,7 @@ if test -f /etc/arch-release
             echo ""
             echo "System Utilities:"
             echo "  sys, info        System summary (fastfetch)"
-            echo "  top              Resource monitor (btop)"
+            echo "  top              QuickShelf resource monitor"
             echo "  log              System logs (journalctl -xe)"
             echo "  services         Active systemd services"
             echo "  reboot           Reboot system"
@@ -278,7 +278,7 @@ if test -f /etc/arch-release
             case sys
                 devdots fastfetch $args
             case top
-                btop $args
+                devdots system monitor --inline
             case log
                 journalctl -xe $args
             case services

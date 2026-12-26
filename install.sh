@@ -68,14 +68,14 @@ install_deps() {
 
             # Stage 1: guaranteed repo packages (core + extra) via pacman
             local repo_pkgs=(
-                hyprland waybar swaync rofi kitty cava
-                hyprpicker wl-clipboard playerctl pavucontrol
+                hyprland waybar swaync kitty cava
+                hyprpicker wl-clipboard playerctl
                 polkit-kde-agent grim slurp cliphist hyprlock ffmpeg
-                btop pulsemixer wf-recorder python
+                wf-recorder python
                 power-profiles-daemon breeze fish fastfetch
                 brightnessctl bluez bluez-utils libnotify networkmanager
-                wireplumber pipewire-pulse curl jq
-                nautilus wofi papirus-icon-theme tesseract
+                wireplumber pipewire-pulse libpulse curl jq
+                nautilus papirus-icon-theme tesseract
                 qt5ct qt6ct matugen
             )
             sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" || \
@@ -95,7 +95,7 @@ install_deps() {
                 fi
             }
 
-            for pkg in wlogout bluetui awww impala matugen ripdrag; do
+            for pkg in awww matugen ripdrag; do
                 if command -v "$pkg" &>/dev/null; then
                     continue
                 fi
@@ -105,12 +105,6 @@ install_deps() {
                 elif [ "$pkg" = matugen ] && command -v cargo &>/dev/null; then
                     warn "  $pkg AUR build failed - trying cargo..."
                     cargo install matugen && ok "  matugen installed via cargo" || warn "  matugen install failed"
-                elif [ "$pkg" = bluetui ] && command -v cargo &>/dev/null; then
-                    warn "  $pkg AUR build failed - trying cargo..."
-                    cargo install bluetui && ok "  bluetui installed via cargo" || warn "  bluetui install failed"
-                elif [ "$pkg" = impala ] && command -v cargo &>/dev/null; then
-                    warn "  $pkg AUR build failed - trying cargo..."
-                    cargo install impala && ok "  impala installed via cargo" || warn "  impala install failed"
                 elif [ "$pkg" = ripdrag ] && command -v cargo &>/dev/null; then
                     warn "  $pkg AUR build failed - trying cargo..."
                     cargo install ripdrag && ok "  ripdrag installed via cargo" || warn "  ripdrag install failed"
@@ -562,7 +556,11 @@ verify_critical_tools() {
         "notify-send:libnotify:for desktop notifications"
         "bluetoothctl:bluez-utils:Bluetooth control"
         "playerctl:playerctl:media player control"
-        "rofi:rofi:application launcher and menus"
+        "nmcli:networkmanager:Wi-Fi control"
+        "pactl:libpulse:audio control"
+        "cliphist:cliphist:clipboard history"
+        "wl-copy:wl-clipboard:clipboard ownership"
+        "powerprofilesctl:power-profiles-daemon:power profiles"
         "waybar:waybar:status bar"
         "kitty:kitty:terminal emulator"
     )
@@ -575,20 +573,6 @@ verify_critical_tools() {
             missing+=("$pkg ($desc)")
         fi
     done
-
-    if command -v bluetui &>/dev/null; then
-        ok "  bluetui found - Bluetooth TUI available"
-    else
-        warn "  bluetui not found - tui-bluetooth.sh will fall back to bluetoothctl"
-        warn "    Install: paru -S bluetui (Arch) or cargo install bluetui"
-    fi
-
-    if command -v impala &>/dev/null; then
-        ok "  impala found - WiFi TUI available"
-    else
-        warn "  impala not found - tui-wifi.sh will fall back to nmtui"
-        warn "    Install: paru -S impala (Arch) or cargo install impala"
-    fi
 
     if [ ${#missing[@]} -gt 0 ]; then
         warn "Missing critical tools:"

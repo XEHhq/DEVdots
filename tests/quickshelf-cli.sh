@@ -36,6 +36,19 @@ WAYLAND_DISPLAY=fixture qs config
 grep -Fxq -- devdots-config "$SHELF_TEST_LOG.kitty"
 grep -Fxq -- "$HOME/.local/bin/devdots-config-screen" "$SHELF_TEST_LOG.kitty"
 [[ "$(DISPLAY=:fixture qs config get editor)" == nano ]]
+for panel in wifi bluetooth clipboard audio brightness monitor power power-profile wallpaper spotlight menu; do
+    DISPLAY=:fixture devdots system "$panel"
+    grep -Fxq -- system-tui "$SHELF_TEST_LOG.kitty"
+    grep -Fxq -- system "$SHELF_TEST_LOG.kitty"
+    grep -Fxq -- "$panel" "$SHELF_TEST_LOG.kitty"
+done
+DISPLAY=:fixture devdots wallpaper
+grep -Fxq -- wallpaper "$SHELF_TEST_LOG.kitty"
+DISPLAY=:fixture devdots wallpaper --live
+grep -Fxq -- wallpaper-live "$SHELF_TEST_LOG.kitty"
+DISPLAY=:fixture bash "$repo/rofi/scripts/clipboard.sh" --delete
+grep -Fxq -- clipboard-delete "$SHELF_TEST_LOG.kitty"
+
 
 export XDG_RUNTIME_DIR="$fixture/runtime"
 mkdir -p "$XDG_RUNTIME_DIR"

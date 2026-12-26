@@ -129,6 +129,145 @@ def check_launch_progress(config, shelf, root, env):
             worker.join()
 
 
+def check_system_panels(config, root, env):
+    fixture = root / "system-panels"
+    binaries = fixture / "bin"
+    binaries.mkdir(parents=True)
+    actions = fixture / "actions"
+    payload = fixture / "copied"
+    wallpapers = fixture / "wallpapers"
+    (wallpapers / "live").mkdir(parents=True)
+    (wallpapers / "fixture still.png").touch()
+    (wallpapers / "live/fixture video.mp4").touch()
+    backend = binaries / "fixture"
+    backend.write_text(r"""#!/usr/bin/env python3
+import json
+import os
+import sys
+from pathlib import Path
+
+name = Path(sys.argv[0]).name
+args = sys.argv[1:]
+root = Path(os.environ["SYSTEM_FIXTURE"])
+with (root / "actions").open("a") as log:
+    print(json.dumps([name, *args]), file=log)
+
+if name == "nmcli":
+    if args == ["radio", "wifi"]:
+        print("enabled")
+    elif args[-2:] == ["connection", "show"]:
+        print("fixture-uuid:802-11-wireless")
+    elif args[-2:] == ["uuid", "fixture-uuid"]:
+        print("Cafe: secure")
+    elif "IN-USE,SSID,SIGNAL,SECURITY" in args:
+        print(r":Cafe\: secure:78:WPA2" + "\n:Open hotspot:45:")
+    elif "--ask" in args:
+        assert sys.stdin.buffer.read() == b"fixture pass\n"
+        (root / "password-accepted").touch()
+elif name == "bluetoothctl":
+    if args == ["show"]:
+        print("Controller 01:02\n\tPowered: yes")
+    elif args in (["devices"], ["devices", "Paired"]):
+        print("Device 11:22:33:44:55:66 Fixture Headphones")
+elif name == "cliphist":
+    if args == ["list"]:
+        print("12\tFirst copy\n34\tBinary clip")
+    elif args == ["decode"]:
+        assert sys.stdin.buffer.read() == b"34\tBinary clip\n"
+        sys.stdout.buffer.write(b"\x89PNG\0fixture")
+    elif args == ["delete"]:
+        assert sys.stdin.buffer.read() == b"12\tFirst copy\n"
+elif name == "wl-copy":
+    (root / "copied").write_bytes(sys.stdin.buffer.read())
+elif name == "pactl":
+    if args[0].endswith("-volume"):
+        print("Volume: mono: 35000 /  50% / -10.00 dB")
+    elif args[0].endswith("-mute"):
+        print("Mute: no")
+    elif args[0].startswith("get-default-"):
+        print("fixture-default")
+    elif args[:3] == ["-f", "json", "list"]:
+        print(json.dumps([{"name": "fixture-alt", "description": "Studio Headset"}]))
+elif name == "brightnessctl":
+    if "-m" in args:
+        print("fixture,backlight,50,50%,100")
+elif name == "powerprofilesctl" and args == ["list"]:
+    print("  performance:\n* balanced:\n  power-saver:")
+elif name == "ffmpeg":
+    # A 30x24 thumbnail in the format emitted by ffmpeg.
+    sys.stdout.buffer.write(bytes([120, 100, 80]) * 30 * 24)
+""")
+    backend.chmod(0o755)
+    for command in ("nmcli", "bluetoothctl", "cliphist", "wl-copy", "pactl", "brightnessctl",
+                    "powerprofilesctl", "systemctl", "devdots", "gio", "xdg-open", "ffmpeg"):
+        (binaries / command).symlink_to(backend)
+    fixture_env = dict(env, PATH=f"{binaries}:{env['PATH']}", XDG_BIN_HOME=str(binaries),
+                       SYSTEM_FIXTURE=str(fixture), WALLPAPER_DIR=str(wallpapers))
+
+    def called(*argv):
+        return lambda: actions.exists() and json.dumps(list(argv)) in actions.read_text().splitlines()
+
+    def panel(name, events):
+        return run_tui(config, fixture_env, events, args=["system", name])
+
+    close = (b"\x1b", None)
+    panel("wifi", [
+        (b"", (b"Cafe:secure", b"Openhotspot")),
+        (b"Open hotspot\r", called("nmcli", "--wait", "18", "device", "wifi", "connect", "Open hotspot")),
+        close,
+    ])
+    panel("wifi", [
+        (b"", b"ConnecttoCafe:securewithapassword"),
+        (b"with a password\r", b"PasswordforCafe:secure"),
+        (b"fixture pass\r", lambda: (fixture / "password-accepted").exists()),
+        close,
+    ])
+    assert "fixture pass" not in actions.read_text()
+
+    panel("bluetooth", [
+        (b"", b"FixtureHeadphones"),
+        (b"\x1b[<0;5;6M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
+        close,
+    ])
+    panel("clipboard", [
+        (b"", b"Binaryclip"),
+        (b"Binary\r", None),
+    ])
+    assert payload.read_bytes() == b"\x89PNG\0fixture"
+    panel("clipboard-delete", [
+        (b"", b"DeleteFirstcopy"),
+        (b"\r", b"ConfirmDeleteFirstcopy?"),
+        (b"\r", called("cliphist", "delete")),
+        close,
+    ])
+    panel("clipboard-wipe", [(b"", b"Clearallclipboardhistory"),
+                            (b"\r", b"ConfirmClearallclipboardhistory?"),
+                            (b"\x1b", b"Clearallclipboardhistory"), close])
+    assert not called("cliphist", "wipe")()
+
+    panel("audio", [(b"", b"UseOutput"), (b"\x1b[<0;5;8M",
+                called("pactl", "set-default-sink", "fixture-alt")), close])
+    panel("brightness", [(b"", b"Backlight"), (b"\x1b[B\r",
+                called("brightnessctl", "-c", "backlight", "set", "+5%")), close])
+    panel("monitor", [(b"", (b"CPUload", b"Memory", b"TopprocessesbyCPU")), close])
+    panel("power-profile", [(b"", b"balanced"), (b"\r", called("powerprofilesctl", "set", "performance")), close])
+    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;5;8M", b"ConfirmShutdown?"),
+                    (b"\r", called("systemctl", "poweroff")), close])
+    panel("wallpaper", [(b"", b"fixturestill.png"), (b"still", "▀".encode()),
+                        (b"\r", called("devdots", "wallpaper", str(wallpapers / "fixture still.png"))), close])
+    panel("wallpaper-live", [(b"", b"fixturevideo.mp4"), (b"video\r",
+                             called("devdots", "wallpaper", "--video", str(wallpapers / "live/fixture video.mp4"))), close])
+    panel("spotlight", [(b"", b"Searchtheweb"), (b"space & query\r", None)])
+    deadline = time.monotonic() + 3
+    web = called("xdg-open", "https://www.google.com/search?q=space%20%26%20query")
+    while not web() and time.monotonic() < deadline:
+        time.sleep(.05)
+    assert web()
+
+    panel("menu", [(b"", b"DEVdotscontrols"), (b"\x1b[<0;5;8M", b"Openhotspot"),
+                   (b"\x1b", b"DEVdotscontrols"), close])
+
+
 def main(config, shelf):
     config = Path(config).resolve()
     shelf = Path(shelf).resolve()
@@ -202,6 +341,7 @@ def main(config, shelf):
             marker.unlink()
 
         check_launch_progress(config, shelf, root, launch_env)
+        check_system_panels(config, root, launch_env)
 
         (appdir / "missing.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=Broken Fixture\n"

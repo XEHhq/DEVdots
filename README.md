@@ -47,12 +47,13 @@ I keep it tuned for **low-end hardware** without sacrificing usability. The full
 
 ## Features
 
-- **Full-stack auto-theming:** One wallpaper change propagates to 20+ components via matugen M3 color extraction (waybar, kitty, rofi, swaync, wlogout, cava, Hyprland borders, Qt/KDE, GTK, and browser CSS).
+- **Full-stack auto-theming:** One wallpaper change propagates to 20+ components via matugen M3 color extraction (Waybar, Kitty, QuickShelf, Cava, Hyprland borders, Qt/KDE, GTK, and browser CSS).
 - **On-demand palette cache:** Selecting a wallpaper generates its palette once and reuses it on later selections.
 - **Live wallpaper support:** Static images with animated transitions (`awww`) and video wallpapers (`mpvpaper`) use automatic palette extraction.
 - **26 templates:** Every themed component, including launcher, power, wallpaper-grid themes, and eight SVG icons, uses a template.
 - **Rofi-powered menus:** The app launcher, clipboard manager (cliphist), power menu, wallpaper picker, WiFi, Bluetooth, audio, system monitor, and Quick Shelf styling are keyboard-navigable.
 - **Waybar with 16 modules:** Workspace display, CPU animation, media, Quick Shelf, recording indicator, brightness, power profiles, notifications, and system TUIs.
+- **QuickShelf system panels:** Click Waybar’s network, Bluetooth, sound, brightness, CPU, memory, power profile, or power module. Open clipboard history with Super+V, Spotlight with Alt+Space, and wallpaper selection with Super+Shift+W. See [System panels](docs/features.md#4-quickshelf-system-panels).
 - **Screen recording:** wf-recorder supports full-screen and region recording with audio and organized output directories.
 - **Screenshots with clipboard:** Fullscreen and selection screenshots both save and copy to the clipboard.
 - **Fish shell and Fastfetch:** Kitty shows a square pixel-art DEVdots logo in the wallpaper accent. Other terminals use the same accent on the text logo.
@@ -84,7 +85,7 @@ See the **[Getting Started guide](docs/getting-started.md)** for a full walkthro
 |-----|--------|
 | `SUPER + T` | Open terminal |
 | `SUPER + Q` | Close window |
-| `SUPER + Space` | App launcher (rofi) |
+| `SUPER + Space` | App launcher (QuickShelf) |
 | `SUPER + V` | Clipboard history |
 | `SUPER + SHIFT + S` | Selection screenshot |
 | `Print` | Fullscreen screenshot |
@@ -131,7 +132,7 @@ Full reference: **[docs/keybindings.md](docs/keybindings.md)**
 │   ├── config.jsonc   # Module layout (themed, 15 modules)
 │   ├── style.css      # Styling (themed)
 │   └── scripts/       # 17 custom scripts
-├── rofi/              # App launcher & menus
+├── rofi/              # Legacy menu entry points
 │   ├── themes/        # 27 variants
 │   ├── icons/         # 8 themed SVG icons
 │   ├── scripts/       # Power, clipboard, wallpaper

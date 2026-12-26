@@ -11,7 +11,7 @@ The core feature. Every component derives its colors from your current wallpaper
 1. **matugen** extracts a 16-color palette from your wallpaper using the fastresize backend (fast and reliable on low-end hardware)
 2. **25 Jinja2 templates** render these colors into config files
 3. **reload-theme.sh** notifies all running applications of the change
-4. **Cache daemon** pre-generates palettes so switching wallpapers is instant
+4. **Palette cache** saves generated colors on first use and restores them on later selections
 
 ### Themed Components (20+)
 
@@ -20,9 +20,8 @@ The core feature. Every component derives its colors from your current wallpaper
 | **Hyprland** | Active/inactive border colors (2-color gradient) |
 | **Waybar** | Full CSS (background, text, module colors) + JSONC config |
 | **Kitty** | Terminal 16-color palette |
-| **Rofi** | Launcher, power menu, wallpaper picker themes |
+| **QuickShelf** | System panels and notification drawer use the wallpaper palette |
 | **SwayNC** | Notification center background, text, accent colors |
-| **Wlogout** | Logout screen CSS |
 | **Cava** | Audio visualizer color scheme |
 | **Qt/KDE** | Full color scheme via qt6ct + kdeglobals |
 | **GTK** | GTK settings.ini links |
@@ -37,13 +36,13 @@ Top-mounted, 26px height status bar with 15 modules:
 - **Runcat** - CPU activity animation (Python-based)
 - **Media** - Now-playing display with play/pause/next/prev controls
 - **Clock** - AM/PM format, calendar tooltip on hover
-- **Network** - WiFi/ethernet icons with signal strength, click to open impala TUI
-- **Bluetooth** - Connection status, click to open bluetui
-- **Audio** - Volume slider, click to open pulsemixer
-- **Brightness** - Backlight level with 4-tier icon, scroll to adjust
-- **Power Profiles** - Current power profile (balanced/power-saver), click to cycle
-- **CPU** - Usage percentage, click to open btop
-- **Memory** - RAM usage, click to open btop
+- **Network** - WiFi/ethernet icons with signal strength, click to open the Wi-Fi panel
+- **Bluetooth** - Connection status, click to open the Bluetooth panel
+- **Audio** - Volume slider, click to open the sound panel
+- **Brightness** - Backlight level with 4-tier icon, scroll to adjust or click for the brightness panel
+- **Power Profiles** - Current power profile (balanced/power-saver), click to select
+- **CPU** - Usage percentage, click to open the system monitor
+- **Memory** - RAM usage, click to open the system monitor
 - **Recording** - Flashing indicator when screen recording
 - **Notification** - Bell icon with DnD status, click to toggle panel
 - **System Tray** - Standard Wayland system tray
@@ -53,33 +52,29 @@ Top-mounted, 26px height status bar with 15 modules:
 
 55+ keybindings for mouse-free operation. See [Keybindings](keybindings.md) for the full list.
 
-## 4. Rofi Menus
+## 4. QuickShelf System Panels
 
-Every system function has a keyboard-navigable rofi interface:
+Click a Waybar module or open the matching panel with `devdots system PANEL`. Add `--inline` to open it in your current terminal.
 
-- **App Launcher** - `SUPER + Space`
-- **Clipboard History** - `SUPER + V` to copy, `SUPER + SHIFT + V` to delete (cliphist integration)
-- **Power Menu** - `SUPER + P` (lock, logout, sleep, reboot, shutdown)
-- **Wallpaper Picker** - `SUPER + SHIFT + W` (static + live, grid with thumbnails)
-- **Audio Menu** - Switch output/input devices, open pulsemixer
-- **Bluetooth Menu** - Toggle, connect devices
-- **WiFi Menu** - Connect to networks, toggle
-- **System Monitor** - Open btop/htop
+| Panel | Controls |
+| --- | --- |
+| `wifi` | Toggle Wi-Fi, scan for networks, activate saved connections, or enter a masked password for a WPA Personal network |
+| `bluetooth` | Scan, pair, connect, disconnect, or forget devices |
+| `clipboard` | Filter history and copy text or images. Use `clipboard-delete` to remove a specific entry or `clipboard-wipe` to clear history |
+| `audio` | Set the default output and input, adjust volume, or mute either |
+| `brightness` | Adjust the display backlight or apply a preset |
+| `monitor` | View CPU load, memory usage, and top processes |
+| `power-profile` | Select an available power profile |
+| `power` | Lock, log out, suspend, restart, or shut down |
+| `wallpaper` | Select static or live wallpapers. The picker shows a preview when the terminal is wide enough and FFmpeg can decode the file |
+| `spotlight` | Search installed apps and home-directory files or submit the query as a web search |
+| `menu` | Open DEVdots apps and system panels from one place |
 
-## 5. System TUI Pattern
+Use the arrow keys to move and Enter to activate, or click a row. Type to filter when the view shows a filter field. F5 refreshes and Escape cancels a prompt, returns to the controls menu, or closes the panel.
 
-All system tools open in floating Kitty windows with the `system-tui` class:
-- Auto-float window rule for consistent behavior
-- Centered, 800x600 default size
-- Accessible via waybar click or keybind
+## 5. System Services
 
-| Tool | Function |
-|------|----------|
-| **btop** | System monitor (CPU, RAM, processes) |
-| **pulsemixer** | Audio mixer |
-| **impala** | WiFi network manager |
-| **bluetui** | Bluetooth manager |
-| **nmtui** | Network manager (fallback) |
+QuickShelf panels run in floating Kitty windows on the desktop. NetworkManager manages Wi-Fi, BlueZ manages Bluetooth, PipeWire handles audio, and cliphist stores clipboard history. Wi-Fi networks that require enterprise credentials use a saved NetworkManager profile. Bluetooth pairings that require a separate passkey agent depend on BlueZ's pairing support.
 
 ## 6. Screenshots & Recording
 

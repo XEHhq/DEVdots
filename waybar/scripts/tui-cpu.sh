@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-kitty --class system-tui -e btop
+exec "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots" system monitor

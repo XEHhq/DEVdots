@@ -1,7 +1,7 @@
 #!/bin/bash
 # Wait for NetworkManager to be ready and ensure WiFi auto-connects.
 # Fixes: on boot WiFi sometimes shows disconnected (strikethrough) and
-#        impala/nmtui crash because NetworkManager isn't up yet.
+#        the wireless panel opens before NetworkManager is ready.
 set -u
 
 NM_WAIT=30          # max seconds to wait for NetworkManager

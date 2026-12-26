@@ -13,12 +13,12 @@ Reference for all scripts in devdots.
 | `media.sh` | playerctl metadata follower (artist/title/album/status) | `custom/media` |
 | `notification.sh` | Bell icon with DnD/notification count | `custom/notification` |
 | `power-profile.sh` | Queries UPower via D-Bus for active profile icon | `custom/power-profiles` |
-| `power-profile-switch.sh` | Cycles to next available power profile via D-Bus | Click handler |
-| `system-power.sh` | Rofi power menu (Lock/Logout/Sleep/Reboot/Shutdown) | `custom/power` |
-| `tui-audio.sh` | Opens pulsemixer in floating kitty | Audio click (waybar) |
-| `tui-bluetooth.sh` | Opens bluetui in floating kitty | Bluetooth click (waybar) |
-| `tui-wifi.sh` | Waits for NetworkManager, then opens impala in floating kitty | Network click (waybar) |
-| `tui-cpu.sh` | Opens btop in floating kitty | CPU click (waybar) |
+| `power-profile-switch.sh` | Opens the QuickShelf power profile picker | Click handler |
+| `system-power.sh` | QuickShelf power menu (Lock/Logout/Sleep/Reboot/Shutdown) | `custom/power` |
+| `tui-audio.sh` | Opens the QuickShelf sound panel | Audio click (waybar) |
+| `tui-bluetooth.sh` | Opens the QuickShelf Bluetooth panel | Bluetooth click (waybar) |
+| `tui-wifi.sh` | Opens the QuickShelf Wi-Fi panel | Network click (waybar) |
+| `tui-cpu.sh` | Opens the QuickShelf system monitor | CPU click (waybar) |
 | `weather.sh` | Fetches weather from wttr.in (30-min cache) | Optional module |
 | `workspaces.sh` | Batch workspace display (5 at a time) | `custom/workspaces` |
 | `workspace-click.sh` | Determines clicked workspace from pixel offset | Workspace click |
@@ -57,7 +57,7 @@ Applies the generated theme to all running components.
 
 ### `wallpaper-select.sh`
 
-Rofi-based wallpaper picker with grid thumbnails.
+QuickShelf wallpaper picker with terminal previews.
 
 ```bash
 ~/.config/matugen/wallpaper-select.sh                    # Open picker UI
@@ -65,7 +65,7 @@ Rofi-based wallpaper picker with grid thumbnails.
 ```
 
 **Features:**
-- Grid display of all wallpapers with ImageMagick thumbnails
+- Filterable lists with FFmpeg previews in wider terminals
 - Separate sections for static wallpapers and live wallpapers
 - Reuses palettes generated on earlier selections
 - Renders into temporary files before publishing the selected palette

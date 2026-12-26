@@ -70,7 +70,7 @@ UPower power profile management (power-saver / balanced / performance).
 - **Poll interval**: 30 seconds
 - **Implementation**: Uses `busctl` directly on the UPower D-Bus interface (avoids `powerprofilesctl` which can hang at 100% CPU)
 - **Icons**: 3 levels (performance, balanced, power-saver)
-- **Click**: Cycle to next profile via `power-profile-switch.sh`
+- **Click**: Open the QuickShelf power profile picker
 
 ### custom/notification
 
@@ -86,7 +86,7 @@ Notification center toggle.
 Power menu trigger.
 
 - **No script** - uses format + `on-click` directly
-- **Click**: Opens rofi power menu (`system-power.sh`)
+- **Click**: Open the QuickShelf power menu
 - **Options**: Lock, Logout, Sleep, Reboot, Shutdown, Cancel
 
 ## Built-in Modules
@@ -101,32 +101,32 @@ Power menu trigger.
 
 - **Icons**: 󰤨 (WiFi), 󰈀 (ethernet), 󰤮 (disconnected), 󰤭 (no connection)
 - **Format**: `{icon}  {bandwidthDownBits}` / `{bandwidthUpBits}`
-- **Click**: opens `impala` WiFi TUI via `tui-wifi.sh`
+- **Click**: open the QuickShelf Wi-Fi panel
 - **Interval**: 10 seconds
 
 ### bluetooth
 
 - **Icons**: 󰂯 (off), 󰂱 (on, no connection), 󰂲 (connected)
-- **Click**: opens `bluetui` via `tui-bluetooth.sh`
+- **Click**: open the QuickShelf Bluetooth panel
 - **Format**: `{icon}`
 
 ### pulseaudio
 
 - **Icons**: 󰕾 (high), 󰖀 (mid), 󰕿 (low), 󰝟 (muted)
 - **Format**: `{icon} {volume}%`
-- **Click**: opens `pulsemixer` via `tui-audio.sh`
+- **Click**: open the QuickShelf sound panel
 - **Scroll**: Volume ±5%
 
 ### cpu
 
 - **Format**: ` {usage}%`
-- **Click**: opens `btop` via `tui-cpu.sh`
+- **Click**: open the QuickShelf system monitor
 - **Interval**: 5 seconds
 
 ### memory
 
 - **Format**: ` {percentage}%`
-- **Click**: opens `btop`
+- **Click**: open the QuickShelf system monitor
 - **Interval**: 10 seconds
 
 ### tray

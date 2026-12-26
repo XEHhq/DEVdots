@@ -13,7 +13,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("bash -c '~/.config/waybar/scripts/workspace-monitor.sh &'")
 
     -- Ensure WiFi is up: wait for NetworkManager, then reconnect if needed.
-    -- Prevents the "strikethrough WiFi" waybar icon and impala crashes on boot.
+    -- Prevents the "strikethrough WiFi" waybar icon on boot.
     hl.exec_cmd("bash -c 'sleep 3 && ~/.config/matugen/wifi-fix.sh &'")
 
     -- Restart portal to prevent CPU loop (known xdg-desktop-portal-hyprland 1.4.x bug)

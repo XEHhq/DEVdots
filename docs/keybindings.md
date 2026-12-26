@@ -40,9 +40,9 @@ All keyboard shortcuts for devdots. Modifiers:
 | `SUPER + E` | Open file manager (nautilus) |
 | `SUPER + W` | Open browser (Brave) |
 | `SUPER + C` | Open Chromium |
-| `SUPER + Space` | App launcher (rofi) |
-| `ALT + Space` | Spotlight search (files + folders + web, rofi) |
-| `SUPER + SHIFT + Space` | Alternate launcher (wofi) |
+| `SUPER + Space` | App launcher (QuickShelf) |
+| `ALT + Space` | Spotlight search (apps, files, folders, and web) |
+| `SUPER + SHIFT + Space` | Alternate QuickShelf launcher |
 
 ## Screenshots & Recording
 
@@ -59,9 +59,9 @@ All keyboard shortcuts for devdots. Modifiers:
 | Keybinding | Action |
 |---|---|
 | `SUPER + L` | Lock screen (hyprlock) |
-| `SUPER + P` | Power menu (rofi) |
+| `SUPER + P` | QuickShelf power menu |
 | `SUPER + N` | Toggle notification panel |
-| `SUPER + V` | Clipboard history - pick to copy (rofi + cliphist) |
+| `SUPER + V` | Clipboard history - pick to copy (QuickShelf and cliphist) |
 | `SUPER + SHIFT + V` | Clipboard history - pick to delete |
 | `SUPER + ALT + V` | Wipe clipboard history |
 | `SUPER + CTRL + C` | Color picker (hyprpicker + copy) |
@@ -93,8 +93,8 @@ Activate with `SUPER + CTRL + R`, then:
 | **Bluetooth** | Open bluetui | - | - |
 | **Audio** | Open pulsemixer | - | Volume up/down |
 | **Brightness** | - | - | Brightness up/down |
-| **CPU** | Open btop | - | - |
-| **Memory** | Open btop | - | - |
+| **CPU** | Open the QuickShelf system monitor | - | - |
+| **Memory** | Open the QuickShelf system monitor | - | - |
 | **Power Profile** | Cycle profile | - | - |
 | **Notification** | Toggle panel | Toggle DnD | - |
 | **Power** | Power menu | - | - |

@@ -16,6 +16,7 @@ use std::io;
 mod bindings;
 mod notifications;
 mod settings;
+mod system;
 use settings::{
     apply_wallpaper, choices, invalid, save_changes, set_system_browser, validate, Preview,
     UserConfig,
@@ -678,6 +679,7 @@ impl Component for ConfigScreen {
 fn run_cli(args: &[String]) -> io::Result<()> {
     match args {
         [command] if command == "notification-receive" => notifications::receive()?,
+        [command, view] if command == "system" => system::run(view)?,
         [command] if command == "notifications" => notifications::run(None)?,
         [command, id] if command == "notification-popup" => notifications::run(Some(
             id.parse().map_err(|_| invalid("Invalid notification ID"))?,

@@ -131,14 +131,14 @@ impl Drawer {
     }
 }
 
-struct Palette {
-    surface: Color,
-    card: Color,
-    selected: Color,
-    text: Color,
-    selected_text: Color,
-    muted: Color,
-    accent: Color,
+pub(super) struct Palette {
+    pub(super) surface: Color,
+    pub(super) card: Color,
+    pub(super) selected: Color,
+    pub(super) text: Color,
+    pub(super) selected_text: Color,
+    pub(super) muted: Color,
+    pub(super) accent: Color,
     warning: Color,
     error: Color,
 }
@@ -177,7 +177,7 @@ fn contrast(color: Color, background: Color) -> f64 {
 }
 
 impl Palette {
-    fn load() -> Self {
+    pub(super) fn load() -> Self {
         let theme = dirs::config_dir()
             .and_then(|dir| fs::read_to_string(dir.join("kitty/colors.conf")).ok())
             .unwrap_or_default();

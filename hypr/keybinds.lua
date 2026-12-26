@@ -92,26 +92,26 @@ bind("BIND_COLOR_PICKER", "Pick a color", "SUPER + SHIFT + C", hl.dsp.exec_cmd("
 -- Notifications
 bind("BIND_NOTIFICATIONS", "Open notifications", "SUPER + N", hl.dsp.exec_cmd("$HOME/.local/bin/devdots notifications"))
 
--- Rofi launcher
+-- QuickShelf app launcher
 bind("BIND_LAUNCHER", "Open app launcher", "SUPER + space", hl.dsp.exec_cmd("$HOME/.local/bin/devdots app-shelf"))
 
 -- Spotlight search (apps, commands, files, windows) - on-demand, no daemon
-bind("BIND_SPOTLIGHT", "Open Spotlight", "ALT + space", hl.dsp.exec_cmd("~/.config/rofi/scripts/spotlight.sh"))
+bind("BIND_SPOTLIGHT", "Open Spotlight", "ALT + space", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system spotlight"))
 
 -- Power menu
-bind("BIND_POWER", "Open power menu", "SUPER + P", hl.dsp.exec_cmd("~/.config/rofi/scripts/system-power.sh"))
+bind("BIND_POWER", "Open power menu", "SUPER + P", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system power"))
 
 -- Clipboard history
-bind("BIND_CLIPBOARD", "Open clipboard history", "SUPER + V", hl.dsp.exec_cmd("~/.config/rofi/scripts/clipboard.sh"))
-bind("BIND_CLIPBOARD_DELETE", "Delete clipboard entry", "SUPER + SHIFT + V", hl.dsp.exec_cmd("~/.config/rofi/scripts/clipboard.sh --delete"))
-bind("BIND_CLIPBOARD_WIPE", "Wipe clipboard history", "SUPER + ALT + V", hl.dsp.exec_cmd("cliphist wipe"))
+bind("BIND_CLIPBOARD", "Open clipboard history", "SUPER + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard"))
+bind("BIND_CLIPBOARD_DELETE", "Delete clipboard entry", "SUPER + SHIFT + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard-delete"))
+bind("BIND_CLIPBOARD_WIPE", "Wipe clipboard history", "SUPER + ALT + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard-wipe"))
 
 -- Additional useful binds
 bind("BIND_EXIT", "Exit Hyprland", "SUPER + CTRL + Q", hl.dsp.exit())
 bind("BIND_FLOAT_ALTERNATE", "Toggle floating (alternate)", "SUPER + CTRL + F", hl.dsp.window.float({ action = "toggle" }))
 bind("BIND_FLOAT", "Toggle floating", "SUPER + H", hl.dsp.window.float({ action = "toggle" }))
 bind("BIND_SHELF", "Open shelf", "SUPER + D", hl.dsp.exec_cmd("$HOME/.local/bin/devdots shelf"))
-bind("BIND_WOFI", "Open Wofi", "SUPER + SHIFT + space", hl.dsp.exec_cmd("wofi --show drun"))
+bind("BIND_WOFI", "Open QuickShelf launcher (alternate)", "SUPER + SHIFT + space", hl.dsp.exec_cmd("$HOME/.local/bin/devdots app-shelf"))
 bind("BIND_CHROMIUM", "Open Chromium", "SUPER + C", hl.dsp.exec_cmd("chromium"))
 
 -- Config TUI (wallpaper fill/fit, animations/speed, dynamic theming)

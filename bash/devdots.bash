@@ -32,7 +32,7 @@ dev() {
         echo ""
         echo "System Utilities:"
         echo "  sys, info        System summary (fastfetch)"
-        echo "  top              Resource monitor (btop)"
+        echo "  top              QuickShelf resource monitor"
         echo "  log              System logs (journalctl -xe)"
         echo "  services         Active systemd services"
         echo "  reboot           Reboot system"
@@ -92,7 +92,7 @@ dev() {
             else sudo pacman -S "$@"; fi
             ;;
         sys|info) devdots fastfetch "$@" ;;
-        top) btop "$@" ;;
+        top) devdots system monitor --inline ;;
         log) journalctl -xe "$@" ;;
         services) systemctl list-units --type=service "$@" ;;
         reboot) systemctl reboot "$@" ;;

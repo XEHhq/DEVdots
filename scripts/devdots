@@ -31,7 +31,11 @@ Commands:
   notifications [--inline] Open the QuickShelf notification drawer.
   app-shelf [COMMAND]   Open App Shelf or run a headless command.
                         See: devdots app-shelf --help
-  menu [--list|APP]     Show the installed QuickShelf apps or select one by name.
+  menu [--list|APP]     Open DEVdots controls or select an installed app by name.
+  system PANEL [--inline] Open a QuickShelf system panel.
+                        Panels: wifi, bluetooth, clipboard, clipboard-delete, clipboard-wipe,
+                        audio, brightness, monitor, power, power-profile, wallpaper,
+                        wallpaper-live, spotlight, menu
 
 DEVdots only supports Arch Linux and Arch-based distributions.
 EOF
@@ -76,7 +80,9 @@ launch_app() {
         shift
         exec "$app" "$@"
     fi
-    if [ "$#" -gt 0 ]; then
+    if [ "${1:-}" = --desktop-args ]; then
+        shift
+    elif [ "$#" -gt 0 ]; then
         exec "$app" "$@"
     fi
     if [ -n "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
@@ -99,17 +105,17 @@ launch_app() {
                             -o window_padding_width=0 -o window_margin_width=0 \
                             -o single_window_margin_width=0 -o window_border_width=0 \
                             -o tab_bar_min_tabs=2 \
-                            -o initial_window_width=76c -o initial_window_height=12c "$app"
+                            -o initial_window_width=76c -o initial_window_height=12c "$app" "$@"
                     )
                     return
                 fi
             fi
-            exec kitty --class "$window_class" -o remember_window_size=no                 -o initial_window_width=96c -o initial_window_height=30c "$app"
+            exec kitty --class "$window_class" -o remember_window_size=no                 -o initial_window_width=96c -o initial_window_height=30c "$app" "$@"
         fi
-        exec "$term" -e "$app"
+        exec "$term" -e "$app" "$@"
     fi
     if [ -t 0 ] && [ -t 1 ]; then
-        exec "$app"
+        exec "$app" "$@"
     fi
     echo "error: no graphical session or interactive terminal for ${app##*/}" >&2
     return 1
@@ -160,7 +166,7 @@ launch_menu_app() {
 }
 
 cmd_menu() {
-    local installed=() choice
+    local installed=()
     [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" ] && installed+=("config-screen")
     [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-image-shelf" ] && installed+=("image-shelf")
     [ -x "$(app_shelf_path)" ] && installed+=("shelf-tui")
@@ -172,26 +178,21 @@ cmd_menu() {
         launch_menu_app "${@:2}"
         return
     fi
-    if [ "${#installed[@]}" -eq 0 ]; then
-        echo "error: no QuickShelf apps installed. Run: devdots setup" >&2
-        return 1
+    cmd_system menu
+}
+
+cmd_system() {
+    local app="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
+    local panel="${1:-menu}"
+    if [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != --inline ]; }; then
+        echo "Usage: devdots system PANEL [--inline]" >&2
+        return 2
     fi
-    if command -v rofi >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then
-        choice="$(printf '%s\n' "${installed[@]}" | rofi -dmenu -p 'QS Apps' -theme-str 'window {width: 25%;} listview {lines: 5;}')" || return 0
-    elif [ -t 0 ]; then
-        PS3="Select app (or Ctrl+D to quit): "
-        select choice in "${installed[@]}"; do
-            [ -n "$choice" ] && break
-        done
+    if [ "${2:-}" = --inline ]; then
+        launch_app "$app" system-tui --inline system "$panel"
     else
-        local term
-        term="$(find_terminal)" || {
-            echo "error: no terminal emulator found to run the QuickShelf menu" >&2
-            return 1
-        }
-        exec "$term" -e "$REPO_DIR/scripts/devdots" menu
+        launch_app "$app" system-tui --desktop-args system "$panel"
     fi
-    [ -z "${choice:-}" ] || launch_menu_app "$choice"
 }
 
 cmd_shelf() {
@@ -213,7 +214,10 @@ cmd_doctor() {
     echo "  devdots-image-shelf: $(command -v devdots-image-shelf 2>/dev/null || echo not-installed)"
     echo "  kitty: $(command -v kitty 2>/dev/null || echo not-installed)"
     echo "  fish: $(command -v fish 2>/dev/null || echo not-installed)"
-    echo "  rofi: $(command -v rofi 2>/dev/null || echo not-installed)"
+    local backend
+    for backend in nmcli bluetoothctl cliphist wl-copy pactl brightnessctl powerprofilesctl; do
+        echo "  $backend: $(command -v "$backend" 2>/dev/null || echo not-installed)"
+    done
 }
 
 cmd_version() {
@@ -244,6 +248,7 @@ case "${1:-}" in
             -o background_opacity=1 -o window_padding_width=0 -o initial_window_width=48c \
             -o initial_window_height=32c "$app" notifications
         ;;
+    system)       cmd_system "${@:2}" ;;
     config)       cmd_config "$@" ;;
     menu)         cmd_menu "$@" ;;
     shelf)        cmd_shelf "$@" ;;

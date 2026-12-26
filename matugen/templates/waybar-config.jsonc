@@ -87,7 +87,7 @@
     "tooltip-format-wifi": "{essid} ({signalStrength}%)",
     "tooltip-format-ethernet": "Connected",
     "tooltip-format-disconnected": "Disconnected",
-    "on-click": "~/.config/waybar/scripts/tui-wifi.sh"
+    "on-click": "$HOME/.local/bin/devdots system wifi"
   },
 
   "bluetooth": {
@@ -98,7 +98,7 @@
     "format-no-controller": "\uDB80\uDCB2",
     "format-icons": ["\uDB80\uDCAF", "\uDB80\uDCB1", "\uDB80\uDCB2"],
     "tooltip-format": "Devices connected: {num_connections}",
-    "on-click": "~/.config/waybar/scripts/tui-bluetooth.sh"
+    "on-click": "$HOME/.local/bin/devdots system bluetooth"
   },
 
   "pulseaudio": {
@@ -114,21 +114,21 @@
       "default": ["\uF028", "\uF028", "\uF028"]
     },
     "scroll-step": 5,
-    "on-click": "~/.config/waybar/scripts/tui-audio.sh",
+    "on-click": "$HOME/.local/bin/devdots system audio",
     "tooltip-format": "{volume}%"
   },
 
   "cpu": {
     "interval": 5,
     "format": "<span font_desc='JetBrainsMono Nerd Font'>\uF2DB</span> {usage}%",
-    "on-click": "~/.config/waybar/scripts/tui-cpu.sh",
+    "on-click": "$HOME/.local/bin/devdots system monitor",
     "tooltip": false
   },
 
   "memory": {
     "interval": 10,
     "format": "<span font_desc='JetBrainsMono Nerd Font'>\uEFC5</span> {percentage}%",
-    "on-click": "kitty --class system-tui -e btop",
+    "on-click": "$HOME/.local/bin/devdots system monitor",
     "tooltip": false
   },
 
@@ -137,13 +137,14 @@
     "return-type": "json",
     "exec": "~/.config/waybar/scripts/power-profile.sh",
     "interval": 5,
-    "on-click": "~/.config/waybar/scripts/power-profile-switch.sh"
+    "on-click": "$HOME/.local/bin/devdots system power-profile"
   },
 
   "custom/brightness": {
     "exec": "~/.config/waybar/scripts/brightness.sh",
     "return-type": "json",
     "interval": 5,
+    "on-click": "$HOME/.local/bin/devdots system brightness",
     "on-scroll-up": "~/.config/waybar/scripts/brightness-adjust.sh up",
     "on-scroll-down": "~/.config/waybar/scripts/brightness-adjust.sh down",
     "tooltip": true
@@ -169,6 +170,6 @@
   "custom/power": {
     "format": "\uDB81\uDC25",
     "tooltip": false,
-    "on-click": "~/.config/waybar/scripts/system-power.sh"
+    "on-click": "$HOME/.local/bin/devdots system power"
   }
 }

@@ -56,18 +56,18 @@ archinstall lets you run code against the target system after the base install. 
 
 ```bash
 # Official repos
-sudo pacman -S hyprland waybar swaync rofi kitty cava \
-  awww hyprpicker wl-clipboard playerctl pavucontrol \
+sudo pacman -S hyprland waybar swaync kitty cava \
+  awww hyprpicker wl-clipboard playerctl libpulse \
   polkit-kde-agent grim slurp cliphist hyprlock ffmpeg wf-recorder \
-  btop pulsemixer fastfetch fish \
+  fastfetch fish \
   power-profiles-daemon brightnessctl bluez bluez-utils libnotify \
-  networkmanager wireplumber pipewire-pulse curl jq nautilus wofi \
+  networkmanager wireplumber pipewire-pulse curl jq nautilus \
   papirus-icon-theme rust qt5ct qt6ct breeze python
 
 # matugen is in the official repos on current Arch;
 # if your system predates that, build it with: cargo install matugen
-# AUR packages used by the full setup: wlogout bluetui awww impala
-paru -S wlogout bluetui awww impala ttf-jetbrains-mono-nerd
+# Additional packages if they are unavailable in your configured repos
+paru -S awww ripdrag ttf-jetbrains-mono-nerd
 ```
 
 ### 2. Link Configuration Files
