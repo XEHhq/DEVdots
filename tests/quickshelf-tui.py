@@ -22,9 +22,9 @@ def terminal_text(output):
     return re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output).replace(b" ", b"")
 
 
-def run_tui(executable, env, actions, args=()):
+def run_tui(executable, env, actions, args=(), terminal_rows=30):
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", terminal_rows, 100, 0, 0))
     process = subprocess.Popen(
         [executable, *args], stdin=slave, stdout=slave, stderr=slave,
         env=env, start_new_session=True,
@@ -224,14 +224,14 @@ def main(config, shelf):
                         QUICKSHELF_FLEXIBLE="true", QUICKSHELF_RESIZE_SOCKET="unix:/fixture/control",
                         KITTY_WINDOW_ID="42")
         def requested(height):
-            return lambda: host_log.exists() and f"--height {height}\n" in host_log.read_text()
+            return lambda: host_log.exists() and host_log.read_text().endswith(f"--height {height}\n")
 
         run_tui(shelf, host_env,
-                [(b"", requested(15)), (b"Fixture", requested(8)), (b"\x1b", None)],
+                [(b"", requested(15)), (b"Fixture", requested(7)), (b"\x1b", None)],
                 args=["--apps"])
         requests = host_log.read_text()
         assert "--match id:42 --unit cells --height 15" in requests, requests
-        assert "--match id:42 --unit cells --height 8" in requests, requests
+        assert "--match id:42 --unit cells --height 7" in requests, requests
 
         host_log.unlink()
         run_tui(shelf, dict(host_env, QUICKSHELF_WINDOW_MODE="solid"),
@@ -267,6 +267,39 @@ def main(config, shelf):
             (b"", requested(9)),
             (b"\x1b", None),
         ], args=["--apps"])
+
+        for number in range(16):
+            (appdir / f"extra-{number}.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName=ZZ Extra {number:02}\nExec=true\n")
+        total = 25
+        for limit in range(1, 25):
+            host_log.unlink(missing_ok=True)
+            subprocess.run([config, "set", "launcher_apps_per_page", str(limit)], env=host_env, check=True)
+            page_steps = (total - 1) // limit
+            final_count = total - page_steps * limit
+            run_tui(shelf, host_env, [
+                (b"", requested(limit + 6)),
+                (b"\x1b[6~" * page_steps, requested(final_count + 6)),
+                (b"\x1b[5~", requested(limit + 6)),
+                (b"\x1b", None),
+            ], args=["--apps"])
+            expected = [limit + 6]
+            if final_count != limit:
+                expected += [final_count + 6, limit + 6]
+            # Fast repeated page keys may resize intermediary pages before the final one.
+            requested_sizes = [int(line.rsplit(" ", 1)[-1]) for line in host_log.read_text().splitlines()]
+            assert requested_sizes == expected, (limit, requested_sizes)
+
+        for number, suffix in [(3, "Page end"), (4, "Next page start")]:
+            (appdir / f"resize-{number}.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName=Resize {number} {suffix}\nExec=true\n")
+        subprocess.run([config, "set", "launcher_apps_per_page", "5"], env=host_env, check=True)
+        run_tui(shelf, host_env, [
+            (b"", b"Page1/5"),
+            (b"\x1b[B" * 4, b"Pageend"),
+            (b"\x1b[6~", b"Nextpagestart"),
+            (b"\x1b", None),
+        ], args=["--apps"], terminal_rows=9)
 
         run_tui(config, env, [
             (b"", b"Font"),

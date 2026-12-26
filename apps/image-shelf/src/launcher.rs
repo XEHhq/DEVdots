@@ -17,6 +17,7 @@ use std::{
     collections::BTreeSet,
     env, fs,
     io::{self, Read, Seek},
+    ops::Range,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::OnceLock,
@@ -155,6 +156,25 @@ fn rows(area: Rect) -> std::rc::Rc<[Rect]> {
     .split(area)
 }
 
+// The border, search box and footer occupy six rows.
+const CHROME_ROWS: u16 = 6;
+const MAX_PAGE_SIZE: u16 = 24;
+
+fn page_range(total: usize, selected: usize, capacity: usize) -> Range<usize> {
+    let selected = selected.min(total.saturating_sub(1));
+    let start = selected / capacity * capacity;
+    start..(start + capacity).min(total)
+}
+
+fn visible_range(page: Range<usize>, selected: usize, height: u16) -> Range<usize> {
+    let count = usize::from(height).min(page.len());
+    let start = selected
+        .saturating_add(1)
+        .saturating_sub(count)
+        .clamp(page.start, page.end - count);
+    start..start + count
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ProgressStyle {
     Off,
@@ -220,18 +240,36 @@ impl Launcher {
         self.selected = 0;
     }
 
-    fn start(&self, list: Rect) -> usize {
-        let page_size = usize::from(list.height.max(1));
-        self.selected / page_size * page_size
+    fn page_capacity(&self, viewport: Rect) -> usize {
+        // A flexible window gets its height from its page. Using the current
+        // height to size the page would make a short final page repaginate.
+        let rows = if self.host.is_some() {
+            self.page_size
+        } else {
+            self.page_size.min(viewport.height.max(1))
+        };
+        usize::from(rows)
     }
 
-    fn step_page(&mut self, area: Rect, forward: bool) {
-        let page_size = usize::from(self.list_area(rows(area)[1]).height.max(1));
-        self.selected = if forward {
-            (self.selected + page_size).min(self.matches.len().saturating_sub(1))
+    fn page(&self, viewport: Rect) -> Range<usize> {
+        page_range(
+            self.matches.len(),
+            self.selected,
+            self.page_capacity(viewport),
+        )
+    }
+
+    fn step_page(&mut self, viewport: Rect, forward: bool) {
+        let capacity = self.page_capacity(viewport);
+        let start = self.page(viewport).start;
+        if forward {
+            let next = start + capacity;
+            if next < self.matches.len() {
+                self.selected = next;
+            }
         } else {
-            self.selected.saturating_sub(page_size)
-        };
+            self.selected = start.saturating_sub(capacity);
+        }
     }
 
     fn icon(&self, area: Rect) -> Option<(&image::RgbaImage, u16)> {
@@ -243,12 +281,18 @@ impl Launcher {
         Some((pixels, area.height.min(6)))
     }
 
-    fn list_area(&self, area: Rect) -> Rect {
-        let preview = self.icon(area).map_or(0, |(_, height)| height * 2 + 2);
+    fn content_area(&self, viewport: Rect) -> Rect {
         Rect {
-            width: area.width - preview,
-            height: area.height.min(self.page_size),
-            ..area
+            height: viewport.height.min(self.page(viewport).len() as u16),
+            ..viewport
+        }
+    }
+
+    fn list_area(&self, content: Rect) -> Rect {
+        let preview = self.icon(content).map_or(0, |(_, height)| height * 2 + 2);
+        Rect {
+            width: content.width - preview,
+            ..content
         }
     }
 
@@ -359,8 +403,11 @@ impl Component for Launcher {
         );
         let rows = rows(area);
         self.query.render(frame, rows[0], state);
-        let list = self.list_area(rows[1]);
-        if let Some((pixels, height)) = self.icon(rows[1]) {
+        let page = self.page(rows[1]);
+        let content = self.content_area(rows[1]);
+        let list = self.list_area(content);
+        let visible = visible_range(page.clone(), self.selected, list.height);
+        if let Some((pixels, height)) = self.icon(content) {
             let width = height * 2;
             let sample = |x, y| {
                 let [r, g, b, a] = pixels
@@ -399,14 +446,9 @@ impl Component for Launcher {
         if self.matches.is_empty() {
             frame.render_widget(Paragraph::new("No matching applications"), rows[1]);
         }
-        for (row, index) in self
-            .matches
-            .iter()
-            .skip(self.start(list))
-            .take(list.height.into())
-            .enumerate()
-        {
-            let selected = row + self.start(list) == self.selected;
+        for (row, position) in visible.clone().enumerate() {
+            let index = self.matches[position];
+            let selected = position == self.selected;
             let style = if selected {
                 Style::default()
                     .fg(Color::Black)
@@ -416,7 +458,7 @@ impl Component for Launcher {
                 Style::default()
             };
             frame.render_widget(
-                Paragraph::new(self.apps[*index].name.as_str()).style(style),
+                Paragraph::new(self.apps[index].name.as_str()).style(style),
                 Rect {
                     y: list.y + row as u16,
                     height: 1,
@@ -432,12 +474,17 @@ impl Component for Launcher {
                 rows[2],
             );
         } else {
-            let page_size = usize::from(list.height.max(1));
-            let pages = self.matches.len().div_ceil(page_size);
-            let hint = if pages > 1 {
+            let capacity = self.page_capacity(rows[1]);
+            let pages = self.matches.len().div_ceil(capacity);
+            let hint = if visible.len() < page.len() {
+                format!(
+                    "Page {}/{pages} · ↑/↓ Scroll · PgUp/PgDn · Enter Open",
+                    page.start / capacity + 1
+                )
+            } else if pages > 1 {
                 format!(
                     "Page {}/{pages} · PgUp/PgDn · Enter Open · Esc Close",
-                    self.start(list) / page_size + 1
+                    page.start / capacity + 1
                 )
             } else {
                 "Type to search · ↑/↓ Select · Enter or click Open · Esc Close".into()
@@ -446,16 +493,22 @@ impl Component for Launcher {
         }
     }
 
-    fn after_render(&mut self, _: Rect, state: &mut AppState) {
+    fn after_render(&mut self, area: Rect, state: &mut AppState) {
         self.launch_result(state);
         let now = Instant::now();
         if now >= self.check_settings_at {
             self.page_size = launcher_settings().1;
             self.check_settings_at = now + Duration::from_millis(250);
         }
-        let count = self.matches.len().clamp(1, usize::from(self.page_size)) as u16;
-        if let Some(host) = &mut self.host {
-            host.fit_rows(count + 6, 8, 30);
+        if self.host.is_some() {
+            let count = self.page(rows(area)[1]).len().max(1) as u16;
+            if let Some(host) = &mut self.host {
+                host.fit_rows(
+                    count + CHROME_ROWS,
+                    1 + CHROME_ROWS,
+                    MAX_PAGE_SIZE + CHROME_ROWS,
+                );
+            }
         }
     }
 
@@ -470,10 +523,10 @@ impl Component for Launcher {
                 self.selected = (self.selected + 1).min(self.matches.len().saturating_sub(1))
             }
             Event::Key(key) if key.code == KeyEventCode::PageUp => {
-                self.step_page(state.dims, false)
+                self.step_page(rows(state.dims)[1], false)
             }
             Event::Key(key) if key.code == KeyEventCode::PageDown => {
-                self.step_page(state.dims, true)
+                self.step_page(rows(state.dims)[1], true)
             }
             Event::Mouse(MouseCodeEvent::WheelUp { .. }) => {
                 self.selected = self.selected.saturating_sub(1)
@@ -486,9 +539,11 @@ impl Component for Launcher {
                 column,
                 row,
             }) => {
-                let area = self.list_area(rows(state.dims)[1]);
+                let viewport = rows(state.dims)[1];
+                let area = self.list_area(self.content_area(viewport));
                 if area.contains(Position::new(*column, *row)) {
-                    let index = self.start(area) + usize::from(*row - area.y);
+                    let visible = visible_range(self.page(viewport), self.selected, area.height);
+                    let index = visible.start + usize::from(*row - area.y);
                     if index < self.matches.len() {
                         self.selected = index;
                         self.launch(state);
@@ -528,8 +583,8 @@ fn launcher_settings() -> (ProgressStyle, u16) {
     };
     let page_size = value("DEVDOTS_LAUNCHER_APPS_PER_PAGE")
         .and_then(|value| value.parse::<u16>().ok())
-        .filter(|value| (1..=24).contains(value))
-        .unwrap_or(24);
+        .filter(|value| (1..=MAX_PAGE_SIZE).contains(value))
+        .unwrap_or(MAX_PAGE_SIZE);
     (progress_style, page_size)
 }
 
