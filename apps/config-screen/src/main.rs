@@ -60,6 +60,7 @@ impl Section {
                 (26, "Battery indicator"),
                 (27, "Notification popup corner"),
                 (28, "Launcher window mode"),
+                (29, "Show launch progress"),
             ],
             Self::Defaults => &[
                 (1, "Terminal"),

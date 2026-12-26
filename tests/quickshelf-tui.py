@@ -8,11 +8,13 @@ from pathlib import Path
 import pty
 import re
 import select
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
 import termios
+import threading
 import time
 
 
@@ -52,6 +54,77 @@ def run_tui(executable, env, actions, args=()):
         os.close(master)
 
 
+def check_launch_progress(config, shelf, root, env):
+    runtime = root / "launch-runtime"
+    socket_dir = runtime / "hypr" / "fixture"
+    socket_dir.mkdir(parents=True)
+    clients = [{"address": "0x1", "class": "other"}]
+    ready_client = {"address": "0x2", "class": "FixtureClass"}
+    requests = []
+    mapped = threading.Event()
+    stop = threading.Event()
+
+    with socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(socket_dir / ".socket.sock"))
+        listener.listen()
+        listener.settimeout(.1)
+
+        def serve():
+            while not stop.is_set():
+                try:
+                    conn, _ = listener.accept()
+                except socket.timeout:
+                    continue
+                with conn:
+                    request = conn.recv(100)
+                    requests.append(request)
+                    data = clients + ([ready_client] if mapped.is_set() else [])
+                    active = ready_client if mapped.is_set() else clients[0]
+                    conn.sendall(json.dumps(data if request == b"j/clients" else active).encode())
+
+        worker = threading.Thread(target=serve)
+        worker.start()
+        try:
+            watch_env = dict(env, XDG_RUNTIME_DIR=str(runtime), HYPRLAND_INSTANCE_SIGNATURE="fixture")
+            assert subprocess.check_output([config, "get", "launcher_progress"], env=watch_env) == b"1\n"
+
+            def map_after_waiting():
+                if requests.count(b"j/clients") < 3:
+                    return False
+                mapped.set()
+                return True
+
+            run_tui(shelf, watch_env, [
+                (b"", b"FixtureEditor"),
+                (b"\r", b"OpeningFixtureEditor"),
+                (b"", map_after_waiting),
+                (b"", None),
+            ], args=["--apps"])
+            assert requests.count(b"j/clients") >= 4
+
+            # A running single-instance app can reuse its existing window.
+            mapped.clear()
+            requests.clear()
+            clients.append(ready_client)
+            run_tui(shelf, watch_env, [
+                (b"", b"FixtureEditor"),
+                (b"\r", b"OpeningFixtureEditor"),
+                (b"", map_after_waiting),
+                (b"", None),
+            ], args=["--apps"])
+            assert requests.count(b"j/activewindow") >= 3
+
+            mapped.clear()
+            requests.clear()
+            subprocess.run([config, "set", "launcher_progress", "0"], env=watch_env, check=True)
+            run_tui(shelf, watch_env, [(b"", b"FixtureEditor"), (b"\r", None)], args=["--apps"])
+            assert not requests, "Disabled progress opened the compositor socket"
+            subprocess.run([config, "set", "launcher_progress", "1"], env=watch_env, check=True)
+        finally:
+            stop.set()
+            worker.join()
+
+
 def main(config, shelf):
     config = Path(config).resolve()
     shelf = Path(shelf).resolve()
@@ -67,6 +140,7 @@ def main(config, shelf):
         )
         env.pop("KITTY_WINDOW_ID", None)
         env.pop("KITTY_LISTEN_ON", None)
+        env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
         image = root / "an image.png"
         image.touch()
         run_tui(shelf, env, [
@@ -108,7 +182,7 @@ def main(config, shelf):
         target.chmod(0o755)
         (appdir / "fixture.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=Fixture Editor\n"
-            "Icon=fixture\nExec=devdots-launch-fixture\n")
+            "Icon=fixture\nStartupWMClass=FixtureClass\nExec=devdots-launch-fixture\n")
         launch_env = dict(env, XDG_DATA_DIRS=str(system_data), LAUNCH_MARKER=str(marker))
         launch_env.pop("XDG_BIN_HOME", None)
         for activate in (b"\r", b"\x1b[<0;2;5M"):
@@ -122,6 +196,8 @@ def main(config, shelf):
             launched_session, survived = marker.read_text().split()
             assert int(launched_session) != session and survived == "survived"
             marker.unlink()
+
+        check_launch_progress(config, shelf, root, launch_env)
 
         (appdir / "missing.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=Broken Fixture\n"

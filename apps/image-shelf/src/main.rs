@@ -1,5 +1,6 @@
 //! DEVdots Image Shelf and its headless command interface.
 
+mod launch_watch;
 mod launcher;
 
 use quickshelf::{

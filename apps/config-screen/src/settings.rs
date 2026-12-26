@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub const KEYS: [&str; 29] = [
+pub const KEYS: [&str; 30] = [
     "font",
     "terminal",
     "editor",
@@ -38,6 +38,7 @@ pub const KEYS: [&str; 29] = [
     "battery_display",
     "notification_corner",
     "launcher_window_mode",
+    "launcher_progress",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
     "JetBrainsMono Nerd Font",
@@ -69,6 +70,7 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "auto",
     "top-right",
     "flexible",
+    "1",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
@@ -90,7 +92,7 @@ pub fn choices(index: usize) -> &'static [&'static str] {
             "bottom-right",
         ],
         "animations" | "animate_windows" | "animate_borders" | "animate_workspaces"
-        | "natural_scroll" => &["1", "0"],
+        | "natural_scroll" | "launcher_progress" => &["1", "0"],
         "animation_speed" => &["slow", "normal", "fast"],
         "window_animation" => &["slide", "popin"],
         "workspace_animation" => &["slidevert", "slide", "fade"],

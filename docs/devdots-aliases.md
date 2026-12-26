@@ -245,3 +245,15 @@ time the launcher opens.
 For a one-time override, use `QUICKSHELF_WINDOW_MODE=flexible devdots app-shelf`
 or set the mode to `solid`. Inline sessions and terminals without a QuickShelf
 resize host keep their regular size.
+
+### Application launch progress
+
+App Shelf shows an animated **Opening** indicator by default. It closes once
+Hyprland maps the matching app window or activates a matching existing one.
+For launches without a matching window, the wait ends after 10 seconds.
+On desktops without Hyprland window tracking, the indicator ends when the
+desktop launcher accepts the request.
+
+Turn it off under **GUI → Show launch progress**, or run
+`devdots config set launcher_progress 0`. The change applies the next time
+App Shelf opens.

@@ -1,3 +1,4 @@
+use crate::launch_watch::LaunchWatch;
 use quickshelf::{
     components::Input,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -20,11 +21,13 @@ use std::{
     process::{Command, Stdio},
     sync::OnceLock,
     thread::{self, JoinHandle},
+    time::Instant,
 };
 
 struct Entry {
     name: String,
     path: PathBuf,
+    window_classes: Vec<String>,
     icon: Option<String>,
     thumbnail: OnceLock<Option<image::RgbaImage>>,
 }
@@ -98,7 +101,7 @@ fn desktop_files(
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('/', "-");
-        if !seen.insert(id) {
+        if !seen.insert(id.clone()) {
             continue;
         }
         let Ok(text) = fs::read_to_string(&path) else {
@@ -121,6 +124,20 @@ fn desktop_files(
             apps.push(Entry {
                 name: name.chars().filter(|ch| !ch.is_control()).collect(),
                 path,
+                window_classes: [
+                    fields.get("StartupWMClass").copied().unwrap_or_default(),
+                    id.trim_end_matches(".desktop"),
+                    // Flatpak and other reverse-DNS entries can use the short app ID.
+                    id.trim_end_matches(".desktop")
+                        .rsplit('.')
+                        .next()
+                        .unwrap_or_default(),
+                ]
+                .into_iter()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .collect(),
                 icon: fields.get("Icon").map(|value| value.trim().to_owned()),
                 thumbnail: OnceLock::new(),
             });
@@ -146,6 +163,8 @@ struct Launcher {
     selected: usize,
     host: Option<FlexibleWindow>,
     launching: Option<JoinHandle<io::Result<()>>>,
+    progress: Option<(String, Instant)>,
+    show_progress: bool,
 }
 
 impl Launcher {
@@ -199,13 +218,17 @@ impl Launcher {
         else {
             return;
         };
-        state.set_message(format!("Opening {}…", app.name));
+        state.clear_message();
         let desktop = app.path.clone();
+        let classes = app.window_classes.clone();
+        let show_progress = self.show_progress;
+        if show_progress {
+            self.progress = Some((app.name.clone(), Instant::now()));
+        }
         self.launching = Some(thread::spawn(move || {
+            let watch = show_progress.then(LaunchWatch::start).flatten();
             let mut command = Command::new("setsid");
-            command
-                .args(["--fork", "--wait", "gio", "launch"])
-                .arg(&desktop);
+            command.args(["--wait", "gio", "launch"]).arg(&desktop);
             // The window can close as soon as GIO reports that it started the app.
             // Its process must already be outside Kitty's controlling terminal session.
             for key in [
@@ -227,12 +250,19 @@ impl Launcher {
                 }
             }
             let mut diagnostics = tempfile::tempfile()?;
-            let status = command
+            let mut child = command
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::from(diagnostics.try_clone()?))
-                .status()?;
+                .spawn()?;
+            // The child starts outside any group led by itself, so setsid
+            // creates the new session in-place and its PID is the session ID.
+            let session = child.id();
+            let status = child.wait()?;
             if status.success() {
+                if let Some(watch) = watch {
+                    watch.wait(session, &classes);
+                }
                 return Ok(());
             }
             // An app might inherit stderr. Read the available diagnostic once
@@ -259,6 +289,7 @@ impl Launcher {
             return;
         }
         let job = self.launching.take().expect("finished launch");
+        self.progress = None;
         match job.join() {
             Ok(Ok(())) => state.running = false,
             Ok(Err(error)) => state.set_message(format!("Could not launch: {error}")),
@@ -348,11 +379,21 @@ impl Component for Launcher {
                 },
             );
         }
-        state.render_notice(
-            frame,
-            rows[2],
-            "Type to search · ↑/↓ Select · Enter or click Open · Esc Close",
-        );
+        if let Some((name, start)) = &self.progress {
+            let phases = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+            let phase = (start.elapsed().as_millis() / 85) as usize % phases.len();
+            frame.render_widget(
+                Paragraph::new(format!("{}  Opening {name}…", phases[phase]))
+                    .style(Style::default().fg(Color::LightCyan)),
+                rows[2],
+            );
+        } else {
+            state.render_notice(
+                frame,
+                rows[2],
+                "Type to search · ↑/↓ Select · Enter or click Open · Esc Close",
+            );
+        }
     }
 
     fn after_render(&mut self, _: Rect, state: &mut AppState) {
@@ -405,6 +446,20 @@ impl Component for Launcher {
     }
 }
 
+fn launch_progress_enabled() -> bool {
+    let config = dirs::config_dir()
+        .and_then(|dir| fs::read_to_string(dir.join("devdots/settings.env")).ok());
+    config
+        .as_deref()
+        .and_then(|text| {
+            text.lines()
+                .rev()
+                .find_map(|line| line.strip_prefix("DEVDOTS_LAUNCHER_PROGRESS="))
+        })
+        .unwrap_or("1")
+        != "0"
+}
+
 pub fn run() -> io::Result<()> {
     let system =
         env::var_os("XDG_DATA_DIRS").unwrap_or_else(|| "/usr/local/share:/usr/share".into());
@@ -427,6 +482,8 @@ pub fn run() -> io::Result<()> {
         selected: 0,
         host: FlexibleWindow::from_env(),
         launching: None,
+        progress: None,
+        show_progress: launch_progress_enabled(),
     };
     launcher.query.focused = true;
     launcher.filter();
