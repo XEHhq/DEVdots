@@ -92,8 +92,13 @@ launch_app() {
                     export QUICKSHELF_RESIZE_SOCKET="unix:$host/control"
                     (
                         trap 'rm -f -- "$host/control"; rmdir -- "$host" 2>/dev/null || true' EXIT
+                        # Kitty resizes the OS window in cells, before subtracting padding.
+                        # Let the launcher draw its own inset and use the requested rows.
                         kitty --class quickshelf-flexible --listen-on "$QUICKSHELF_RESIZE_SOCKET" \
                             -o allow_remote_control=socket-only -o remember_window_size=no \
+                            -o window_padding_width=0 -o window_margin_width=0 \
+                            -o single_window_margin_width=0 -o window_border_width=0 \
+                            -o tab_bar_min_tabs=2 \
                             -o initial_window_width=76c -o initial_window_height=12c "$app"
                     )
                     return

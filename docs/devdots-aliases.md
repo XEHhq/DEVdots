@@ -235,8 +235,8 @@ required.
 ### Application launcher sizing
 
 Open the launcher with **Super+Space**. By default it uses **Flexible** mode
-in Kitty. The window keeps its width and adjusts its height to the number of
-matching applications. Choose **Solid** under **GUI → Launcher window mode** in
+in Kitty. The launcher keeps its width and fits its height to the current page.
+Its dedicated Kitty window reserves the full height for the QuickShelf UI. Choose **Solid** under **GUI → Launcher window mode** in
 the Configuration Screen for a fixed-size window, or run
 `devdots config set launcher_window_mode solid`. Changes take effect the next
 time the launcher opens.
