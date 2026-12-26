@@ -50,6 +50,13 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: apps/image-shelf
 
+  shell-integration:
+    name: Installer and desktop integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/run-tests.sh
+
   security-scan:
     name: Security audit
     runs-on: ubuntu-latest
@@ -238,7 +245,7 @@ jobs:
   report:
     name: Test report
     runs-on: ubuntu-latest
-    needs: [fmt-config-screen, fmt-image-shelf, lint-config-screen, lint-image-shelf, security-scan, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf]
+    needs: [fmt-config-screen, fmt-image-shelf, lint-config-screen, lint-image-shelf, shell-integration, security-scan, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf]
     if: always()
     steps:
       - uses: actions/checkout@v4
@@ -249,7 +256,7 @@ jobs:
   promote-pre-prod:
     name: Promote tested commit to pre-prod
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
-    needs: [fmt-config-screen, fmt-image-shelf, lint-config-screen, lint-image-shelf, security-scan, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf, publish-apps]
+    needs: [fmt-config-screen, fmt-image-shelf, lint-config-screen, lint-image-shelf, shell-integration, security-scan, build-config-screen, build-image-shelf, test-config-screen, test-image-shelf, cross-repo-quickshelf, publish-apps]
     runs-on: ubuntu-latest
     permissions:
       contents: write
