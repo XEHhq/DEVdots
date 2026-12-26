@@ -35,10 +35,13 @@ def run_tui(executable, env, actions, args=()):
                 break
             output = bytearray()
             deadline = time.monotonic() + 8
-            while expected not in terminal_text(output) and time.monotonic() < deadline:
+            def ready():
+                return expected() if callable(expected) else expected in terminal_text(output)
+
+            while not ready() and time.monotonic() < deadline:
                 if select.select([master], [], [], 0.2)[0]:
                     output.extend(os.read(master, 8192))
-            assert expected in terminal_text(output), (expected, terminal_text(output)[:1500])
+            assert ready(), (expected, terminal_text(output)[:1500])
         assert process.wait(timeout=8) == 0
     finally:
         if process.poll() is None:
@@ -105,12 +108,12 @@ def main(config, shelf):
                         PATH=f"{host_bin}:{env['PATH']}", WINDOW_REQUESTS=str(host_log),
                         QUICKSHELF_FLEXIBLE="true", QUICKSHELF_RESIZE_SOCKET="unix:/fixture/control",
                         KITTY_WINDOW_ID="42")
+        def requested(height):
+            return lambda: host_log.exists() and f"--height {height}\n" in host_log.read_text()
+
         run_tui(shelf, host_env,
-                [(b"", b"Resize0"), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
+                [(b"", requested(15)), (b"zzzz", requested(8)), (b"\x1b", None)],
                 args=["--apps"])
-        deadline = time.monotonic() + 2
-        while (not host_log.exists() or "--height 8" not in host_log.read_text()) and time.monotonic() < deadline:
-            time.sleep(0.05)
         requests = host_log.read_text()
         assert "--match id:42 --unit cells --height 15" in requests, requests
         assert "--match id:42 --unit cells --height 8" in requests, requests
