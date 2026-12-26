@@ -87,7 +87,7 @@ echo "== sandboxed install =="
 SANDBOX_REPO="$FIXTURE/checkout"
 mkdir -p "$SANDBOX_REPO"
 # Copy the working tree, not HEAD, so uncommitted changes are tested.
-tar --exclude='./.git' --exclude='./.progress.md' --exclude='./website/node_modules' --exclude='./website/.next' --exclude='./.vercel' -cf - . | tar -xf - -C "$SANDBOX_REPO"
+tar --exclude='./.git' --exclude='./.progress.md' --exclude='./website/node_modules' --exclude='./website/.next' --exclude='./.vercel' --exclude='./apps/*/target' -cf - . | tar -xf - -C "$SANDBOX_REPO"
 mkdir -p "$FIXTURE/home" "$FIXTURE/bin"
 # Stub commands that mutate the host system or need services.
 for stub in sudo systemctl; do

@@ -37,6 +37,23 @@ grep -Fxq -- devdots-config "$SHELF_TEST_LOG.kitty"
 grep -Fxq -- "$HOME/.local/bin/devdots-config-screen" "$SHELF_TEST_LOG.kitty"
 [[ "$(DISPLAY=:fixture qs config get editor)" == nano ]]
 
+export XDG_RUNTIME_DIR="$fixture/runtime"
+mkdir -p "$XDG_RUNTIME_DIR"
+printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/kitten"
+chmod +x "$HOME/.local/bin/kitten"
+unset QUICKSHELF_WINDOW_MODE QUICKSHELF_FLEXIBLE
+[[ "$(devdots config get launcher_window_mode)" == flexible ]]
+DISPLAY=:fixture devdots app-shelf
+grep -Fxq -- quickshelf-flexible "$SHELF_TEST_LOG.kitty"
+grep -Fxq -- --listen-on "$SHELF_TEST_LOG.kitty"
+devdots config set launcher_window_mode solid
+DISPLAY=:fixture devdots app-shelf
+grep -Fxq -- quick-shelf "$SHELF_TEST_LOG.kitty"
+! grep -Fxq -- --listen-on "$SHELF_TEST_LOG.kitty"
+QUICKSHELF_WINDOW_MODE=flexible DISPLAY=:fixture devdots app-shelf
+grep -Fxq -- quickshelf-flexible "$SHELF_TEST_LOG.kitty"
+
+
 for command in gtk-launch xdg-open; do
     cat > "$HOME/.local/bin/$command" <<'STUB'
 #!/bin/sh

@@ -24,7 +24,8 @@ def run_tui(executable, env, actions, args=()):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
     process = subprocess.Popen(
-        [executable, *args], stdin=slave, stdout=slave, stderr=slave, env=env
+        [executable, *args], stdin=slave, stdout=slave, stderr=slave,
+        env=env, start_new_session=True,
     )
     os.close(slave)
     try:
@@ -43,6 +44,7 @@ def run_tui(executable, env, actions, args=()):
                     output.extend(os.read(master, 8192))
             assert ready(), (expected, terminal_text(output)[:1500])
         assert process.wait(timeout=8) == 0
+        return process.pid
     finally:
         if process.poll() is None:
             process.kill()
@@ -95,6 +97,39 @@ def main(config, shelf):
                 [(b"", "▀".encode()), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
                 args=["--apps"])
 
+        local_bin = root / ".local/bin"
+        local_bin.mkdir(parents=True)
+        marker = root / "launched"
+        target = local_bin / "devdots-launch-fixture"
+        target.write_text(
+            '#!/bin/sh\nps -o sid= -p "$$" > "$LAUNCH_MARKER"\n'
+            'sleep .2\nprintf "survived\\n" >> "$LAUNCH_MARKER"\n'
+        )
+        target.chmod(0o755)
+        (appdir / "fixture.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Fixture Editor\n"
+            "Icon=fixture\nExec=devdots-launch-fixture\n")
+        launch_env = dict(env, XDG_DATA_DIRS=str(system_data), LAUNCH_MARKER=str(marker))
+        launch_env.pop("XDG_BIN_HOME", None)
+        for activate in (b"\r", b"\x1b[<0;2;5M"):
+            session = run_tui(shelf, launch_env,
+                              [(b"", b"FixtureEditor"), (activate, None)], args=["--apps"])
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                if marker.exists() and "survived" in marker.read_text():
+                    break
+                time.sleep(.05)
+            launched_session, survived = marker.read_text().split()
+            assert int(launched_session) != session and survived == "survived"
+            marker.unlink()
+
+        (appdir / "missing.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Broken Fixture\n"
+            "Exec=/nonexistent/devdots-fixture\n")
+        run_tui(shelf, launch_env, [(b"", b"BrokenFixture"), (b"\r", b"gio:"),
+                                   (b"\x1b", None)], args=["--apps"])
+        (appdir / "missing.desktop").unlink()
+
         for index in range(8):
             (appdir / f"resize-{index}.desktop").write_text(
                 f"[Desktop Entry]\nType=Application\nName=Resize {index}\nExec=true\n")
@@ -112,11 +147,17 @@ def main(config, shelf):
             return lambda: host_log.exists() and f"--height {height}\n" in host_log.read_text()
 
         run_tui(shelf, host_env,
-                [(b"", requested(15)), (b"zzzz", requested(8)), (b"\x1b", None)],
+                [(b"", requested(15)), (b"Fixture", requested(8)), (b"\x1b", None)],
                 args=["--apps"])
         requests = host_log.read_text()
         assert "--match id:42 --unit cells --height 15" in requests, requests
         assert "--match id:42 --unit cells --height 8" in requests, requests
+
+        host_log.unlink()
+        run_tui(shelf, dict(host_env, QUICKSHELF_WINDOW_MODE="solid"),
+                [(b"", b"FixtureEditor"), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
+                args=["--apps"])
+        assert not host_log.exists(), "Solid mode sent a resize request"
 
         run_tui(config, env, [
             (b"", b"Font"),

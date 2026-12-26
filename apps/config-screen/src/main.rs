@@ -59,6 +59,7 @@ impl Section {
                 (25, "Natural scrolling"),
                 (26, "Battery indicator"),
                 (27, "Notification popup corner"),
+                (28, "Launcher window mode"),
             ],
             Self::Defaults => &[
                 (1, "Terminal"),

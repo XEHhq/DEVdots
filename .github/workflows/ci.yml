@@ -147,6 +147,10 @@ jobs:
     needs: [build-config-screen, build-image-shelf, test-config-screen, test-image-shelf]
     steps:
       - uses: actions/checkout@v4
+      - name: Install desktop entry launcher for PTY tests
+        run: |
+          sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=15
+          sudo apt-get install -y libglib2.0-bin -o Acquire::Retries=2 -o Acquire::http::Timeout=15
       - run: |
           git clone --depth 1 --branch dev https://github.com/xehhq/quickShelf.git quickShell
       - run: cargo build --release --manifest-path apps/config-screen/Cargo.toml

@@ -233,7 +233,15 @@ DEVdots installs the tested Finder build from the public pre-production
 package, with the matching GitHub release as a fallback. No account is
 required.
 
-To let the application launcher fit the number of results, launch it with
-`QUICKSHELF_FLEXIBLE=true devdots app-shelf`. This uses a separate Kitty
-window with a private control socket. Inline and other terminals keep their
-regular window sizes.
+### Application launcher sizing
+
+Open the launcher with **Super+Space**. By default it uses **Flexible** mode
+in Kitty. The window keeps its width and adjusts its height to the number of
+matching applications. Choose **Solid** under **GUI → Launcher window mode** in
+the Configuration Screen for a fixed-size window, or run
+`devdots config set launcher_window_mode solid`. Changes take effect the next
+time the launcher opens.
+
+For a one-time override, use `QUICKSHELF_WINDOW_MODE=flexible devdots app-shelf`
+or set the mode to `solid`. Inline sessions and terminals without a QuickShelf
+resize host keep their regular size.

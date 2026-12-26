@@ -14,21 +14,23 @@ use ratatui::{
 };
 use std::{
     collections::BTreeSet,
-    env, fs, io,
+    env, fs,
+    io::{self, Read, Seek},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::OnceLock,
+    thread::{self, JoinHandle},
 };
 
 struct Entry {
     name: String,
     path: PathBuf,
     icon: Option<String>,
-    thumbnail: OnceLock<Option<Vec<Line<'static>>>>,
+    thumbnail: OnceLock<Option<image::RgbaImage>>,
 }
 
 impl Entry {
-    fn thumbnail(&self, data_roots: &[PathBuf]) -> Option<&[Line<'static>]> {
+    fn thumbnail(&self, data_roots: &[PathBuf]) -> Option<&image::RgbaImage> {
         self.thumbnail
             .get_or_init(|| {
                 let name = self.icon.as_deref()?;
@@ -65,32 +67,9 @@ impl Entry {
                 limits.max_image_height = Some(1024);
                 limits.max_alloc = Some(16 * 1024 * 1024);
                 reader.limits(limits);
-                let pixels = reader.decode().ok()?.thumbnail_exact(12, 12).to_rgba8();
-                let color = |x, y| {
-                    let [r, g, b, a] = pixels.get_pixel(x, y).0;
-                    let blend =
-                        |v| ((u16::from(v) * u16::from(a) + 30 * (255 - u16::from(a))) / 255) as u8;
-                    Color::Rgb(blend(r), blend(g), blend(b))
-                };
-                Some(
-                    (0..12)
-                        .step_by(2)
-                        .map(|y| {
-                            Line::from(
-                                (0..12)
-                                    .map(|x| {
-                                        Span::styled(
-                                            "▀",
-                                            Style::default().fg(color(x, y)).bg(color(x, y + 1)),
-                                        )
-                                    })
-                                    .collect::<Vec<_>>(),
-                            )
-                        })
-                        .collect(),
-                )
+                Some(reader.decode().ok()?.thumbnail_exact(12, 12).to_rgba8())
             })
-            .as_deref()
+            .as_ref()
     }
 }
 
@@ -166,6 +145,7 @@ struct Launcher {
     matches: Vec<usize>,
     selected: usize,
     host: Option<FlexibleWindow>,
+    launching: Option<JoinHandle<io::Result<()>>>,
 }
 
 impl Launcher {
@@ -191,22 +171,27 @@ impl Launcher {
             .saturating_sub(area.height.into())
     }
 
-    fn icon(&self, area: Rect) -> Option<&[Line<'static>]> {
-        if area.width < 38 || area.height < 6 {
+    fn icon(&self, area: Rect) -> Option<(&image::RgbaImage, u16)> {
+        if area.width < 38 || area.height == 0 {
             return None;
         }
         let selected = *self.matches.get(self.selected)?;
-        self.apps[selected].thumbnail(&self.data_roots)
+        let pixels = self.apps[selected].thumbnail(&self.data_roots)?;
+        Some((pixels, area.height.min(6)))
     }
 
     fn list_area(&self, area: Rect) -> Rect {
+        let preview = self.icon(area).map_or(0, |(_, height)| height * 2 + 2);
         Rect {
-            width: area.width - if self.icon(area).is_some() { 14 } else { 0 },
+            width: area.width - preview,
             ..area
         }
     }
 
-    fn launch(&self, state: &mut AppState) {
+    fn launch(&mut self, state: &mut AppState) {
+        if self.launching.is_some() {
+            return;
+        }
         let Some(app) = self
             .matches
             .get(self.selected)
@@ -214,17 +199,70 @@ impl Launcher {
         else {
             return;
         };
-        match Command::new("gio")
-            .arg("launch")
-            .arg(&app.path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-        {
-            Ok(status) if status.success() => state.running = false,
-            Ok(status) => state.set_message(format!("Could not launch {} ({status})", app.name)),
-            Err(error) => state.set_message(error.to_string()),
+        state.set_message(format!("Opening {}…", app.name));
+        let desktop = app.path.clone();
+        self.launching = Some(thread::spawn(move || {
+            let mut command = Command::new("setsid");
+            command
+                .args(["--fork", "--wait", "gio", "launch"])
+                .arg(&desktop);
+            // The window can close as soon as GIO reports that it started the app.
+            // Its process must already be outside Kitty's controlling terminal session.
+            for key in [
+                "KITTY_WINDOW_ID",
+                "KITTY_LISTEN_ON",
+                "QUICKSHELF_RESIZE_SOCKET",
+            ] {
+                command.env_remove(key);
+            }
+            let bin = env::var_os("XDG_BIN_HOME")
+                .map(PathBuf::from)
+                .or_else(|| dirs::home_dir().map(|home| home.join(".local/bin")));
+            if let Some(bin) = bin {
+                let path = env::var_os("PATH").unwrap_or_default();
+                if let Ok(path) =
+                    env::join_paths(std::iter::once(bin).chain(env::split_paths(&path)))
+                {
+                    command.env("PATH", path);
+                }
+            }
+            let mut diagnostics = tempfile::tempfile()?;
+            let status = command
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::from(diagnostics.try_clone()?))
+                .status()?;
+            if status.success() {
+                return Ok(());
+            }
+            // An app might inherit stderr. Read the available diagnostic once
+            // GIO finishes, without waiting for the launched app to close it.
+            diagnostics.rewind()?;
+            let mut bytes = [0; 512];
+            let count = diagnostics.read(&mut bytes)?;
+            let detail: String = String::from_utf8_lossy(&bytes[..count])
+                .trim()
+                .chars()
+                .filter(|ch| !ch.is_control())
+                .take(240)
+                .collect();
+            Err(io::Error::other(if detail.is_empty() {
+                status.to_string()
+            } else {
+                detail
+            }))
+        }));
+    }
+
+    fn launch_result(&mut self, state: &mut AppState) {
+        if !self.launching.as_ref().is_some_and(|job| job.is_finished()) {
+            return;
+        }
+        let job = self.launching.take().expect("finished launch");
+        match job.join() {
+            Ok(Ok(())) => state.running = false,
+            Ok(Err(error)) => state.set_message(format!("Could not launch: {error}")),
+            Err(_) => state.set_message("Application launch stopped."),
         }
     }
 }
@@ -246,13 +284,38 @@ impl Component for Launcher {
         let rows = rows(area);
         self.query.render(frame, rows[0], state);
         let list = self.list_area(rows[1]);
-        if let Some(icon) = self.icon(rows[1]) {
+        if let Some((pixels, height)) = self.icon(rows[1]) {
+            let width = height * 2;
+            let sample = |x, y| {
+                let [r, g, b, a] = pixels
+                    .get_pixel(u32::from(x * 12 / width), u32::from(y * 12 / width))
+                    .0;
+                let blend =
+                    |v| ((u16::from(v) * u16::from(a) + 30 * (255 - u16::from(a))) / 255) as u8;
+                Color::Rgb(blend(r), blend(g), blend(b))
+            };
+            let icon = (0..height)
+                .map(|y| {
+                    Line::from(
+                        (0..width)
+                            .map(|x| {
+                                Span::styled(
+                                    "▀",
+                                    Style::default()
+                                        .fg(sample(x, y * 2))
+                                        .bg(sample(x, y * 2 + 1)),
+                                )
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect::<Vec<_>>();
             frame.render_widget(
-                Paragraph::new(icon.to_vec()),
+                Paragraph::new(icon),
                 Rect {
-                    x: rows[1].right() - 12,
-                    width: 12,
-                    height: 6,
+                    x: rows[1].right() - width,
+                    width,
+                    height,
                     ..rows[1]
                 },
             );
@@ -292,21 +355,11 @@ impl Component for Launcher {
         );
     }
 
-    fn after_render(&mut self, area: Rect, _: &mut AppState) {
+    fn after_render(&mut self, _: Rect, state: &mut AppState) {
+        self.launch_result(state);
         let count = self.matches.len().clamp(1, 24) as u16;
-        let preview = if self
-            .icon(Rect {
-                height: 6,
-                ..rows(area)[1]
-            })
-            .is_some()
-        {
-            6
-        } else {
-            1
-        };
         if let Some(host) = &mut self.host {
-            host.fit_rows(count.max(preview) + 6, 8, 30);
+            host.fit_rows(count + 6, 8, 30);
         }
     }
 
@@ -373,6 +426,7 @@ pub fn run() -> io::Result<()> {
         matches: Vec::new(),
         selected: 0,
         host: FlexibleWindow::from_env(),
+        launching: None,
     };
     launcher.query.focused = true;
     launcher.filter();

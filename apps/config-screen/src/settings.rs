@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub const KEYS: [&str; 28] = [
+pub const KEYS: [&str; 29] = [
     "font",
     "terminal",
     "editor",
@@ -37,6 +37,7 @@ pub const KEYS: [&str; 28] = [
     "natural_scroll",
     "battery_display",
     "notification_corner",
+    "launcher_window_mode",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
     "JetBrainsMono Nerd Font",
@@ -67,10 +68,12 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "0",
     "auto",
     "top-right",
+    "flexible",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
     match KEYS.get(index).copied().unwrap_or_default() {
+        "launcher_window_mode" => &["flexible", "solid"],
         "battery_display" => &["auto", "on", "off"],
         "notification_corner" => &["top-right", "bottom-right", "bottom-left", "top-left"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],

@@ -84,11 +84,10 @@ launch_app() {
             return 1
         }
         if [ "$term" = kitty ]; then
-            if [ "${QUICKSHELF_FLEXIBLE:-false}" = true ] &&
-                [ "${DEVDOTS_SHELF_APPS:-}" = 1 ] && [ -d "${XDG_RUNTIME_DIR:-}" ] &&
-                command -v kitten >/dev/null 2>&1; then
+            if [ "${QUICKSHELF_WINDOW_MODE:-solid}" = flexible ] &&
+                [ "${DEVDOTS_SHELF_APPS:-}" = 1 ] && command -v kitten >/dev/null 2>&1; then
                 local host
-                if host=$(mktemp -d "$XDG_RUNTIME_DIR/qs.XXXXXX"); then
+                if host=$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/qs.XXXXXX"); then
                     export QUICKSHELF_RESIZE_SOCKET="unix:$host/control"
                     (
                         trap 'rm -f -- "$host/control"; rmdir -- "$host" 2>/dev/null || true' EXIT
@@ -118,9 +117,27 @@ app_shelf_path() {
     printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/matugen/shelf-tui.sh"
 }
 
+launcher_window_mode() {
+    local mode="${QUICKSHELF_WINDOW_MODE:-}" config
+    if [ -z "$mode" ] && [ -n "${QUICKSHELF_FLEXIBLE:-}" ]; then
+        if [ "$QUICKSHELF_FLEXIBLE" = true ]; then mode=flexible; else mode=solid; fi
+    fi
+    if [ -z "$mode" ]; then
+        config="${XDG_CONFIG_HOME:-$HOME/.config}/devdots/settings.env"
+        if [ -r "$config" ]; then
+            mode=$(sed -n 's/^DEVDOTS_LAUNCHER_WINDOW_MODE=//p' "$config" | tail -n 1)
+        fi
+    fi
+    case "$mode" in
+        solid) printf '%s\n' solid ;;
+        *) printf '%s\n' flexible ;;
+    esac
+}
+
 cmd_app_shelf() {
     if [ "$#" -eq 1 ] || [ "${2:-}" = --inline ]; then
         export DEVDOTS_SHELF_APPS=1
+        export QUICKSHELF_WINDOW_MODE="$(launcher_window_mode)"
         launch_app "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-image-shelf" quick-shelf "${@:2}"
     else
         launch_app "$(app_shelf_path)" quick-shelf "${@:2}"
