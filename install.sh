@@ -277,7 +277,7 @@ install_scripts() {
     if [[ "$(readlink "$CONFIG_DIR/matugen/theme-selector.sh")" == "$DOTFILES_DIR/scripts/theme-selector.sh" ]]; then
         rm -- "$CONFIG_DIR/matugen/theme-selector.sh"
     fi
-    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py notification-receive.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
+    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py generate-palette.py notification-receive.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 
@@ -465,6 +465,7 @@ generate_initial_theme() {
             local color_template="$CONFIG_DIR/matugen/templates/chromium-theme.json"
             local waybar_config="$CONFIG_DIR/waybar/config.jsonc"
             if [ -r "$color_file" ] && [ ! "$color_template" -nt "$color_file" ] &&
+                [ ! "$DOTFILES_DIR/scripts/generate-palette.py" -nt "$color_file" ] &&
                 [ -r "$waybar_config" ] &&
                 [ ! "$CONFIG_DIR/matugen/templates/waybar-config.jsonc" -nt "$waybar_config" ]; then
                 return
@@ -472,7 +473,7 @@ generate_initial_theme() {
             # Refresh the current image or live wallpaper's cached frame in place.
             if [ -f "$CACHE_DIR/current_wallpaper.png" ]; then
                 mkdir -p "$CACHE_DIR/matugen"
-                if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 matugen image "$CACHE_DIR/current_wallpaper.png" --config "$CONFIG_DIR/matugen/config.toml" -q; then
+                if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 python3 "$DOTFILES_DIR/scripts/generate-palette.py" "$CACHE_DIR/current_wallpaper.png" --config "$CONFIG_DIR/matugen/config.toml" -q; then
                     return
                 fi
             fi
@@ -480,7 +481,7 @@ generate_initial_theme() {
     fi
     mkdir -p "$CACHE_DIR/matugen"
     while IFS= read -r -d '' img; do
-        if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 matugen image "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
+        if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 python3 "$DOTFILES_DIR/scripts/generate-palette.py" "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
             initial_wall="$img"
             break
         fi

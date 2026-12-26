@@ -95,6 +95,8 @@ Add images under `~/Pictures/Wallpapers/`, including subdirectories. Videos in
 On each wallpaper palette reload, DEVdots publishes Matugen’s dark
 primary-container color through `BrowserThemeColor` in the Linux managed policy
 directories for Chromium, Chrome, Brave, Edge, Vivaldi, Thorium, and Opera.
+For monochrome wallpapers, a light gray seed is replaced with charcoal to
+keep the browser accent dark.
 The installer authorizes your account to invoke a root-owned helper that
 accepts only a hex color. It does not grant write access to policy directories.
 
@@ -179,3 +181,6 @@ matugen image ~/Pictures/Wallpapers/image.jpg --config ~/.config/matugen/config.
 # Apply the new theme
 ~/.config/matugen/reload-theme.sh
 ```
+
+Nearly grayscale wallpapers use Matugen's monochrome scheme. This keeps the
+generated accent colors neutral, including the Chromium policy color.

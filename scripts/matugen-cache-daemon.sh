@@ -6,7 +6,7 @@ set -euo pipefail
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 WALL_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
-THEME_CACHE="$CACHE_DIR/matugen/themes"
+THEME_CACHE="$CACHE_DIR/matugen/themes-v2"
 THUMB_DIR="$CACHE_DIR/matugen-thumbs"
 LIVE_DIR="$WALL_DIR/live"
 LOCK_FILE="$THEME_CACHE/daemon.lock"
@@ -164,7 +164,7 @@ generate_palette() (
         fi
     done
 
-    if ! timeout 30 matugen image "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
+    if ! timeout 30 python3 "$CONFIG_DIR/matugen/generate-palette.py" "$img" --config "$CONFIG_DIR/matugen/config.toml" -q 2>/dev/null; then
         for output in "${MATUGEN_OUTPUTS[@]}"; do
             local src="$backup_dir/$output"
             local dst="$CONFIG_DIR/$output"

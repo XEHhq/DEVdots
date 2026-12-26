@@ -92,6 +92,29 @@ def main(config, shelf):
                 [(b"", "▀".encode()), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
                 args=["--apps"])
 
+        for index in range(8):
+            (appdir / f"resize-{index}.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName=Resize {index}\nExec=true\n")
+        host_bin = root / "host-bin"
+        host_bin.mkdir()
+        host_log = root / "window-requests"
+        kitten = host_bin / "kitten"
+        kitten.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$WINDOW_REQUESTS"\n')
+        kitten.chmod(0o755)
+        host_env = dict(env, XDG_DATA_DIRS=str(system_data),
+                        PATH=f"{host_bin}:{env['PATH']}", WINDOW_REQUESTS=str(host_log),
+                        QUICKSHELF_FLEXIBLE="true", QUICKSHELF_RESIZE_SOCKET="unix:/fixture/control",
+                        KITTY_WINDOW_ID="42")
+        run_tui(shelf, host_env,
+                [(b"", b"Resize0"), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
+                args=["--apps"])
+        deadline = time.monotonic() + 2
+        while (not host_log.exists() or "--height 8" not in host_log.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        requests = host_log.read_text()
+        assert "--match id:42 --unit cells --height 15" in requests, requests
+        assert "--match id:42 --unit cells --height 8" in requests, requests
+
         run_tui(config, env, [
             (b"", b"Font"),
             # Browse with the arrows, then edit the highlighted field.

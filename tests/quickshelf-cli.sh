@@ -4,6 +4,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 python3 -B "$repo/tests/browser-colors.py"
 python3 -B "$repo/tests/wallpaper-fit.py"
+python3 -B "$repo/tests/neutral-palette.py"
 python3 -B "$repo/tests/finder-tools.py"
 python3 -B "$repo/tests/battery.py"
 config_bin="$(realpath "${1:?usage: quickshelf-cli.sh CONFIG_BINARY IMAGE_BINARY}")"

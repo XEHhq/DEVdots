@@ -3,11 +3,24 @@
 download_release_asset() {
     local repo="$1" tag="$2" asset="$3" output="$4"
     local url="https://github.com/$repo/releases/download/$tag/$asset"
-    if curl -fsSL --connect-timeout 5 --max-time 15 -o "$output" "$url" 2>/dev/null &&
+    if curl -fsSL --retry 2 --retry-connrefused --retry-max-time 25 --connect-timeout 5 --max-time 15 -o "$output" "$url" 2>/dev/null &&
         [ -s "$output" ]; then
         return 0
     fi
 
+    rm -f -- "$output"
+    local id
+    id=$(curl -fsSL --connect-timeout 5 --max-time 10 \
+        "https://api.github.com/repos/$repo/releases/tags/$tag" 2>/dev/null |
+        python3 -c 'import json, sys; print(next(a["id"] for a in json.load(sys.stdin)["assets"] if a["name"] == sys.argv[1]))' "$asset" 2>/dev/null) || id=
+    if [[ "$id" =~ ^[0-9]+$ ]] &&
+        curl -fsSL --retry 1 --connect-timeout 5 --max-time 20 \
+            -H 'Accept: application/octet-stream' \
+            -o "$output" "https://api.github.com/repos/$repo/releases/assets/$id" 2>/dev/null &&
+        [ -s "$output" ] &&
+        ! head -c 1 "$output" | grep -q '{'; then
+        return 0
+    fi
     rm -f -- "$output"
     if command -v gh >/dev/null 2>&1 &&
         timeout --kill-after=2s 20s gh release download "$tag" -R "$repo" -p "$asset" -O "$output" >/dev/null 2>&1 &&

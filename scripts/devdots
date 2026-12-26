@@ -84,6 +84,21 @@ launch_app() {
             return 1
         }
         if [ "$term" = kitty ]; then
+            if [ "${QUICKSHELF_FLEXIBLE:-false}" = true ] &&
+                [ "${DEVDOTS_SHELF_APPS:-}" = 1 ] && [ -d "${XDG_RUNTIME_DIR:-}" ] &&
+                command -v kitten >/dev/null 2>&1; then
+                local host
+                if host=$(mktemp -d "$XDG_RUNTIME_DIR/qs.XXXXXX"); then
+                    export QUICKSHELF_RESIZE_SOCKET="unix:$host/control"
+                    (
+                        trap 'rm -f -- "$host/control"; rmdir -- "$host" 2>/dev/null || true' EXIT
+                        kitty --class quickshelf-flexible --listen-on "$QUICKSHELF_RESIZE_SOCKET" \
+                            -o allow_remote_control=socket-only -o remember_window_size=no \
+                            -o initial_window_width=76c -o initial_window_height=12c "$app"
+                    )
+                    return
+                fi
+            fi
             exec kitty --class "$window_class" -o remember_window_size=no                 -o initial_window_width=96c -o initial_window_height=30c "$app"
         fi
         exec "$term" -e "$app"

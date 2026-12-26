@@ -46,7 +46,9 @@ import sys
 with open(sys.argv[1], encoding="utf-8") as stream:
     color = json.load(stream).get("BrowserThemeColor", "")
 if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-    print(color)
+    # Monochrome Matugen schemes can emit a light primary container even in dark mode.
+    channels = [int(color[index:index + 2], 16) for index in (1, 3, 5)]
+    print("#303030" if channels[0] == channels[1] == channels[2] and channels[0] > 0x30 else color)
 BROWSER_COLOR
     )
     if [ -n "$color" ]; then

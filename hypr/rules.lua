@@ -166,3 +166,11 @@ for _, vertical in ipairs({ "top", "bottom" }) do
         })
     end
 end
+
+
+hl.window_rule({
+    name = "quickshelf-flexible",
+    match = { class = "^quickshelf-flexible$" },
+    float = true,
+    center = true,
+})

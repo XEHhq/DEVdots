@@ -2,6 +2,7 @@ use quickshelf::{
     components::Input,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
     state::AppState,
+    window::FlexibleWindow,
     App, Component, ComponentId, Event, EventOutcome,
 };
 use ratatui::{
@@ -164,6 +165,7 @@ struct Launcher {
     data_roots: Vec<PathBuf>,
     matches: Vec<usize>,
     selected: usize,
+    host: Option<FlexibleWindow>,
 }
 
 impl Launcher {
@@ -290,6 +292,24 @@ impl Component for Launcher {
         );
     }
 
+    fn after_render(&mut self, area: Rect, _: &mut AppState) {
+        let count = self.matches.len().clamp(1, 24) as u16;
+        let preview = if self
+            .icon(Rect {
+                height: 6,
+                ..rows(area)[1]
+            })
+            .is_some()
+        {
+            6
+        } else {
+            1
+        };
+        if let Some(host) = &mut self.host {
+            host.fit_rows(count.max(preview) + 6, 8, 30);
+        }
+    }
+
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
         match event {
             Event::Key(key) if key.code == KeyEventCode::Esc => state.running = false,
@@ -352,6 +372,7 @@ pub fn run() -> io::Result<()> {
         data_roots,
         matches: Vec::new(),
         selected: 0,
+        host: FlexibleWindow::from_env(),
     };
     launcher.query.focused = true;
     launcher.filter();

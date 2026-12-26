@@ -64,12 +64,15 @@ trap 'rm -rf "$FIXTURE"' EXIT
 bash scripts/wallpaper-select.sh --help | grep -Fq 'devdots wallpaper'
 python3 -B tests/browser-colors.py
 python3 -B tests/wallpaper-fit.py
+python3 -B tests/neutral-palette.py
 python3 -B tests/finder-tools.py
 python3 -B tests/battery.py
 pass "wallpaper and browser colors"
 
 echo "== palette reload timeout =="
-mkdir -p "$FIXTURE/reload-bin" "$FIXTURE/reload-home"
+mkdir -p "$FIXTURE/reload-bin" "$FIXTURE/reload-home/matugen"
+printf '%s\n' '{"BrowserThemeColor":"#d4d4d4"}' > "$FIXTURE/reload-home/matugen/chromium-theme.json"
+printf '#!/bin/sh\nprintf "%%s\\n" "$3"\n' > "$FIXTURE/reload-bin/sudo"
 printf '#!/bin/sh\n[ "$2" = quick-shelf ]\n' > "$FIXTURE/reload-bin/pgrep"
 printf '#!/bin/sh\nexec sleep 20\n' > "$FIXTURE/reload-bin/quick-shelf"
 chmod +x "$FIXTURE/reload-bin/"*
@@ -77,6 +80,7 @@ HOME="$FIXTURE/reload-home" XDG_CONFIG_HOME="$FIXTURE/reload-home" \
     PATH="$FIXTURE/reload-bin:$PATH" timeout 8s bash scripts/reload-theme.sh > "$FIXTURE/reload.out"
 grep -Fq 'Theme reload complete!' "$FIXTURE/reload.out" || fail "palette reload stalled"
 ! grep -Fq 'QuickShelf CSS reloaded' "$FIXTURE/reload.out" || fail "reported timed-out reload as successful"
+grep -Fxq '#303030' "$FIXTURE/reload.out" || fail "Chromium did not receive a dark neutral accent"
 pass "palette reload timeout"
 
 echo "== sandboxed install =="

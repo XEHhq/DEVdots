@@ -232,3 +232,8 @@ opening folders.
 DEVdots installs the tested Finder build from the public pre-production
 package, with the matching GitHub release as a fallback. No account is
 required.
+
+To let the application launcher fit the number of results, launch it with
+`QUICKSHELF_FLEXIBLE=true devdots app-shelf`. This uses a separate Kitty
+window with a private control socket. Inline and other terminals keep their
+regular window sizes.

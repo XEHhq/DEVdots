@@ -4,7 +4,7 @@
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 WALL_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
-THEME_CACHE="$CACHE_DIR/matugen/themes"
+THEME_CACHE="$CACHE_DIR/matugen/themes-v2"
 ROFI_THEME="$CONFIG_DIR/rofi/themes/wallpaper-grid.rasi"
 ROFI_POWER="$CONFIG_DIR/rofi/themes/power.rasi"
 LIVE_DIR="$WALL_DIR/live"
@@ -175,7 +175,7 @@ set_static() (
     if ! apply_cached_theme "$name"; then
         alert "Generating theme..." normal "Calculating color palette..."
         backup_theme
-        if timeout 30 matugen image "$img" --config "$CONFIG_DIR/matugen/config.toml"; then
+        if timeout 30 python3 "$CONFIG_DIR/matugen/generate-palette.py" "$img" --config "$CONFIG_DIR/matugen/config.toml"; then
             cache_current_theme "$name" || true
             clear_backup
         else
@@ -231,7 +231,7 @@ set_live() (
             if ! apply_cached_theme "$name"; then
                 alert "Generating theme..." normal "Calculating color palette..."
                 backup_theme
-                if timeout 30 matugen image "$frame" --config "$CONFIG_DIR/matugen/config.toml"; then
+                if timeout 30 python3 "$CONFIG_DIR/matugen/generate-palette.py" "$frame" --config "$CONFIG_DIR/matugen/config.toml"; then
                     cache_current_theme "$name" || true
                     clear_backup
                 else
