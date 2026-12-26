@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub const KEYS: [&str; 30] = [
+pub const KEYS: [&str; 32] = [
     "font",
     "terminal",
     "editor",
@@ -39,6 +39,8 @@ pub const KEYS: [&str; 30] = [
     "notification_corner",
     "launcher_window_mode",
     "launcher_progress",
+    "launcher_progress_style",
+    "launcher_apps_per_page",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
     "JetBrainsMono Nerd Font",
@@ -71,11 +73,18 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "top-right",
     "flexible",
     "1",
+    "bar",
+    "24",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
     match KEYS.get(index).copied().unwrap_or_default() {
         "launcher_window_mode" => &["flexible", "solid"],
+        "launcher_progress_style" => &["bar", "spinner"],
+        "launcher_apps_per_page" => &[
+            "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
+            "17", "18", "19", "20", "21", "22", "23", "24",
+        ],
         "battery_display" => &["auto", "on", "off"],
         "notification_corner" => &["top-right", "bottom-right", "bottom-left", "top-left"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],

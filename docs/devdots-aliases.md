@@ -248,7 +248,9 @@ resize host keep their regular size.
 
 ### Application launch progress
 
-App Shelf shows an animated **Opening** indicator by default. It closes once
+App Shelf shows an animated **Opening** progress bar by default. It moves
+while the app starts because desktop applications do not report a percentage.
+Under **GUI → Launch progress style**, choose **Bar** or **Spinner**. It closes once
 Hyprland maps the matching app window or activates a matching existing one.
 For launches without a matching window, the wait ends after 10 seconds.
 On desktops without Hyprland window tracking, the indicator ends when the
@@ -257,3 +259,10 @@ desktop launcher accepts the request.
 Turn it off under **GUI → Show launch progress**, or run
 `devdots config set launcher_progress 0`. The change applies the next time
 App Shelf opens.
+
+
+Set **GUI → Apps per launcher page** to any value from 1 to 24, or run
+`devdots config set launcher_apps_per_page 10`. Use **Page Up** and **Page
+Down** to move between pages. Flexible mode sizes the window to the smaller of
+the matching results and the configured page size. Short terminals can show
+fewer items per page.

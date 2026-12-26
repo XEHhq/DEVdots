@@ -61,6 +61,8 @@ impl Section {
                 (27, "Notification popup corner"),
                 (28, "Launcher window mode"),
                 (29, "Show launch progress"),
+                (30, "Launch progress style"),
+                (31, "Apps per launcher page"),
             ],
             Self::Defaults => &[
                 (1, "Terminal"),

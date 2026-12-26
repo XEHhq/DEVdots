@@ -155,6 +155,40 @@ fn rows(area: Rect) -> std::rc::Rc<[Rect]> {
     .split(area)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ProgressStyle {
+    Off,
+    Bar,
+    Spinner,
+}
+
+impl ProgressStyle {
+    fn indicator(self, started: Instant, width: u16) -> String {
+        let tick = (started.elapsed().as_millis() / 85) as usize;
+        match self {
+            Self::Off => String::new(),
+            Self::Spinner => {
+                let frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+                frames[tick % frames.len()].into()
+            }
+            Self::Bar => {
+                let cells = usize::from(width / 4).clamp(5, 14);
+                let travel = cells - 3;
+                let head = travel.abs_diff((tick % (2 * travel)).abs_diff(travel));
+                (0..cells)
+                    .map(|cell| {
+                        if (head..head + 3).contains(&cell) {
+                            '▰'
+                        } else {
+                            '▱'
+                        }
+                    })
+                    .collect()
+            }
+        }
+    }
+}
+
 struct Launcher {
     query: Input,
     apps: Vec<Entry>,
@@ -164,7 +198,8 @@ struct Launcher {
     host: Option<FlexibleWindow>,
     launching: Option<JoinHandle<io::Result<()>>>,
     progress: Option<(String, Instant)>,
-    show_progress: bool,
+    progress_style: ProgressStyle,
+    page_size: u16,
 }
 
 impl Launcher {
@@ -184,10 +219,18 @@ impl Launcher {
         self.selected = 0;
     }
 
-    fn start(&self, area: Rect) -> usize {
-        self.selected
-            .saturating_add(1)
-            .saturating_sub(area.height.into())
+    fn start(&self, list: Rect) -> usize {
+        let page_size = usize::from(list.height.max(1));
+        self.selected / page_size * page_size
+    }
+
+    fn step_page(&mut self, area: Rect, forward: bool) {
+        let page_size = usize::from(self.list_area(rows(area)[1]).height.max(1));
+        self.selected = if forward {
+            (self.selected + page_size).min(self.matches.len().saturating_sub(1))
+        } else {
+            self.selected.saturating_sub(page_size)
+        };
     }
 
     fn icon(&self, area: Rect) -> Option<(&image::RgbaImage, u16)> {
@@ -203,6 +246,7 @@ impl Launcher {
         let preview = self.icon(area).map_or(0, |(_, height)| height * 2 + 2);
         Rect {
             width: area.width - preview,
+            height: area.height.min(self.page_size),
             ..area
         }
     }
@@ -221,7 +265,7 @@ impl Launcher {
         state.clear_message();
         let desktop = app.path.clone();
         let classes = app.window_classes.clone();
-        let show_progress = self.show_progress;
+        let show_progress = self.progress_style != ProgressStyle::Off;
         if show_progress {
             self.progress = Some((app.name.clone(), Instant::now()));
         }
@@ -380,25 +424,30 @@ impl Component for Launcher {
             );
         }
         if let Some((name, start)) = &self.progress {
-            let phases = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-            let phase = (start.elapsed().as_millis() / 85) as usize % phases.len();
+            let indicator = self.progress_style.indicator(*start, rows[2].width);
             frame.render_widget(
-                Paragraph::new(format!("{}  Opening {name}…", phases[phase]))
+                Paragraph::new(format!("{indicator}  Opening {name}…"))
                     .style(Style::default().fg(Color::LightCyan)),
                 rows[2],
             );
         } else {
-            state.render_notice(
-                frame,
-                rows[2],
-                "Type to search · ↑/↓ Select · Enter or click Open · Esc Close",
-            );
+            let page_size = usize::from(list.height.max(1));
+            let pages = self.matches.len().div_ceil(page_size);
+            let hint = if pages > 1 {
+                format!(
+                    "Page {}/{pages} · PgUp/PgDn · Enter Open · Esc Close",
+                    self.start(list) / page_size + 1
+                )
+            } else {
+                "Type to search · ↑/↓ Select · Enter or click Open · Esc Close".into()
+            };
+            state.render_notice(frame, rows[2], &hint);
         }
     }
 
     fn after_render(&mut self, _: Rect, state: &mut AppState) {
         self.launch_result(state);
-        let count = self.matches.len().clamp(1, 24) as u16;
+        let count = self.matches.len().clamp(1, usize::from(self.page_size)) as u16;
         if let Some(host) = &mut self.host {
             host.fit_rows(count + 6, 8, 30);
         }
@@ -413,6 +462,12 @@ impl Component for Launcher {
             }
             Event::Key(key) if key.code == KeyEventCode::Down => {
                 self.selected = (self.selected + 1).min(self.matches.len().saturating_sub(1))
+            }
+            Event::Key(key) if key.code == KeyEventCode::PageUp => {
+                self.step_page(state.dims, false)
+            }
+            Event::Key(key) if key.code == KeyEventCode::PageDown => {
+                self.step_page(state.dims, true)
             }
             Event::Mouse(MouseCodeEvent::WheelUp { .. }) => {
                 self.selected = self.selected.saturating_sub(1)
@@ -446,18 +501,30 @@ impl Component for Launcher {
     }
 }
 
-fn launch_progress_enabled() -> bool {
+fn launcher_settings() -> (ProgressStyle, u16) {
     let config = dirs::config_dir()
-        .and_then(|dir| fs::read_to_string(dir.join("devdots/settings.env")).ok());
-    config
-        .as_deref()
-        .and_then(|text| {
-            text.lines()
-                .rev()
-                .find_map(|line| line.strip_prefix("DEVDOTS_LAUNCHER_PROGRESS="))
-        })
-        .unwrap_or("1")
-        != "0"
+        .and_then(|dir| fs::read_to_string(dir.join("devdots/settings.env")).ok())
+        .unwrap_or_default();
+    let value = |key: &str| {
+        config
+            .lines()
+            .rev()
+            .filter_map(|line| line.split_once('='))
+            .find_map(|(name, value)| (name == key).then_some(value))
+    };
+    let progress_style = match (
+        value("DEVDOTS_LAUNCHER_PROGRESS"),
+        value("DEVDOTS_LAUNCHER_PROGRESS_STYLE"),
+    ) {
+        (Some("0"), _) => ProgressStyle::Off,
+        (_, Some("spinner")) => ProgressStyle::Spinner,
+        _ => ProgressStyle::Bar,
+    };
+    let page_size = value("DEVDOTS_LAUNCHER_APPS_PER_PAGE")
+        .and_then(|value| value.parse::<u16>().ok())
+        .filter(|value| (1..=24).contains(value))
+        .unwrap_or(24);
+    (progress_style, page_size)
 }
 
 pub fn run() -> io::Result<()> {
@@ -474,6 +541,7 @@ pub fn run() -> io::Result<()> {
         desktop_files(&root, &root, &mut seen, &mut apps);
     }
     apps.sort_by_key(|app| app.name.to_lowercase());
+    let (progress_style, page_size) = launcher_settings();
     let mut launcher = Launcher {
         query: Input::new("search").placeholder("Search applications"),
         apps,
@@ -483,7 +551,8 @@ pub fn run() -> io::Result<()> {
         host: FlexibleWindow::from_env(),
         launching: None,
         progress: None,
-        show_progress: launch_progress_enabled(),
+        progress_style,
+        page_size,
     };
     launcher.query.focused = true;
     launcher.filter();

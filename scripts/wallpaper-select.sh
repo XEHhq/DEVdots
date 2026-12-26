@@ -4,7 +4,7 @@
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 WALL_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
-THEME_CACHE="$CACHE_DIR/matugen/themes-v2"
+THEME_CACHE="$CACHE_DIR/matugen/themes-v3"
 ROFI_THEME="$CONFIG_DIR/rofi/themes/wallpaper-grid.rasi"
 ROFI_POWER="$CONFIG_DIR/rofi/themes/power.rasi"
 LIVE_DIR="$WALL_DIR/live"

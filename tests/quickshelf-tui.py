@@ -39,7 +39,10 @@ def run_tui(executable, env, actions, args=()):
             output = bytearray()
             deadline = time.monotonic() + 8
             def ready():
-                return expected() if callable(expected) else expected in terminal_text(output)
+                if callable(expected):
+                    return expected()
+                markers = expected if isinstance(expected, tuple) else (expected,)
+                return all(marker in terminal_text(output) for marker in markers)
 
             while not ready() and time.monotonic() < deadline:
                 if select.select([master], [], [], 0.2)[0]:
@@ -96,7 +99,7 @@ def check_launch_progress(config, shelf, root, env):
 
             run_tui(shelf, watch_env, [
                 (b"", b"FixtureEditor"),
-                (b"\r", b"OpeningFixtureEditor"),
+                (b"\r", ("▰".encode(), b"OpeningFixtureEditor")),
                 (b"", map_after_waiting),
                 (b"", None),
             ], args=["--apps"])
@@ -106,9 +109,10 @@ def check_launch_progress(config, shelf, root, env):
             mapped.clear()
             requests.clear()
             clients.append(ready_client)
+            subprocess.run([config, "set", "launcher_progress_style", "spinner"], env=watch_env, check=True)
             run_tui(shelf, watch_env, [
                 (b"", b"FixtureEditor"),
-                (b"\r", b"OpeningFixtureEditor"),
+                (b"\r", ("⠋".encode(), b"OpeningFixtureEditor")),
                 (b"", map_after_waiting),
                 (b"", None),
             ], args=["--apps"])
@@ -234,6 +238,15 @@ def main(config, shelf):
                 [(b"", b"FixtureEditor"), (b"zzzz", b"Nomatchingapplications"), (b"\x1b", None)],
                 args=["--apps"])
         assert not host_log.exists(), "Solid mode sent a resize request"
+
+        subprocess.run([config, "set", "launcher_apps_per_page", "2"], env=host_env, check=True)
+        run_tui(shelf, host_env, [
+            (b"", (b"Page1/5", b"Resize0")),
+            (b"", requested(8)),
+            (b"\x1b[6~", b"Resize1"),
+            (b"\x1b[5~", b"FixtureEditor"),
+            (b"\x1b", None),
+        ], args=["--apps"])
 
         run_tui(config, env, [
             (b"", b"Font"),

@@ -80,7 +80,7 @@ HOME="$FIXTURE/reload-home" XDG_CONFIG_HOME="$FIXTURE/reload-home" \
     PATH="$FIXTURE/reload-bin:$PATH" timeout 8s bash scripts/reload-theme.sh > "$FIXTURE/reload.out"
 grep -Fq 'Theme reload complete!' "$FIXTURE/reload.out" || fail "palette reload stalled"
 ! grep -Fq 'QuickShelf CSS reloaded' "$FIXTURE/reload.out" || fail "reported timed-out reload as successful"
-grep -Fxq '#303030' "$FIXTURE/reload.out" || fail "Chromium did not receive a dark neutral accent"
+grep -Fxq '#282828' "$FIXTURE/reload.out" || fail "Chromium did not receive a dark neutral accent"
 pass "palette reload timeout"
 
 echo "== sandboxed install =="

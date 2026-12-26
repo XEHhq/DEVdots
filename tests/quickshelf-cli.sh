@@ -42,6 +42,12 @@ mkdir -p "$XDG_RUNTIME_DIR"
 printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/kitten"
 chmod +x "$HOME/.local/bin/kitten"
 unset QUICKSHELF_WINDOW_MODE QUICKSHELF_FLEXIBLE
+[[ "$(devdots config get launcher_progress_style)" == bar ]]
+[[ "$(devdots config get launcher_apps_per_page)" == 24 ]]
+if devdots config set launcher_apps_per_page 0 || devdots config set launcher_progress_style percent; then
+    echo 'Invalid launcher setting accepted' >&2
+    exit 1
+fi
 [[ "$(devdots config get launcher_window_mode)" == flexible ]]
 DISPLAY=:fixture devdots app-shelf
 grep -Fxq -- quickshelf-flexible "$SHELF_TEST_LOG.kitty"
