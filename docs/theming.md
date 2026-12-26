@@ -54,23 +54,18 @@ input_path = "~/.config/matugen/templates/kitty-colors.conf"
 output_path = "~/.config/kitty/colors.conf"
 ```
 
-### 3. Cache Daemon
+### 3. On-demand palette cache
 
-The `matugen-cache-daemon.service` runs at low priority (Nice=19) and:
-
-1. **Watches** `~/Pictures/Wallpapers/` and `~/Pictures/Wallpapers/live/` via `inotifywait`
-2. **Debounces** file changes (waits for stability)
-3. **Pre-generates** color palettes for every wallpaper in the background
-4. **Skips** problematic images with a 24-hour cooldown to avoid repeating failures
-5. **Uses file locking** to prevent concurrent runs
-
-When you select a wallpaper from the picker, the theme applies without waiting for matugen to run.
+Selecting a wallpaper generates its palette in an isolated cache directory.
+Later selections reuse that palette unless the image or templates changed.
+Background wallpaper scans were retired. Login restores the selected image
+and uses the previously published palette.
 
 ### 4. Theme Reload
 
 When a wallpaper is changed, `reload-theme.sh`:
 
-1. Runs matugen to generate new configs from templates
+1. Reloads the generated palette into running apps
 2. Reloads swaync CSS (notifies swaync to re-read style.css)
 3. Reloads Quick Shelf if it is running
 4. Updates Hyprland border colors from `colors.lua`

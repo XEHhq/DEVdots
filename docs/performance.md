@@ -118,7 +118,7 @@ For systems with <2GB RAM or single-core CPUs:
 
 ### Process Management
 
-- **Wallpaper cache daemon** runs at Nice=19 (lowest priority), IO scheduling class=idle
+- **Wallpaper palettes** are generated on selection. The picker reuses valid cached palettes.
 - **All waybar scripts** are shell-based (no heavy interpreters except runcat's Python)
 - **`playerctl metadata --follow`** leak prevention via pkill on media.sh startup
 - **`workspaces.sh`** uses `hyprctl workspaces -j` instead of the heavier `hyprctl clients -j`

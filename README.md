@@ -48,16 +48,15 @@ I keep it tuned for **low-end hardware** without sacrificing usability. The full
 ## Features
 
 - **Full-stack auto-theming:** One wallpaper change propagates to 20+ components via matugen M3 color extraction (waybar, kitty, rofi, swaync, wlogout, cava, Hyprland borders, Qt/KDE, GTK, and browser CSS).
-- **Event-driven cache daemon:** inotify-based background pre-generation keeps wallpaper switching fast.
+- **On-demand palette cache:** Selecting a wallpaper generates its palette once and reuses it on later selections.
 - **Live wallpaper support:** Static images with animated transitions (`awww`) and video wallpapers (`mpvpaper`) use automatic palette extraction.
 - **26 templates:** Every themed component, including launcher, power, wallpaper-grid themes, and eight SVG icons, uses a template.
 - **Rofi-powered menus:** The app launcher, clipboard manager (cliphist), power menu, wallpaper picker, WiFi, Bluetooth, audio, system monitor, and Quick Shelf styling are keyboard-navigable.
 - **Waybar with 16 modules:** Workspace display, CPU animation, media, Quick Shelf, recording indicator, brightness, power profiles, notifications, and system TUIs.
 - **Screen recording:** wf-recorder supports full-screen and region recording with audio and organized output directories.
 - **Screenshots with clipboard:** Fullscreen and selection screenshots both save and copy to the clipboard.
-- **Fish shell and Fastfetch:** Kitty shows a square pixel-art DEVdots logo. Other terminals use the text logo.
+- **Fish shell and Fastfetch:** Kitty shows a square pixel-art DEVdots logo in the wallpaper accent. Other terminals use the same accent on the text logo.
 - **Safe theme switching:** Every matugen run creates a backup and restores the previous theme if generation fails.
-- **Wallpaper cache daemon:** inotify watches wallpaper directories and pre-generates palettes.
 - **Config TUI:** `devdots config` opens Quick Shelf (mouse + keyboard) in config mode to edit wallpaper fill/fit, animations/speed, UI opacity, and more. Settings follow dynamic theming and ship as a prebuilt binary from GitHub Releases (never built on your device).
 - **Arch-only installer:** Automated setup for Arch Linux and Arch-based systems. Other distributions are not supported by the automated installer.
 
@@ -198,7 +197,6 @@ When updated, any running instance is automatically refreshed with a desktop not
 - **Arch Linux** (or an Arch-based distribution; other distros are not supported by the automated installer)
 - **Hyprland** (Wayland compositor)
 - **matugen:** Material 3 color palette generator
-- **inotify-tools:** Required by the cache daemon
 - **Nerd Font:** Provides icons, JetBrainsMono is recommended
 - **GTK 3** and **gdk-pixbuf**: for image metadata and clipboard integration
 

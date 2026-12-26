@@ -43,7 +43,7 @@ Auto-detects whether `paru` or `yay` is installed on your system.
 
 | Command | Alias | Full Command | Description |
 | :--- | :--- | :--- | :--- |
-| `dev sys` | `dev-info` | `fastfetch` | Display system summary & specs |
+| `dev sys` | `dev-info` | `devdots fastfetch` | Display system details and the wallpaper-colored banner |
 | `dev top` | `dev-top` | `btop` | Launch interactive resource monitor |
 | `dev log` | `dev-log` | `journalctl -xe` | View recent system logs with explanation |
 | `dev services` | `dev-services` | `systemctl list-units --type=service` | List active systemd services |
@@ -58,7 +58,6 @@ Auto-detects whether `paru` or `yay` is installed on your system.
 | :--- | :--- |
 | `dev palette regen` | Regenerate Material You (M3) color scheme from the active wallpaper |
 | `dev palette reload` | Reload UI components (Waybar, Hyprland borders, SwayNC, Kitty) |
-| `dev palette precache` | Pre-generate and cache color schemes for all wallpapers in background |
 | `dev cache clear` | Clear matugen generated color palettes, wallpaper thumbnails, and cache |
 | `dev cache status` | View disk usage and entry count of theme caches and thumbnails |
 
@@ -127,7 +126,7 @@ Standalone aliases in both shells: `devdots-setup`, `devdots-update`, `devdots-d
 [ -f ~/.config/devdots/devdots.bash ] && . ~/.config/devdots/devdots.bash
 ```
 
-The Bash helper accepts the same subcommands as the fish one (`dev u`, `dev s`, `dev i`, `dev r`, `dev q`, `dev l`, `dev c`, `dev orphans`, `dev aur`, `dev au`, `dev as`, `dev ai`, `dev sys`, `dev top`, `dev log`, `dev services`, `dev setup`, `dev update-dots`, `dev doctor`, `dev cache clear`, `dev palette regen|reload|precache`).
+The Bash helper accepts the same subcommands as the fish one (`dev u`, `dev s`, `dev i`, `dev r`, `dev q`, `dev l`, `dev c`, `dev orphans`, `dev aur`, `dev au`, `dev as`, `dev ai`, `dev sys`, `dev top`, `dev log`, `dev services`, `dev setup`, `dev update-dots`, `dev doctor`, `dev cache clear`, `dev palette regen|reload`).
 
 ## During Arch install
 
@@ -261,8 +260,8 @@ Turn it off under **GUI → Show launch progress**, or run
 App Shelf opens.
 
 
-Set **GUI → Apps per launcher page** to any value from 1 to 24, or run
+In **GUI → Apps per launcher page**, press **Enter**, type a number from 1 to 24, then press **Ctrl+S**. You can also use Left and Right to adjust it, or run
 `devdots config set launcher_apps_per_page 10`. Use **Page Up** and **Page
 Down** to move between pages. Flexible mode sizes the window to the smaller of
 the matching results and the configured page size. Short terminals can show
-fewer items per page.
+fewer items per page. An open launcher picks up the saved page limit automatically.

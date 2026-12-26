@@ -65,9 +65,20 @@ bash scripts/wallpaper-select.sh --help | grep -Fq 'devdots wallpaper'
 python3 -B tests/browser-colors.py
 python3 -B tests/wallpaper-fit.py
 python3 -B tests/neutral-palette.py
+python3 -B tests/palette-cache.py
 python3 -B tests/finder-tools.py
 python3 -B tests/battery.py
 pass "wallpaper and browser colors"
+
+echo "== Fastfetch accent =="
+mkdir -p "$FIXTURE/fetch-bin" "$FIXTURE/fetch-config/fastfetch" "$FIXTURE/fetch-config/matugen"
+touch "$FIXTURE/fetch-config/fastfetch/config.jsonc"
+printf '%s\n' 'export MATUGEN_PRIMARY="112233"' > "$FIXTURE/fetch-config/matugen/env"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' > "$FIXTURE/fetch-bin/fastfetch"
+chmod +x "$FIXTURE/fetch-bin/fastfetch"
+XDG_CONFIG_HOME="$FIXTURE/fetch-config" PATH="$FIXTURE/fetch-bin:$PATH" bash scripts/fastfetch-themed.sh > "$FIXTURE/fastfetch.out"
+grep -Fxq -- '38;2;17;34;51' "$FIXTURE/fastfetch.out" || fail "Fastfetch did not pick up the wallpaper accent"
+pass "Fastfetch accent"
 
 echo "== palette reload timeout =="
 mkdir -p "$FIXTURE/reload-bin" "$FIXTURE/reload-home/matugen"
@@ -94,6 +105,13 @@ for stub in sudo systemctl; do
     printf '#!/bin/bash\nexit 0\n' > "$FIXTURE/bin/$stub"
     chmod +x "$FIXTURE/bin/$stub"
 done
+export TEST_SYSTEMCTL_LOG="$FIXTURE/systemctl.log"
+cat > "$FIXTURE/bin/systemctl" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$TEST_SYSTEMCTL_LOG"
+exit 0
+EOF
+chmod +x "$FIXTURE/bin/systemctl"
 cat > "$FIXTURE/bin/fc-list" <<'EOF'
 #!/bin/bash
 echo 'JetBrainsMono Nerd Font 10:style=Regular'
@@ -155,6 +173,8 @@ export PATH="$FIXTURE/bin:$PATH"
     tail -30 "$FIXTURE/install.log" >&2
     fail "install.sh exited nonzero"
 }
+grep -Fxq -- '--user disable --now matugen-cache-daemon.service' "$TEST_SYSTEMCTL_LOG" ||
+    fail "legacy palette daemon was not retired"
 [ -L "$HOME/.config/hypr/keybinds.lua" ] || fail "hypr config not linked"
 [ "$(readlink "$XDG_CONFIG_HOME/fastfetch/devdots.txt")" = "$SANDBOX_REPO/fastfetch/devdots.txt" ] || fail "Fastfetch logo link is wrong"
 [ -r "$XDG_CONFIG_HOME/fastfetch/devdots.txt" ] || fail "Fastfetch logo is missing"

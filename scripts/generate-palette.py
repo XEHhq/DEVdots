@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,12 +58,24 @@ def is_neutral(path):
         return False
 
 
-def write_neutral_browser_color(config):
+def templates(config):
     with Path(config).open("rb") as stream:
-        entry = tomllib.load(stream).get("templates", {}).get("chromium_theme")
+        return tomllib.load(stream).get("templates", {})
+
+
+def output_path(entry):
+    return Path(os.path.expandvars(entry["output_path"])).expanduser().absolute()
+
+
+def staged_path(path, stage):
+    return stage / path.relative_to(path.anchor) if stage else path
+
+
+def write_neutral_browser_color(config, stage=None):
+    entry = templates(config).get("chromium_theme")
     if not entry:
         return
-    destination = Path(os.path.expandvars(entry["output_path"])).expanduser()
+    destination = staged_path(output_path(entry), stage)
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", dir=destination.parent, delete=False) as stream:
@@ -76,18 +89,78 @@ def write_neutral_browser_color(config):
             temporary.unlink(missing_ok=True)
 
 
-if __name__ == "__main__":
-    image, *options = sys.argv[1:]
-    if is_neutral(image):
-        completed = subprocess.run(
-            ["matugen", "color", "hex", "#777777", "--type", "scheme-monochrome", *options],
-            check=False,
-        )
-        if completed.returncode == 0 and "--config" in options:
-            write_neutral_browser_color(options[options.index("--config") + 1])
-        sys.exit(completed.returncode)
+def cached_outputs(stage, config):
+    destinations = [output_path(entry) for entry in templates(config).values()]
+    files = [(staged_path(path, stage), path) for path in destinations]
+    if not files or not all(source.is_file() for source, _ in files):
+        raise ValueError("Incomplete wallpaper palette")
+    return files
 
-    source = ["image", image]
-    if not sys.stdin.isatty():
-        source.extend(["--source-color-index", "0"])
-    os.execvp("matugen", ["matugen", *source, *options])
+
+def apply_cache(directory, config):
+    files = cached_outputs(directory / "palette", config)
+    for source, destination in files:
+        if destination.is_file() and source.read_bytes() == destination.read_bytes():
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+        try:
+            shutil.copyfile(source, temporary)
+            temporary.chmod(0o644)
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def generate(image, options, config=None, stage=None):
+    neutral = is_neutral(image)
+    if neutral:
+        source = ["color", "hex", "#777777", "--type", "scheme-monochrome"]
+    else:
+        source = ["image", image]
+        if stage or not sys.stdin.isatty():
+            source.extend(["--source-color-index", "0"])
+    if stage:
+        for entry in templates(config).values():
+            staged_path(output_path(entry), stage).parent.mkdir(parents=True, exist_ok=True)
+        options = [*options, "--prefix", str(stage)]
+    result = subprocess.run(["matugen", *source, *options], check=False)
+    if result.returncode == 0 and neutral and config:
+        write_neutral_browser_color(config, stage)
+    return result.returncode
+
+
+def main(args):
+    if args[0] == "--apply-cache":
+        directory, config = args[1:]
+        apply_cache(Path(directory), config)
+        return 0
+    image, *options = args
+    config = options[options.index("--config") + 1] if "--config" in options else None
+    if "--cache-to" not in options:
+        return generate(image, options, config)
+    index = options.index("--cache-to")
+    directory = Path(options[index + 1]).absolute()
+    del options[index:index + 2]
+    marker = directory / ".done"
+    marker.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory) as staging:
+        stage = Path(staging) / "palette"
+        result = generate(image, options, config, stage)
+        if result:
+            return result
+        cached_outputs(stage, config)
+        published = directory / "palette"
+        if published.is_dir():
+            shutil.rmtree(published)
+        stage.replace(published)
+        marker.touch()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

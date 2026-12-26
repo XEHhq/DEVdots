@@ -42,7 +42,6 @@ dev() {
         echo "  cache clear      Clear all matugen/theme caches & thumbs"
         echo "  palette regen      Regenerate colors from current wallpaper"
         echo "  palette reload     Reload UI components (waybar, hypr, etc.)"
-        echo "  palette precache   Pre-generate color schemes for all wallpapers"
         echo ""
         echo "Setup & Update:"
         echo "  setup            Install DEVdots (devdots setup)"
@@ -92,7 +91,7 @@ dev() {
             elif command -v yay > /dev/null; then yay -S "$@"
             else sudo pacman -S "$@"; fi
             ;;
-        sys|info) fastfetch "$@" ;;
+        sys|info) devdots fastfetch "$@" ;;
         top) btop "$@" ;;
         log) journalctl -xe "$@" ;;
         services) systemctl list-units --type=service "$@" ;;
@@ -112,17 +111,9 @@ dev() {
             ;;
         palette)
             case "${1:-}" in
-                regen)
-                    if [ -f ~/.cache/current_wallpaper.png ]; then
-                        matugen image ~/.cache/current_wallpaper.png --config ~/.config/matugen/config.toml && ~/.config/matugen/reload-theme.sh
-                        echo "Regenerated colors from current wallpaper."
-                    else
-                        echo "No current wallpaper found at ~/.cache/current_wallpaper.png"
-                    fi
-                    ;;
+                regen) devdots wallpaper --refresh-colors ;;
                 reload) ~/.config/matugen/reload-theme.sh ;;
-                precache) ~/.config/matugen/cache-wallpapers.sh ;;
-                *) echo "Usage: dev palette [regen | reload | precache]" ;;
+                *) echo "Usage: dev palette [regen | reload]" ;;
             esac
             ;;
         *)

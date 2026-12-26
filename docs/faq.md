@@ -6,7 +6,7 @@
 
 - **Low-end first** - Every component is optimized for minimal CPU and RAM usage
 - **Full-stack auto-theming** - 28 templates propagate wallpaper colors to every component
-- **Event-driven cache daemon** - Wallpaper cache pre-generates in background so switching is instant
+- **On-demand palette cache** builds palettes on selection and reuses them on subsequent selections.
 - **Safe by design** - Every theme generation backs up files and restores on failure
 - **No bloat** - Every script and dependency earns its place
 
@@ -58,7 +58,7 @@ Some images give poor color extraction. Try:
 - Convert to PNG
 - Manually adjust generated configs
 
-The cache daemon has a 24-hour cooldown for problematic images.
+The picker retries palette generation when you select the image again.
 
 ### Theme generation fails or takes too long
 
@@ -209,33 +209,11 @@ cat ~/.config/waybar/config.jsonc | grep interval
 # Current: 3s - increase to 5s or 10s
 ```
 
-## Cache Daemon
+## Wallpaper palette generation
 
-### Daemon status check
-
-```bash
-systemctl --user status matugen-cache-daemon.service
-journalctl --user -u matugen-cache-daemon.service -f
-```
-
-### Daemon uses high CPU
-
-The daemon runs at Nice=19 (lowest priority). If it uses CPU:
-- It's actively processing wallpapers (normal during initial cache)
-- After initial cache, it sleeps waiting for inotify events
-- Check logs: `journalctl --user -u matugen-cache-daemon.service`
-
-### Wallpaper palette generation fails
-
-Logs show failures:
-```bash
-journalctl --user -u matugen-cache-daemon.service | grep -i "fail\|error"
-```
-
-Common causes:
-- Image format not supported by matugen
-- Image file is corrupted
-- 24-hour cooldown active from previous failure
+If a wallpaper fails to apply, check the picker output or
+`${XDG_CACHE_HOME:-$HOME/.cache}/matugen/wallpaper-select.log`.
+`dev palette regen` rebuilds the active wallpaper's palette.
 
 ## General Troubleshooting
 

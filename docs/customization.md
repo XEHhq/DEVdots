@@ -113,15 +113,8 @@ target = "~/.config/myapp/config"
 
 Edit `~/.config/matugen/reload-theme.sh` to restart your app or reload its config.
 
-### 4. Add to Cache Daemon
-
-Add the target path to `MATUGEN_OUTPUTS` in `matugen-cache-daemon.sh` so it's backed up and restored properly.
-
-### 5. Regenerate
-
-```bash
-matugen image ~/.cache/current_wallpaper.png --config ~/.config/matugen/config.toml
-```
+The on-demand palette cache discovers output files directly from Matugen's
+template configuration.
 
 ## Available Template Variables
 
@@ -165,13 +158,8 @@ Standard modifier syntax:
 
 ## Custom Wallpaper Directories
 
-By default, DEVdots watches:
-- `~/Pictures/Wallpapers/` (static images)
-- `~/Pictures/Wallpapers/live/` (video files)
-
-To add directories:
-1. Edit `~/.config/matugen/matugen-cache-daemon.sh`
-2. Update the `WATCH_DIRS` array with new paths
+The picker starts in `~/Pictures/Wallpapers/` with live wallpapers in its
+`live/` subdirectory. Set `WALLPAPER_DIR` to use a different collection.
 
 ## Adding System TUI Tools
 
@@ -192,13 +180,6 @@ To add a new tool that opens in a floating terminal:
 ### To remove a waybar module
 
 Remove it from the appropriate `modules-*` array in `waybar/config.jsonc`.
-
-### To disable the cache daemon
-
-```bash
-systemctl --user stop matugen-cache-daemon.service
-systemctl --user disable matugen-cache-daemon.service
-```
 
 ### To switch terminal emulator
 

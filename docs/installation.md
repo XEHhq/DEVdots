@@ -44,7 +44,7 @@ git clone https://gitlab.com/bitzzdev/devdots.git ~/.config/devdots
 ~/.config/devdots/install.sh
 ```
 
-Running inside `arch-chroot` works for the file linking and wallpaper setup. Package installation needs pacman's transaction database from the installed system, and user services (the matugen cache daemon) only start after the first real boot. Running on first boot is the recommended path.
+Running inside `arch-chroot` works for the file linking and wallpaper setup. Package installation needs pacman's transaction database from the installed system, and user services only start after the first real boot. Running on first boot is the recommended path.
 
 **2. archinstall custom script (advanced)**
 
@@ -59,7 +59,7 @@ archinstall lets you run code against the target system after the base install. 
 sudo pacman -S hyprland waybar swaync rofi kitty cava \
   awww hyprpicker wl-clipboard playerctl pavucontrol \
   polkit-kde-agent grim slurp cliphist hyprlock ffmpeg wf-recorder \
-  btop pulsemixer inotify-tools fastfetch fish \
+  btop pulsemixer fastfetch fish \
   power-profiles-daemon brightnessctl bluez bluez-utils libnotify \
   networkmanager wireplumber pipewire-pulse curl jq nautilus wofi \
   papirus-icon-theme rust qt5ct qt6ct breeze python
@@ -129,7 +129,7 @@ ln -sf "$DOTFILES_DIR/matugen/config.toml" "$CONFIG_DIR/matugen/config.toml"
 for t in "$DOTFILES_DIR/matugen/templates"/*; do
   ln -sf "$t" "$CONFIG_DIR/matugen/templates/"
 done
-for s in reload-theme.sh wallpaper-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh; do
+for s in reload-theme.sh wallpaper-select.sh generate-palette.py palette-cache.sh record-fullscreen.sh record-region.sh recording-indicator.sh; do
   ln -sf "$DOTFILES_DIR/scripts/$s" "$CONFIG_DIR/matugen/$s"
 done
 
@@ -165,10 +165,7 @@ ln -sf "$DOTFILES_DIR/fastfetch/devdots.txt" "$CONFIG_DIR/fastfetch/devdots.txt"
 
 ```bash
 mkdir -p "$CONFIG_DIR/systemd/user"
-cp "$DOTFILES_DIR/systemd/user/matugen-cache-daemon.service" \
-   "$CONFIG_DIR/systemd/user/matugen-cache-daemon.service"
-systemctl --user daemon-reload
-systemctl --user enable --now matugen-cache-daemon.service
+systemctl --user disable --now matugen-cache-daemon.service 2>/dev/null || true
 ```
 
 ### 4. Generate Initial Theme
@@ -194,7 +191,6 @@ Log out and back in for the change to take effect.
 - [ ] `Print` saves a screenshot
 - [ ] Changing the wallpaper or theme updates all colors
 - [ ] Notifications appear and the control center opens with `SUPER + N`
-- [ ] The wallpaper cache daemon is running: `systemctl --user status matugen-cache-daemon.service`
 - [ ] All apps default to dark theme (GTK, Qt, kitty, etc.)
 - [ ] `devdots doctor` reports all checks passed
 

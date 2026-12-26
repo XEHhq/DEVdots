@@ -72,7 +72,7 @@ install_deps() {
                 hyprpicker wl-clipboard playerctl pavucontrol
                 polkit-kde-agent grim slurp cliphist hyprlock ffmpeg
                 btop pulsemixer wf-recorder python
-                power-profiles-daemon breeze inotify-tools fish fastfetch
+                power-profiles-daemon breeze fish fastfetch
                 brightnessctl bluez bluez-utils libnotify networkmanager
                 wireplumber pipewire-pulse curl jq
                 nautilus wofi papirus-icon-theme tesseract
@@ -277,7 +277,7 @@ install_scripts() {
     if [[ "$(readlink "$CONFIG_DIR/matugen/theme-selector.sh")" == "$DOTFILES_DIR/scripts/theme-selector.sh" ]]; then
         rm -- "$CONFIG_DIR/matugen/theme-selector.sh"
     fi
-    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py generate-palette.py notification-receive.sh ocr-select.sh cache-wallpapers.sh matugen-cache-daemon.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
+    for s in reload-theme.sh wallpaper-select.sh apply-wallpaper.py generate-palette.py palette-cache.sh notification-receive.sh ocr-select.sh record-fullscreen.sh record-region.sh recording-indicator.sh wifi-fix.sh font-switch.sh shelf-tui.sh; do
         ln -sf "$DOTFILES_DIR/scripts/$s" "$scripts_dir/$s"
     done
 
@@ -464,19 +464,25 @@ generate_initial_theme() {
             local color_file="$CONFIG_DIR/matugen/chromium-theme.json"
             local color_template="$CONFIG_DIR/matugen/templates/chromium-theme.json"
             local waybar_config="$CONFIG_DIR/waybar/config.jsonc"
-            if [ -r "$color_file" ] && [ ! "$color_template" -nt "$color_file" ] &&
+            if ! $RETIRED_PALETTE_DAEMON && [ -r "$color_file" ] && [ ! "$color_template" -nt "$color_file" ] &&
                 [ ! "$DOTFILES_DIR/scripts/generate-palette.py" -nt "$color_file" ] &&
                 [ -r "$waybar_config" ] &&
                 [ ! "$CONFIG_DIR/matugen/templates/waybar-config.jsonc" -nt "$waybar_config" ]; then
                 return
             fi
-            # Refresh the current image or live wallpaper's cached frame in place.
-            if [ -f "$CACHE_DIR/current_wallpaper.png" ]; then
+            # Static wallpaper paths can be restored even if their preview link is missing.
+            local source="$img"
+            case "${img,,}" in
+                *.mp4|*.webm|*.mkv|*.mov|*.avi|*.m4v) source="$CACHE_DIR/current_wallpaper.png" ;;
+            esac
+            if [ -f "$source" ]; then
                 mkdir -p "$CACHE_DIR/matugen"
-                if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 python3 "$DOTFILES_DIR/scripts/generate-palette.py" "$CACHE_DIR/current_wallpaper.png" --config "$CONFIG_DIR/matugen/config.toml" -q; then
+                if flock "$CACHE_DIR/matugen/palette.lock" timeout 20 python3 "$DOTFILES_DIR/scripts/generate-palette.py" "$source" --config "$CONFIG_DIR/matugen/config.toml" -q; then
                     return
                 fi
             fi
+            warn "Could not refresh the saved wallpaper palette"
+            return
         fi
     fi
     mkdir -p "$CACHE_DIR/matugen"
@@ -519,12 +525,6 @@ generate_initial_theme() {
 install_systemd_services() {
     log "Installing systemd services..."
     mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-    cp "$DOTFILES_DIR/systemd/user/matugen-cache-daemon.service" \
-       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/matugen-cache-daemon.service"
-    systemctl --user daemon-reload 2>/dev/null || true
-    systemctl --user enable --now matugen-cache-daemon.service 2>/dev/null || true
-    ok "matugen-cache-daemon service started"
-
     if command -v bluetoothctl &>/dev/null; then
         sudo rfkill unblock bluetooth 2>/dev/null || true
         sudo systemctl daemon-reload 2>/dev/null || true
@@ -713,6 +713,13 @@ else
     install_deps
 fi
 
+# Stop the legacy writer before regenerating the saved palette.
+RETIRED_PALETTE_DAEMON=false
+if systemctl --user is-active --quiet matugen-cache-daemon.service ||
+   systemctl --user is-enabled --quiet matugen-cache-daemon.service; then
+    RETIRED_PALETTE_DAEMON=true
+fi
+systemctl --user disable --now matugen-cache-daemon.service 2>/dev/null || true
 cleanup_wallust
 setup_wallpapers
 setup_cache

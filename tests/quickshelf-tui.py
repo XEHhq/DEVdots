@@ -239,12 +239,32 @@ def main(config, shelf):
                 args=["--apps"])
         assert not host_log.exists(), "Solid mode sent a resize request"
 
-        subprocess.run([config, "set", "launcher_apps_per_page", "2"], env=host_env, check=True)
+        # Edit the number directly in the config screen, then open the real launcher.
+        run_tui(config, host_env, [
+            (b"", b"Font"),
+            (b"\x1b[A", b"Appsperlauncherpage"),
+            (b"\r2\x13", b"Configurationsaved"),
+            (b"\x1b", b"Close"),
+            (b"\x1b", None),
+        ])
+        assert subprocess.check_output([config, "get", "launcher_apps_per_page"], env=host_env) == b"2\n"
         run_tui(shelf, host_env, [
             (b"", (b"Page1/5", b"Resize0")),
             (b"", requested(8)),
             (b"\x1b[6~", b"Resize1"),
             (b"\x1b[5~", b"FixtureEditor"),
+            (b"\x1b", None),
+        ], args=["--apps"])
+
+        host_log.unlink()
+        def save_limit():
+            subprocess.run([config, "set", "launcher_apps_per_page", "3"], env=host_env, check=True)
+            return True
+
+        run_tui(shelf, host_env, [
+            (b"", requested(8)),
+            (b"", save_limit),
+            (b"", requested(9)),
             (b"\x1b", None),
         ], args=["--apps"])
 

@@ -67,35 +67,14 @@ Rofi-based wallpaper picker with grid thumbnails.
 **Features:**
 - Grid display of all wallpapers with ImageMagick thumbnails
 - Separate sections for static wallpapers and live wallpapers
-- Cached theme switching - uses pre-generated palettes when available
-- Backup/restore safety on all theme generations
+- Reuses palettes generated on earlier selections
+- Renders into temporary files before publishing the selected palette
 - Restarts waybar after theme change
 
-### `cache-wallpapers.sh`
+### `palette-cache.sh`
 
-One-shot pre-cache all wallpapers.
-
-```bash
-~/.config/matugen/cache-wallpapers.sh
-```
-
-Generates matugen palettes and ImageMagick thumbnails for every wallpaper in the directories.
-
-### `matugen-cache-daemon.sh`
-
-Event-driven background cache daemon.
-
-```bash
-~/.config/matugen/matugen-cache-daemon.sh
-```
-
-**Features:**
-- Watches wallpaper directories with `inotifywait`
-- Debounces rapid file changes
-- Pre-generates palettes in background
-- 24-hour failure cooldown for problematic images
-- File locking for single-instance safety
-- Runs at idle priority (Nice=19)
+Shared helper for generating a palette on selection and reusing it later.
+Only the selected palette is published to the live configuration.
 
 ### `record-fullscreen.sh`
 

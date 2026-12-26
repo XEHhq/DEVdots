@@ -27,6 +27,7 @@ Commands:
   shelf [COMMAND]       Open Image Shelf or run a headless command.
                         See: devdots shelf --help. Use --inline for the current terminal.
   finder [--inline]     Open XEHfinder.
+  fastfetch [ARGS]      Show system information with the wallpaper palette.
   notifications [--inline] Open the QuickShelf notification drawer.
   app-shelf [COMMAND]   Open App Shelf or run a headless command.
                         See: devdots app-shelf --help
@@ -221,6 +222,7 @@ case "${1:-}" in
     doctor)       cmd_doctor ;;
     version)      cmd_version ;;
     wallpaper)    shift; exec "$REPO_DIR/scripts/wallpaper-select.sh" "$@" ;;
+    fastfetch)    shift; exec "$REPO_DIR/scripts/fastfetch-themed.sh" "$@" ;;
     finder)
         finder="${XDG_BIN_HOME:-$HOME/.local/bin}/xehfinder"
         if [ -x "$finder" ] && [ "$#" -eq 1 ] && [ -n "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]; then

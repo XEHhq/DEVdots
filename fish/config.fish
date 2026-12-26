@@ -1,14 +1,12 @@
 if status is-interactive
     set -g fish_greeting
     if type -q fastfetch
-        set -l fastfetch_config "$__fish_config_dir/../fastfetch/config.jsonc"
-        set -l fastfetch_logo (path resolve "$__fish_config_dir/../fastfetch/devdots.png")
-        if test -r "$fastfetch_config"
-            if set -q KITTY_WINDOW_ID[1]; and not set -q TMUX[1]; and test -t 1; and test -r "$fastfetch_logo"
-                fastfetch --config "$fastfetch_config" --pipe false --logo "$fastfetch_logo" --logo-type kitty-direct --logo-width 20
-            else
-                fastfetch --config "$fastfetch_config"
-            end
+        set -l devdots_bin "$HOME/.local/bin/devdots"
+        if set -q XDG_BIN_HOME[1]
+            set devdots_bin "$XDG_BIN_HOME/devdots"
+        end
+        if test -x "$devdots_bin"
+            "$devdots_bin" fastfetch
         else
             fastfetch
         end
@@ -71,7 +69,6 @@ if test -f /etc/arch-release
             echo "  cache clear      Clear all matugen/theme caches & thumbs"
             echo "  palette regen      Regenerate colors from current wallpaper"
             echo "  palette reload     Reload UI components (waybar, hypr, etc.)"
-            echo "  palette precache   Pre-generate color schemes for all wallpapers"
             echo ""
             echo "Font & UI Management:"
             echo "  font switch      Switch font (dev font switch [paper|jetbrains])"
@@ -209,29 +206,15 @@ if test -f /etc/arch-release
                 set -l subcmd $argv[2]
                 switch "$subcmd"
                     case regen
-                        if test -f "$HOME/.cache/current_wallpaper.png"
-                            matugen image "$HOME/.cache/current_wallpaper.png" --config "$HOME/.config/matugen/config.toml"
-                            if test -f "$HOME/.config/matugen/reload-theme.sh"
-                                "$HOME/.config/matugen/reload-theme.sh"
-                            end
-                            echo "Regenerated colors from current wallpaper."
-                        else
-                            echo "No current wallpaper found at ~/.cache/current_wallpaper.png"
-                        end
+                        devdots wallpaper --refresh-colors
                     case reload
                         if test -f "$HOME/.config/matugen/reload-theme.sh"
                             "$HOME/.config/matugen/reload-theme.sh"
                         else
                             echo "Reload script not found at ~/.config/matugen/reload-theme.sh"
                         end
-                    case precache
-                        if test -f "$HOME/.config/matugen/cache-wallpapers.sh"
-                            "$HOME/.config/matugen/cache-wallpapers.sh"
-                        else
-                            echo "Cache script not found at ~/.config/matugen/cache-wallpapers.sh"
-                        end
                     case '*'
-                        echo "Usage: dev palette [regen | reload | precache]"
+                        echo "Usage: dev palette [regen | reload]"
                 end
             case u update
                 sudo pacman -Syu $args
@@ -293,7 +276,7 @@ if test -f /etc/arch-release
             case doctor
                 devdots doctor $args
             case sys
-                fastfetch $args
+                devdots fastfetch $args
             case top
                 btop $args
             case log

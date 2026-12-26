@@ -21,7 +21,7 @@ use std::{
     process::{Command, Stdio},
     sync::OnceLock,
     thread::{self, JoinHandle},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 struct Entry {
@@ -200,6 +200,7 @@ struct Launcher {
     progress: Option<(String, Instant)>,
     progress_style: ProgressStyle,
     page_size: u16,
+    check_settings_at: Instant,
 }
 
 impl Launcher {
@@ -447,6 +448,11 @@ impl Component for Launcher {
 
     fn after_render(&mut self, _: Rect, state: &mut AppState) {
         self.launch_result(state);
+        let now = Instant::now();
+        if now >= self.check_settings_at {
+            self.page_size = launcher_settings().1;
+            self.check_settings_at = now + Duration::from_millis(250);
+        }
         let count = self.matches.len().clamp(1, usize::from(self.page_size)) as u16;
         if let Some(host) = &mut self.host {
             host.fit_rows(count + 6, 8, 30);
@@ -553,6 +559,7 @@ pub fn run() -> io::Result<()> {
         progress: None,
         progress_style,
         page_size,
+        check_settings_at: Instant::now(),
     };
     launcher.query.focused = true;
     launcher.filter();

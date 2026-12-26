@@ -81,10 +81,6 @@ pub fn choices(index: usize) -> &'static [&'static str] {
     match KEYS.get(index).copied().unwrap_or_default() {
         "launcher_window_mode" => &["flexible", "solid"],
         "launcher_progress_style" => &["bar", "spinner"],
-        "launcher_apps_per_page" => &[
-            "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-            "17", "18", "19", "20", "21", "22", "23", "24",
-        ],
         "battery_display" => &["auto", "on", "off"],
         "notification_corner" => &["top-right", "bottom-right", "bottom-left", "top-left"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],
@@ -133,6 +129,9 @@ pub fn validate(index: usize, value: &str) -> io::Result<()> {
                 }
                 "active_opacity" | "inactive_opacity" => {
                     value.parse::<f32>().is_ok_and(|n| (0.1..=1.0).contains(&n))
+                }
+                "launcher_apps_per_page" => {
+                    value.parse::<u16>().is_ok_and(|n| (1..=24).contains(&n))
                 }
                 "wallpaper_duration" => value
                     .parse::<f32>()
@@ -438,7 +437,7 @@ impl Preview {
             }
             apply_wallpaper(draft)?;
             self.wallpaper = true;
-        } else if matches!(index, 1 | 4 | 5 | 9..=20 | 22..) {
+        } else if matches!(index, 1 | 4 | 5 | 9..=20 | 22..=27 | 32..) {
             draft.validate_bindings()?;
             if self.environment.is_none() {
                 let runtime = std::env::var_os("XDG_RUNTIME_DIR")

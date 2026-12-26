@@ -62,7 +62,7 @@ impl Section {
                 (28, "Launcher window mode"),
                 (29, "Show launch progress"),
                 (30, "Launch progress style"),
-                (31, "Apps per launcher page"),
+                (PAGE_LIMIT, "Apps per launcher page"),
             ],
             Self::Defaults => &[
                 (1, "Terminal"),
@@ -91,6 +91,8 @@ impl Section {
     }
 }
 
+const PAGE_LIMIT: usize = 31;
+
 struct ConfigScreen {
     original: UserConfig,
     section: Section,
@@ -98,6 +100,7 @@ struct ConfigScreen {
     focus: usize,
     editing: bool,
     capturing: bool,
+    replace_page_limit: bool,
     history: Vec<(usize, String)>,
     preview: Preview,
     confirm_discard: bool,
@@ -124,6 +127,7 @@ impl ConfigScreen {
             focus: 0,
             editing: false,
             capturing: false,
+            replace_page_limit: false,
             history: Vec::new(),
             preview: Preview::default(),
             confirm_discard: false,
@@ -133,11 +137,13 @@ impl ConfigScreen {
     fn focus(&mut self, index: usize) {
         self.fields[self.focus].focused = false;
         self.focus = index;
+        self.replace_page_limit = self.editing && index == PAGE_LIMIT;
         self.fields[index].focused = self.editing;
     }
 
     fn set_editing(&mut self, enabled: bool) {
         self.editing = enabled;
+        self.replace_page_limit = enabled && self.focus == PAGE_LIMIT;
         self.capturing = false;
         self.fields[self.focus].focused = enabled;
     }
@@ -278,7 +284,7 @@ impl ConfigScreen {
             .any(|(index, _)| matches!(index, 3 | 6..=8 | 21));
         let hypr = changes
             .iter()
-            .any(|(index, _)| matches!(index, 1 | 4 | 5 | 9..=20 | 22..));
+            .any(|(index, _)| matches!(index, 1 | 4 | 5 | 9..=20 | 22..=27 | 32..));
         let keys = self.original.keys();
         self.original = save_changes(
             changes
@@ -424,7 +430,9 @@ impl Component for ConfigScreen {
             } else {
                 "  "
             };
-            let choice_hint = if choices(index).is_empty() {
+            let choice_hint = if index == PAGE_LIMIT {
+                "  (1–24)"
+            } else if choices(index).is_empty() {
                 ""
             } else {
                 "  ‹ / ›"
@@ -609,7 +617,30 @@ impl Component for ConfigScreen {
             let index = self.focus;
             let previous = self.fields[index].value.clone();
             let options = choices(index);
-            let outcome = if !options.is_empty()
+            let outcome = if index == PAGE_LIMIT
+                && matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right))
+            {
+                let count = previous.parse::<i16>().unwrap_or(24);
+                let step = if code == Some(&KeyEventCode::Left) {
+                    -1
+                } else {
+                    1
+                };
+                self.set_value(index, (count + step).clamp(1, 24).to_string());
+                self.replace_page_limit = false;
+                EventOutcome::Consumed
+            } else if index == PAGE_LIMIT
+                && (matches!(code, Some(KeyEventCode::Char(c)) if c.is_ascii_digit())
+                    || matches!(event, Event::Paste(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())))
+            {
+                if self.replace_page_limit {
+                    self.set_value(index, String::new());
+                    self.replace_page_limit = false;
+                }
+                self.fields[index].handle_event(event, state)
+            } else if index == PAGE_LIMIT && matches!(code, Some(KeyEventCode::Char(_))) {
+                EventOutcome::Ignored
+            } else if !options.is_empty()
                 && matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right))
             {
                 let current = options

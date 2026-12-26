@@ -4,7 +4,7 @@
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 WALL_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
-THEME_CACHE="$CACHE_DIR/matugen/themes-v3"
+source "$(dirname "${BASH_SOURCE[0]}")/palette-cache.sh"
 ROFI_THEME="$CONFIG_DIR/rofi/themes/wallpaper-grid.rasi"
 ROFI_POWER="$CONFIG_DIR/rofi/themes/power.rasi"
 LIVE_DIR="$WALL_DIR/live"
@@ -23,128 +23,12 @@ alert() {
     notify-send -u "$urgency" "$title" "$msg" 2>/dev/null || true
 }
 
-MATUGEN_OUTPUTS=(
-    "waybar/style.css"
-    "waybar/config.jsonc"
-    "swaync/style.css"
-    "wlogout/style.css"
-    "hypr/colors.lua"
-    "kitty/colors.conf"
-    "cava/themes/generated"
-    "rofi/theme-generated.rasi"
-    "matugen/env"
-    "matugen/browser-colors.css"
-    "matugen/chromium-theme.json"
-    "rofi/themes/wallpaper-grid.rasi"
-    "rofi/themes/power.rasi"
-    "rofi/themes/launcher.rasi"
-    "rofi/themes/clipboard.rasi"
-    "rofi/icons/lock.svg"
-    "rofi/icons/logout.svg"
-    "rofi/icons/sleep.svg"
-    "rofi/icons/reboot.svg"
-    "rofi/icons/shutdown.svg"
-    "rofi/icons/cancel.svg"
-    "rofi/icons/static.svg"
-    "rofi/icons/live.svg"
-    "kdeglobals"
-    "devdots.colors"
-    "qt6ct/qt6ct.conf"
-)
-
-backup_theme() {
-    local backup_dir="$CACHE_DIR/matugen-backup"
-    rm -rf "$backup_dir"
-    for output in "${MATUGEN_OUTPUTS[@]}"; do
-        local src="$CONFIG_DIR/$output"
-        if [ -f "$src" ]; then
-            local dst="$backup_dir/$output"
-            mkdir -p "$(dirname "$dst")"
-            cp "$src" "$dst"
-        fi
-    done
-}
-
-restore_theme() {
-    local backup_dir="$CACHE_DIR/matugen-backup"
-    if [ ! -d "$backup_dir" ]; then
-        return
-    fi
-    for output in "${MATUGEN_OUTPUTS[@]}"; do
-        local src="$backup_dir/$output"
-        local dst="$CONFIG_DIR/$output"
-        if [ -f "$src" ]; then
-            mkdir -p "$(dirname "$dst")"
-            cp "$src" "$dst"
-        fi
-    done
-    rm -rf "$backup_dir"
-}
-
-clear_backup() {
-    rm -rf "$CACHE_DIR/matugen-backup"
-}
-
-apply_cached_theme() {
-    local name="$1"
-    local cache_dir="$THEME_CACHE/$name"
-    local marker="$cache_dir/.done"
-
-    if [ ! -f "$marker" ]; then
-        return 1
-    fi
-
-    # Invalidate cache if templates changed since it was made
-    local template_dir="$CONFIG_DIR/matugen/templates"
-    local latest=0
-    for f in "$template_dir"/*; do
-        [ -f "$f" ] || continue
-        local t
-        t=$(stat -c '%Y' "$f")
-        [ "$t" -gt "$latest" ] && latest=$t
-    done
-    local cache_time
-    cache_time=$(stat -c '%Y' "$marker")
-    if [ "$latest" -gt "$cache_time" ]; then
-        rm -rf "$cache_dir"
-        return 1
-    fi
-
-    for output in "${MATUGEN_OUTPUTS[@]}"; do
-        local src="$cache_dir/$output"
-        local dst="$CONFIG_DIR/$output"
-        if [ -f "$src" ]; then
-            mkdir -p "$(dirname "$dst")"
-            cp "$src" "$dst"
-        fi
-    done
-
-    return 0
-}
-
-cache_current_theme() {
-    local name="$1"
-    local cache_dir="$THEME_CACHE/$name"
-
-    mkdir -p "$cache_dir"
-    for output in "${MATUGEN_OUTPUTS[@]}"; do
-        local src="$CONFIG_DIR/$output"
-        if [ -f "$src" ]; then
-            mkdir -p "$(dirname "$cache_dir/$output")"
-            cp "$src" "$cache_dir/$output"
-        fi
-    done
-    touch "$cache_dir/.done"
-}
-
 # ── Helper: set static wallpaper ─────────────────────────────────
 set_static() (
     exec 9>"$CACHE_DIR/matugen/palette.lock"
     flock -x 9 || exit 1
     local img
     img="$(realpath -e -- "$1")" || exit 1
-    local name
-    name="$(basename "$img" | sed 's/\.[^.]*$//')"
 
     if ! command -v matugen &>/dev/null; then
         alert "matugen not installed" critical
@@ -169,22 +53,13 @@ set_static() (
             "$img" "$mode" "$transition" "$duration" "$origin" || return 1
     fi
 
-    echo "$img" > "$CACHE_DIR/current_wallpaper.txt"
-    ln -sf "$img" "$CACHE_DIR/current_wallpaper.png"
-
-    if ! apply_cached_theme "$name"; then
-        alert "Generating theme..." normal "Calculating color palette..."
-        backup_theme
-        if timeout 30 python3 "$CONFIG_DIR/matugen/generate-palette.py" "$img" --config "$CONFIG_DIR/matugen/config.toml"; then
-            cache_current_theme "$name" || true
-            clear_backup
-        else
-            restore_theme
-            alert "Theme generation failed" critical "Could not generate colors for this wallpaper"
-            return 1
-        fi
+    if ! palette_cache_apply "$img"; then
+        alert "Theme generation failed" critical "Could not generate colors for this wallpaper"
+        return 1
     fi
 
+    printf '%s\n' "$img" > "$CACHE_DIR/current_wallpaper.txt"
+    ln -sf "$img" "$CACHE_DIR/current_wallpaper.png"
     "$CONFIG_DIR/matugen/reload-theme.sh" || true
 
     if [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" ]; then
@@ -206,8 +81,6 @@ set_live() (
     exec 9>"$CACHE_DIR/matugen/palette.lock"
     flock -x 9 || exit 1
     local video="$1"
-    local name
-    name="$(basename "$video" | sed 's/\.[^.]*$//')"
 
     if ! command -v mpvpaper &>/dev/null; then
         alert "mpvpaper not installed" critical "Install mpvpaper for live wallpapers"
@@ -228,17 +101,9 @@ set_live() (
         ffmpeg -i "$video" -vframes 1 "$frame" -y 2>/dev/null || true
         if [ -f "$frame" ]; then
             ln -sf "$frame" "$CACHE_DIR/current_wallpaper.png" 2>/dev/null || true
-            if ! apply_cached_theme "$name"; then
-                alert "Generating theme..." normal "Calculating color palette..."
-                backup_theme
-                if timeout 30 python3 "$CONFIG_DIR/matugen/generate-palette.py" "$frame" --config "$CONFIG_DIR/matugen/config.toml"; then
-                    cache_current_theme "$name" || true
-                    clear_backup
-                else
-                    restore_theme
-                    alert "Theme generation failed" critical "Could not generate colors for this wallpaper"
-                    return 1
-                fi
+            if ! palette_cache_apply "$video" "$frame"; then
+                alert "Theme generation failed" critical "Could not generate colors for this wallpaper"
+                return 1
             fi
             "$CONFIG_DIR/matugen/reload-theme.sh" || true
 
@@ -390,14 +255,29 @@ main_menu() {
     esac
 }
 
+refresh_colors() (
+    exec 9>"$CACHE_DIR/matugen/palette.lock"
+    flock -x 9 || exit 1
+    local wallpaper image directory
+    IFS= read -r wallpaper < "$CACHE_DIR/current_wallpaper.txt" || return 1
+    image="$CACHE_DIR/current_wallpaper.png"
+    [ -f "$image" ] || image="$wallpaper"
+    directory=$(palette_cache_dir "$wallpaper") || return 1
+    palette_cache_generate "$wallpaper" "$image" &&
+        python3 "$CONFIG_DIR/matugen/generate-palette.py" --apply-cache "$directory" "$CONFIG_DIR/matugen/config.toml" &&
+        "$CONFIG_DIR/matugen/reload-theme.sh"
+)
+
 # ── Entry point ──────────────────────────────────────────────────
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    printf '%s\n' "Usage: devdots wallpaper [PATH | --live]" \
+    printf '%s\n' "Usage: devdots wallpaper [PATH | --live | --refresh-colors]" \
         "Pick a wallpaper and regenerate desktop and Chromium browser colors."
 elif [ $# -eq 1 ] && [ -f "$1" ]; then
     set_static "$1"
 elif [ $# -eq 1 ] && [ "$1" = "--live" ]; then
     pick_live
+elif [ $# -eq 1 ] && [ "$1" = "--refresh-colors" ]; then
+    refresh_colors
 elif [ $# -eq 0 ]; then
     main_menu
 else
