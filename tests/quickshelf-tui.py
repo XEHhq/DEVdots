@@ -196,13 +196,15 @@ elif name == "brightnessctl":
         print("fixture,backlight,50,50%,100")
 elif name == "powerprofilesctl" and args == ["list"]:
     print("  performance:\n* balanced:\n  power-saver:")
+elif name == "ps":
+    print(" 321 90.0 1024 cpu-task\n 123 20.0 8192 MEMORY-GOBBLER")
 elif name == "ffmpeg":
     # A 30x24 thumbnail in the format emitted by ffmpeg.
     sys.stdout.buffer.write(bytes([120, 100, 80]) * 30 * 24)
 """)
     backend.chmod(0o755)
     for command in ("nmcli", "bluetoothctl", "cliphist", "wl-copy", "pactl", "brightnessctl",
-                    "powerprofilesctl", "systemctl", "devdots", "gio", "xdg-open", "ffmpeg"):
+                    "powerprofilesctl", "systemctl", "devdots", "gio", "xdg-open", "ffmpeg", "ps"):
         (binaries / command).symlink_to(backend)
     fixture_env = dict(env, PATH=f"{binaries}:{env['PATH']}", XDG_BIN_HOME=str(binaries),
                        SYSTEM_FIXTURE=str(fixture), WALLPAPER_DIR=str(wallpapers),
@@ -215,6 +217,12 @@ elif name == "ffmpeg":
         return run_tui(config, fixture_env, events, args=["system", name])
 
     close = (b"\x1b", None)
+    panel("wifi", [
+        (b"", (b"Cafe:secure", b"Openhotspot", b"Connection")),
+        (b"\x1bOS", called("nmcli", "device", "wifi", "list", "--rescan", "yes")),
+        (b"", b"Done"),
+        close,
+    ])
     panel("wifi", [
         (b"", (b"Cafe:secure", b"Openhotspot")),
         (b"Open hotspot\r", called("nmcli", "--wait", "18", "device", "wifi", "connect", "Open hotspot")),
@@ -301,16 +309,45 @@ elif name == "ffmpeg":
     subprocess.run([config, "set", "clipboard_trash_days", "1"], env=fixture_env, check=True)
     subprocess.run([config, "clipboard-cleanup"], env=fixture_env, check=True)
     assert clip_state(b"First copy", absent=True)()
-    panel("clipboard", [(b"", b"Capturedacrosssessions"),
-                         (b"\x1b[<0;85;5M", b"Trashisempty"), close])
+    panel("clipboard", [
+        (b"", b"Capturedacrosssessions"),
+        (b"\t", b"Nopinneditems"),
+        (b"\t", b"Trashisempty"),
+        (b"\x1b[Z", b"Nopinneditems"),
+        (b"\x1b[<0;12;5M", b"Capturedacrosssessions"),
+        (b"\x1b[<0;85;5M", b"Trashisempty"),
+        close,
+    ])
 
-    panel("audio", [(b"", b"UseOutput"), (b"\x1b[<0;5;11M",
-                called("pactl", "set-default-sink", "fixture-alt")), close])
-    panel("brightness", [(b"", b"Increasebrightness"), (b"\x1b[B\r",
-                called("brightnessctl", "-c", "backlight", "set", "+5%")), close])
-    panel("monitor", [(b"", (b"CPUload", b"Memory", b"TopprocessesbyCPU")), close])
+    panel("audio", [
+        (b"", b"UseOutput"),
+        (b"\x1b[<0;5;9M", called("pactl", "set-default-sink", "fixture-alt")), close,
+    ])
+    panel("audio", [
+        (b"", b"Outputvolume"),
+        (b"\x1b[<0;47;7M\x1b[<32;89;7M", b"100"),
+        (b"\x1b[<0;89;7m", called("pactl", "set-sink-volume", "@DEFAULT_SINK@", "100%")),
+        close,
+    ])
+    panel("brightness", [
+        (b"", b"Maximum"),
+        (b"\x1b[<0;89;7M\x1b[<32;46;7M\x1b[<0;46;7m",
+         called("brightnessctl", "-c", "backlight", "--min-value=1", "set", "1%")),
+        close,
+    ])
+    panel("brightness", [
+        (b"", b"Maximum"),
+        (b"\x1b[C", called("brightnessctl", "-c", "backlight", "--min-value=1", "set", "55%")),
+        close,
+    ])
+    panel("monitor", [
+        (b"", (b"CPUload", b"Memory", b"Swap", b"Disk", b"Network", b"MEMORY-GOBBLER")),
+        (b"\t", b"MEMORY-GOBBLER"),
+        (b"123", b"123"),
+        close,
+    ])
     panel("power-profile", [(b"", b"balanced"), (b"\r", called("powerprofilesctl", "set", "performance")), close])
-    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;5;11M", b"ConfirmShutdown?"),
+    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;40;11M", b"ConfirmShutdown?"),
                     (b"\r", called("systemctl", "poweroff")), close])
     panel("wallpaper", [(b"", b"fixturestill.png"), (b"still", "▀".encode()),
                         (b"\r", called("devdots", "wallpaper", str(wallpapers / "fixture still.png"))), close])

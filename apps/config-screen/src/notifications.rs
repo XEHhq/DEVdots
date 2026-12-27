@@ -139,7 +139,7 @@ pub(super) struct Palette {
     pub(super) selected_text: Color,
     pub(super) muted: Color,
     pub(super) accent: Color,
-    warning: Color,
+    pub(super) warning: Color,
     error: Color,
 }
 

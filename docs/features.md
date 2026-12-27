@@ -58,12 +58,12 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 
 | Panel | Controls |
 | --- | --- |
-| `wifi` | Toggle Wi-Fi, scan for networks, activate saved connections, or enter a masked password for a WPA Personal network |
-| `bluetooth` | Scan, pair, connect, disconnect, or forget devices |
+| `wifi` | Scan by signal strength, inspect connection details, connect, or forget a saved network. WPA Personal passwords are masked. |
+| `bluetooth` | Scan for nearby devices and manage pairing. Connected and paired devices appear first. |
 | `clipboard` | Search persistent text and image history. Add text, pin important clips, or move them to Trash. |
-| `audio` | Set the default output and input, adjust volume, or mute either |
-| `brightness` | Adjust the display backlight or apply a preset |
-| `monitor` | View CPU load, memory usage, and top processes |
+| `audio` | Drag separate output and microphone sliders, mute either, or choose a default device |
+| `brightness` | Drag the backlight slider or choose a preset |
+| `monitor` | View live CPU and RAM charts, swap, root disk usage, network rates, uptime, and a searchable process list |
 | `power-profile` | Select an available power profile |
 | `power` | Lock, log out, suspend, restart, or shut down |
 | `wallpaper` | Select static or live wallpapers. The picker shows a preview when the terminal is wide enough and FFmpeg can decode the file |
@@ -72,10 +72,17 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 
 Use the arrow keys to move and Enter to activate, or click a row. Type to filter when the view shows a filter field. F5 refreshes and Escape cancels a prompt, returns to the controls menu, or closes the panel.
 
+For audio and brightness, drag the slider and release to apply the value. With
+a slider selected, use **Left** or **Right** for five-point steps and **Home**
+or **End** for the endpoints. The brightness slider preserves a visible minimum.
+
+Click the CPU or memory indicator to open the same system monitor. Type a
+process name or PID to filter, and click **CPU**, **Memory**, or **PID** to sort.
+Tab also cycles the sort order. CPU and memory charts show recent samples.
+
 ### Clipboard history
 
-Open Clipboard with **Super+V**. Click **History**, **Pinned**, or **Trash**, or
-press **F6** to cycle through those tabs. Type to search. Press **Enter** to copy
+Open Clipboard with **Super+V**. Click **History**, **Pinned**, or **Trash**. Use **Tab** and **Shift+Tab** to switch between them. **F6** also advances to the next tab. Type to search. Press **Enter** to copy
 a clip, **F2** to add text, **F3** to pin or unpin the selection, and **Delete**
 to move a clip to Trash. In Trash, **Enter** restores the selection when you
 choose it. **Delete** permanently removes the selection after confirmation.

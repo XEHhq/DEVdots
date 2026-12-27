@@ -1,4 +1,8 @@
-use super::{clipboard, Action, Key, PanelResult, Row, Thumbnail, View};
+use super::{
+    clipboard,
+    slider::{Level, Target},
+    Action, Key, PanelResult, Row, Thumbnail, View,
+};
 use ratatui::style::Color;
 use std::{
     collections::HashSet,
@@ -18,7 +22,7 @@ pub(super) struct Invocation {
     private: bool,
 }
 
-fn command(
+pub(super) fn command(
     program: impl Into<OsString>,
     args: impl IntoIterator<Item = impl Into<OsString>>,
 ) -> Invocation {
@@ -157,7 +161,7 @@ pub(super) fn decode_clip(entry: &[u8]) -> Result<Vec<u8>, String> {
     run(invocation)
 }
 
-fn output(program: &str, args: &[&str]) -> Result<String, String> {
+pub(super) fn output(program: &str, args: &[&str]) -> Result<String, String> {
     run(command(program, args.iter().copied()))
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
@@ -288,6 +292,24 @@ fn wifi() -> PanelResult {
                 security
             }
         );
+        let summary = format!(
+            "Signal {signal}%
+Security {}
+{}",
+            if security.is_empty() || security == "--" {
+                "Open"
+            } else {
+                security
+            },
+            if active == "*" {
+                "Connected"
+            } else if profiles.contains_key(ssid) {
+                "Saved network"
+            } else {
+                "Available network"
+            }
+        );
+        let start = rows.len();
         if active == "*" {
             rows.push(info(format!("{name}  ·  Connected  ·  {details}")));
             if let Some(uuid) = profiles.get(ssid) {
@@ -296,6 +318,16 @@ fn wifi() -> PanelResult {
                     "nmcli",
                     &["--wait", "12", "connection", "down", "uuid", uuid],
                 ));
+            }
+            if let Some(uuid) = profiles.get(ssid) {
+                rows.push(confirm(
+                    &format!("Forget saved network {name}"),
+                    "nmcli",
+                    &["connection", "delete", "uuid", uuid],
+                ));
+            }
+            for row in &mut rows[start..] {
+                row.detail = Some(summary.clone());
             }
             continue;
         }
@@ -328,6 +360,16 @@ fn wifi() -> PanelResult {
             rows.push(info(format!(
                 "{label}  ·  configure a NetworkManager profile first"
             )));
+        }
+        if let Some(uuid) = profiles.get(ssid) {
+            rows.push(confirm(
+                &format!("Forget saved network {name}"),
+                "nmcli",
+                &["connection", "delete", "uuid", uuid],
+            ));
+        }
+        for row in &mut rows[start..] {
+            row.detail = Some(summary.clone());
         }
     }
     if seen.is_empty() {
@@ -397,7 +439,15 @@ fn bluetooth() -> PanelResult {
         )
     });
     for (mac, name) in devices {
+        let start = rows.len();
         let name = visible_text(name);
+        let status = if connected.contains(mac) {
+            "Connected"
+        } else if paired.contains(mac) {
+            "Paired"
+        } else {
+            "Available to pair"
+        };
         if connected.contains(mac) {
             rows.push(action(
                 format!("Disconnect {name}  ·  Connected"),
@@ -424,6 +474,12 @@ fn bluetooth() -> PanelResult {
                 &["remove", mac],
             ));
         }
+        for row in &mut rows[start..] {
+            row.detail = Some(format!(
+                "{status}
+Device address {mac}"
+            ));
+        }
     }
     if rows.len() == 2 {
         rows.push(info(
@@ -435,9 +491,9 @@ fn bluetooth() -> PanelResult {
 
 fn audio() -> PanelResult {
     let mut rows = Vec::new();
-    for (kind, key, name) in [
-        ("sink", "@DEFAULT_SINK@", "Output"),
-        ("source", "@DEFAULT_SOURCE@", "Input"),
+    for (kind, key, name, target) in [
+        ("sink", "@DEFAULT_SINK@", "Output", Target::Output),
+        ("source", "@DEFAULT_SOURCE@", "Input", Target::Input),
     ] {
         let volume = format!("get-{kind}-volume");
         let mute = format!("get-{kind}-mute");
@@ -451,22 +507,19 @@ fn audio() -> PanelResult {
             .find(|token| token.ends_with('%'))
             .unwrap_or("unknown");
         let muted = output("pactl", &[&mute, key])?.trim() == "Mute: yes";
-        rows.push(info(format!(
-            "{name} · {percent}{}",
-            if muted { " · Muted" } else { "" }
-        )));
-        let set_volume = format!("set-{kind}-volume");
+        if let Some(value) = parse_percent(percent) {
+            rows.push(Row::new(
+                format!("{name} volume{}", if muted { " · Muted" } else { "" }),
+                Action::Level(Level {
+                    target,
+                    value,
+                    min: 0,
+                }),
+            ));
+        } else {
+            rows.push(info(format!("{name} volume unavailable")));
+        }
         let set_mute = format!("set-{kind}-mute");
-        rows.push(action(
-            format!("{name} volume +5%"),
-            "pactl",
-            &[&set_volume, key, "+5%"],
-        ));
-        rows.push(action(
-            format!("{name} volume −5%"),
-            "pactl",
-            &[&set_volume, key, "-5%"],
-        ));
         rows.push(action(
             format!("{} {name}", if muted { "Unmute" } else { "Mute" }),
             "pactl",
@@ -495,73 +548,32 @@ fn audio() -> PanelResult {
     Ok(rows)
 }
 
-fn brightness() -> PanelResult {
-    let status = output("brightnessctl", &["-c", "backlight", "-m"])?;
-    let level = status.trim().split(',').nth(3).unwrap_or("unknown");
-    Ok(vec![
-        info(format!("Backlight · {level}")),
-        action(
-            "Increase brightness 5%",
-            "brightnessctl",
-            &["-c", "backlight", "set", "+5%"],
-        ),
-        action(
-            "Decrease brightness 5%",
-            "brightnessctl",
-            &["-c", "backlight", "--min-value=1", "set", "5%-"],
-        ),
-        action(
-            "Set brightness to 50%",
-            "brightnessctl",
-            &["-c", "backlight", "set", "50%"],
-        ),
-        action(
-            "Set brightness to 100%",
-            "brightnessctl",
-            &["-c", "backlight", "set", "100%"],
-        ),
-    ])
+fn parse_percent(value: &str) -> Option<u16> {
+    value.strip_suffix('%')?.parse().ok()
 }
 
-fn monitor() -> PanelResult {
-    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
-    let load = read("/proc/loadavg")?;
-    let mem = read("/proc/meminfo")?;
-    let memory = |key: &str| {
-        mem.lines()
-            .find_map(|line| {
-                line.strip_prefix(key)?
-                    .split_whitespace()
-                    .next()?
-                    .parse::<u64>()
-                    .ok()
-            })
-            .unwrap_or_default()
+fn brightness() -> PanelResult {
+    let status = output("brightnessctl", &["-c", "backlight", "-m"])?;
+    let value = status
+        .lines()
+        .next()
+        .and_then(|line| line.split(',').nth(3))
+        .and_then(parse_percent)
+        .ok_or("No adjustable display backlight found")?;
+    let level = Level {
+        target: Target::Backlight,
+        value,
+        min: 1,
     };
-    let total = memory("MemTotal:");
-    let used = total.saturating_sub(memory("MemAvailable:"));
-    let mut rows = vec![
-        info(format!(
-            "CPU load   {}",
-            load.split_whitespace()
-                .take(3)
-                .collect::<Vec<_>>()
-                .join(" / ")
-        )),
-        info(format!(
-            "Memory     {} MiB / {} MiB",
-            used / 1024,
-            total / 1024
-        )),
-        info("Top processes by CPU"),
-    ];
-    let processes = output("ps", &["-eo", "pid,pcpu,pmem,comm", "--sort=-pcpu"])?;
-    rows.extend(
-        processes
-            .lines()
-            .take(31)
-            .map(|line| info(visible_text(line))),
-    );
+    let mut rows = vec![Row::new("Backlight", Action::Level(level))];
+    for (label, value) in [
+        ("Dim · 15%", 15),
+        ("Comfortable · 40%", 40),
+        ("Bright · 70%", 70),
+        ("Maximum · 100%", 100),
+    ] {
+        rows.push(Row::new(label, Action::Command(level.set(value))));
+    }
     Ok(rows)
 }
 
@@ -808,7 +820,6 @@ pub(super) fn rows(view: View) -> PanelResult {
         | View::ClipboardTrash => clipboard::rows(view),
         View::Audio => audio(),
         View::Brightness => brightness(),
-        View::Monitor => monitor(),
         View::Profile => profiles(),
         View::Spotlight => Ok(spotlight()),
         View::Wallpaper | View::LiveWallpaper => wallpapers(view == View::LiveWallpaper),
@@ -845,7 +856,6 @@ pub(super) fn rows(view: View) -> PanelResult {
                     View::Clipboard,
                     View::Audio,
                     View::Brightness,
-                    View::Monitor,
                     View::Profile,
                     View::Wallpaper,
                     View::Power,
@@ -854,6 +864,10 @@ pub(super) fn rows(view: View) -> PanelResult {
                 .into_iter()
                 .map(|view| Row::new(view.title(), Action::View(view))),
             );
+            rows.push(Row::new(
+                "System monitor",
+                Action::Open(command(devdots(), ["system", "monitor"])),
+            ));
             Ok(rows)
         }
     }

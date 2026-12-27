@@ -1,6 +1,8 @@
 //! DEVdots desktop panels hosted by QuickShelf.
 mod backend;
 mod clipboard;
+mod monitor;
+mod slider;
 
 pub(crate) use clipboard::{capture, cleanup};
 use clipboard::{ClipRow, Operation};
@@ -20,12 +22,7 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Paragraph},
     Frame,
 };
-use std::{
-    io,
-    path::PathBuf,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{io, path::PathBuf, thread, time::Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum View {
@@ -38,7 +35,6 @@ enum View {
     ClipboardWipe,
     Audio,
     Brightness,
-    Monitor,
     Power,
     Profile,
     Wallpaper,
@@ -59,7 +55,6 @@ impl View {
             Self::ClipboardWipe => "Clear clipboard history",
             Self::Audio => "Sound",
             Self::Brightness => "Display brightness",
-            Self::Monitor => "System monitor",
             Self::Power => "Session and power",
             Self::Profile => "Power profiles",
             Self::Wallpaper => "Wallpapers",
@@ -86,7 +81,6 @@ impl View {
             Self::Bluetooth => "BlueZ  /  Nearby and remembered devices",
             Self::Audio => "Input and output devices",
             Self::Brightness => "Backlight level and presets",
-            Self::Monitor => "Live CPU, memory and process activity",
             Self::Profile => "Available power profiles",
             Self::Power => "Session controls and shutdown",
             Self::Wallpaper | Self::LiveWallpaper => {
@@ -124,6 +118,7 @@ enum Action {
     View(View),
     SearchWeb,
     Info,
+    Level(slider::Level),
 }
 
 struct Row {
@@ -133,6 +128,7 @@ struct Row {
     preview: Option<PathBuf>,
     clip: Option<ClipRow>,
     shortcut: Option<Key>,
+    detail: Option<String>,
 }
 
 impl Row {
@@ -144,6 +140,7 @@ impl Row {
             preview: None,
             clip: None,
             shortcut: None,
+            detail: None,
         }
     }
     fn shortcut(mut self, key: Key) -> Self {
@@ -244,7 +241,8 @@ struct Panel {
     busy_since: Instant,
     entry: Input,
     palette: Palette,
-    next_refresh: Instant,
+    pending_view: Option<View>,
+    drag: Option<(slider::Level, Rect, u16)>,
 }
 
 fn input(name: &str) -> Input {
@@ -310,6 +308,10 @@ impl Panel {
     }
 
     fn switch_view(&mut self, view: View) {
+        if self.worker.is_some() {
+            self.pending_view = Some(view);
+            return;
+        }
         self.view = view;
         self.rows.clear();
         self.selected = 0;
@@ -362,7 +364,7 @@ impl Panel {
                 }
                 _ => self.load(Some(Work::Clip(operation))),
             },
-            Action::Info => {}
+            Action::Info | Action::Level(_) => {}
         }
     }
 
@@ -407,6 +409,45 @@ impl Panel {
         }
     }
 
+    fn adjust_level(&mut self, key: &Key) -> bool {
+        if self.worker.is_some() {
+            return false;
+        }
+        let Some(Action::Level(level)) = self.visible().get(self.selected).map(|row| &row.action)
+        else {
+            return false;
+        };
+        let value = match key {
+            Key::Left => level.value.saturating_sub(5),
+            Key::Right => level.value.saturating_add(5),
+            Key::Home => level.min,
+            Key::End => 100,
+            _ => return false,
+        };
+        self.load(Some(Work::Command(level.set(value))));
+        true
+    }
+
+    fn clipboard_tab(&mut self, key: &Key) -> bool {
+        if !self.view.clipboard() {
+            return false;
+        }
+        let scope = self.pending_view.unwrap_or(self.view);
+        let tab = CLIP_TABS
+            .iter()
+            .position(|(view, _)| *view == scope)
+            .unwrap_or(0);
+        let next = match key {
+            Key::Tab | Key::F(6) => (tab + 1) % CLIP_TABS.len(),
+            Key::BackTab => (tab + CLIP_TABS.len() - 1) % CLIP_TABS.len(),
+            Key::Left if self.filter.value.is_empty() => tab.saturating_sub(1),
+            Key::Right if self.filter.value.is_empty() => (tab + 1).min(CLIP_TABS.len() - 1),
+            _ => return false,
+        };
+        self.switch_view(CLIP_TABS[next].0);
+        true
+    }
+
     fn clip_key(&mut self, key: Key) -> bool {
         if !self.view.clipboard() || self.prompt.is_some() || self.worker.is_some() {
             return false;
@@ -431,11 +472,6 @@ impl Panel {
                     }
                 }
             }
-            Key::F(6) => self.switch_view(match self.view {
-                View::ClipboardPinned => View::ClipboardTrash,
-                View::ClipboardTrash => View::Clipboard,
-                _ => View::ClipboardPinned,
-            }),
             Key::F(7) if self.view == View::ClipboardTrash => {
                 self.prompt = Some(Prompt::Confirm(
                     "empty Clipboard Trash permanently".into(),
@@ -482,7 +518,10 @@ fn segments(area: Rect, count: usize) -> std::rc::Rc<[Rect]> {
 }
 
 fn content(view: View, area: Rect) -> (Rect, Rect) {
-    if matches!(view, View::Wallpaper | View::LiveWallpaper)
+    if matches!(view, View::Wifi | View::Bluetooth) && area.width >= 68 {
+        let split = Layout::horizontal([Constraint::Min(44), Constraint::Length(28)]).split(area);
+        (split[0], split[1].inner(Margin::new(1, 0)))
+    } else if matches!(view, View::Wallpaper | View::LiveWallpaper)
         && area.width >= 64
         && area.height > PREVIEW_HEIGHT
     {
@@ -491,6 +530,48 @@ fn content(view: View, area: Rect) -> (Rect, Rect) {
         (split[0], split[1].inner(Margin::new(1, 0)))
     } else {
         (area, Rect::ZERO)
+    }
+}
+
+const POWER_CARDS: [(&str, &str); 5] = [
+    ("●", "Lock and keep apps open"),
+    ("↪", "End this desktop session"),
+    ("☾", "Sleep and resume"),
+    ("↻", "Restart this computer"),
+    ("⏻", "Turn this computer off"),
+];
+
+fn power_cards(area: Rect) -> Vec<Rect> {
+    let columns = power_columns(area);
+    let height = if columns == 1 {
+        if area.height >= 10 {
+            2
+        } else {
+            1
+        }
+    } else {
+        4
+    };
+    (0..POWER_CARDS.len())
+        .map(|index| {
+            let x = (index % columns) as u16 * (area.width / columns as u16);
+            let y = (index / columns) as u16 * height;
+            Rect::new(
+                area.x + x,
+                area.y + y,
+                (area.width / columns as u16).saturating_sub(1),
+                if height == 1 { 1 } else { height - 1 },
+            )
+            .intersection(area)
+        })
+        .collect()
+}
+
+fn power_columns(area: Rect) -> usize {
+    if area.width >= 70 && area.height >= 8 {
+        3
+    } else {
+        1
     }
 }
 
@@ -559,11 +640,17 @@ impl Component for Panel {
         if self.view.clipboard() {
             let tabs = segments(areas[5], CLIP_TABS.len());
             for ((view, label), tab) in CLIP_TABS.into_iter().zip(tabs.iter()) {
-                let active = self.view == view
+                let current = self.pending_view.unwrap_or(self.view);
+                let active = current == view
                     || (view == View::Clipboard
-                        && matches!(self.view, View::ClipboardDelete | View::ClipboardWipe));
+                        && matches!(current, View::ClipboardDelete | View::ClipboardWipe));
                 frame.render_widget(
-                    Paragraph::new(format!(" {label}")).style(if active { selected } else { base }),
+                    Paragraph::new(if active {
+                        format!("  ●  {label}")
+                    } else {
+                        format!("     {label}")
+                    })
+                    .style(if active { selected } else { base }),
                     *tab,
                 );
             }
@@ -588,26 +675,123 @@ impl Component for Panel {
                 ),
             };
             frame.render_widget(Paragraph::new(message).style(selected), areas[1]);
+            let (title, explanation, color) = match prompt {
+                Prompt::Confirm(_, _) => (
+                    " Confirm action ",
+                    if self.view == View::Power {
+                        "Save your work before continuing. Enter confirms and Esc goes back."
+                    } else {
+                        "Enter confirms the selected action. Esc returns to the list."
+                    },
+                    palette.warning,
+                ),
+                Prompt::Add => (
+                    " New clipboard entry ",
+                    "Type or paste text, then press Enter to add it to History.",
+                    palette.accent,
+                ),
+                Prompt::Password(_) => (
+                    " Wi-Fi credentials ",
+                    "Enter the network password. Your input is hidden.",
+                    palette.accent,
+                ),
+            };
+            let dialog = Rect {
+                height: areas[2].height.min(5),
+                ..areas[2]
+            };
+            frame.render_widget(
+                Paragraph::new(explanation)
+                    .wrap(ratatui::widgets::Wrap { trim: true })
+                    .style(base)
+                    .block(
+                        Block::default()
+                            .title(title)
+                            .borders(Borders::ALL)
+                            .border_style(Style::default().fg(color)),
+                    ),
+                dialog,
+            );
         } else {
             let rows = self.visible();
-            let caption = if self.view.filterable() {
+            let caption = if self.view == View::Power {
+                "Choose a session or power action".into()
+            } else if matches!(self.view, View::Audio | View::Brightness) {
+                "Drag the handle or use ←/→ to adjust the selected slider".into()
+            } else if self.view.filterable() {
                 format!("  Filter: {}   ·   {} items", self.filter.value, rows.len())
             } else {
                 format!("  {} items", rows.len())
             };
             frame.render_widget(Paragraph::new(caption).style(base), areas[1]);
             let (list, preview) = content(self.view, areas[2]);
-            if !preview.is_empty()
+            if matches!(self.view, View::Wifi | View::Bluetooth) && !preview.is_empty() {
+                let detail = rows
+                    .get(self.selected)
+                    .and_then(|row| row.detail.as_deref())
+                    .unwrap_or(
+                        "F2 switches the radio.
+F4 scans for devices or networks.
+Type to filter the list.",
+                    );
+                frame.render_widget(
+                    Paragraph::new(detail)
+                        .wrap(ratatui::widgets::Wrap { trim: true })
+                        .style(base)
+                        .block(
+                            Block::default()
+                                .title(" Connection ")
+                                .borders(Borders::ALL)
+                                .border_style(Style::default().fg(palette.accent)),
+                        ),
+                    preview,
+                );
+            } else if !preview.is_empty()
                 && rows.get(self.selected).and_then(|row| row.preview.as_ref())
                     == self.preview.path.as_ref()
             {
                 self.preview.render(frame, preview);
             }
+            if self.view == View::Power {
+                for (index, ((row, (icon, detail)), card)) in rows
+                    .iter()
+                    .zip(POWER_CARDS)
+                    .zip(power_cards(list))
+                    .enumerate()
+                {
+                    let style = if index == self.selected {
+                        selected
+                    } else {
+                        base
+                    };
+                    let lines = vec![
+                        Line::from(vec![
+                            Span::styled(
+                                format!("  {icon}  "),
+                                Style::default().fg(if index == self.selected {
+                                    palette.selected_text
+                                } else if index >= 3 {
+                                    palette.warning
+                                } else {
+                                    palette.accent
+                                }),
+                            ),
+                            Span::styled(row.label.as_str(), style.add_modifier(Modifier::BOLD)),
+                        ]),
+                        Line::styled(format!("     {detail}"), style),
+                    ];
+                    frame.render_widget(Paragraph::new(lines).style(style), card);
+                }
+            }
             let start = self.offset(list.height, rows.len());
             for (y, row) in rows
                 .iter()
                 .skip(start)
-                .take(usize::from(list.height))
+                .take(if self.view == View::Power {
+                    0
+                } else {
+                    usize::from(list.height)
+                })
                 .enumerate()
             {
                 let focused = start + y == self.selected;
@@ -616,21 +800,41 @@ impl Component for Panel {
                     height: 1,
                     ..list
                 };
+                let style = if focused {
+                    selected
+                } else if row.pinned {
+                    base.fg(palette.accent)
+                } else if y % 2 == 0 {
+                    base
+                } else {
+                    Style::default().fg(palette.text)
+                };
+                frame.render_widget(Block::default().style(style), line);
+                let track = slider::track(line);
+                let label = if matches!(row.action, Action::Level(_)) && !track.is_empty() {
+                    Rect {
+                        width: track.x - line.x,
+                        ..line
+                    }
+                } else {
+                    line
+                };
                 frame.render_widget(
                     Paragraph::new(format!(
                         "{}{}",
                         if focused { " › " } else { "   " },
                         row.label
                     ))
-                    .style(if focused {
-                        selected
-                    } else if row.pinned {
-                        base.fg(palette.accent)
-                    } else {
-                        base
-                    }),
-                    line,
+                    .style(style),
+                    label,
                 );
+                if let Action::Level(level) = row.action {
+                    let value = self
+                        .drag
+                        .filter(|(_, rect, _)| rect.y == track.y)
+                        .map_or(level.value, |(_, _, value)| value);
+                    slider::draw(frame, track, value, palette);
+                }
             }
             if rows.is_empty() && self.worker.is_none() {
                 let message = match self.view {
@@ -650,7 +854,9 @@ impl Component for Panel {
             format!("{}  {}", spinner[tick], self.status)
         } else if self.status.is_empty() {
             if self.view.clipboard() {
-                "↑/↓ Select  ·  Enter Copy or Restore  ·  F6 Switch tab  ·  F5 Refresh"
+                "↑/↓ Select  ·  Enter Copy or Restore  ·  Tab / Shift+Tab Switch tabs  ·  F5 Refresh"
+            } else if self.view == View::Power {
+                "Arrow keys Select  ·  Enter or click to choose"
             } else {
                 "↑/↓ Select  ·  Enter Activate  ·  Click a row to activate"
             }
@@ -694,6 +900,10 @@ impl Component for Panel {
                 state.running = false;
                 return;
             }
+            if let Some(view) = self.pending_view.take() {
+                self.switch_view(view);
+                return;
+            }
             self.status = response.1.unwrap_or_default();
             let selected_clip = self
                 .visible()
@@ -713,13 +923,30 @@ impl Component for Panel {
                         .position(|row| row.clip.is_some_and(|clip| clip.id == id))
                 })
                 .unwrap_or_else(|| self.selected.min(visible.len().saturating_sub(1)));
-            self.next_refresh = Instant::now() + Duration::from_secs(2);
-        } else if self.view == View::Monitor && Instant::now() >= self.next_refresh {
-            self.load(None);
         }
     }
 
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
+        if let Some((level, track, value)) = &mut self.drag {
+            match event {
+                Event::Mouse(Mouse::Hold { column, .. }) => {
+                    *value = slider::value_at(*track, *column, level.min);
+                    return EventOutcome::Consumed;
+                }
+                Event::Mouse(Mouse::Release {
+                    button: MouseButton::Left,
+                    column,
+                    ..
+                }) => {
+                    let command = level.set(slider::value_at(*track, *column, level.min));
+                    self.drag = None;
+                    self.load(Some(Work::Command(command)));
+                    return EventOutcome::Consumed;
+                }
+                Event::Resize(..) | Event::Key(_) => self.drag = None,
+                _ => {}
+            }
+        }
         if let Event::Mouse(Mouse::Press {
             button: MouseButton::Left,
             row,
@@ -740,7 +967,7 @@ impl Component for Panel {
                     );
                 }
             }
-            if self.view.clipboard() && self.prompt.is_none() && self.worker.is_none() {
+            if self.view.clipboard() && self.prompt.is_none() {
                 for ((view, _), tab) in CLIP_TABS
                     .into_iter()
                     .zip(segments(areas[5], CLIP_TABS.len()).iter())
@@ -753,11 +980,35 @@ impl Component for Panel {
             }
             let (list, _) = content(self.view, areas[2]);
             if self.prompt.is_none() && list.contains(point) {
+                if self.view == View::Power {
+                    if let Some(index) = power_cards(list)
+                        .iter()
+                        .position(|card| card.contains(point))
+                    {
+                        self.selected = index;
+                        self.activate(state);
+                    }
+                    return EventOutcome::Consumed;
+                }
                 let len = self.visible().len();
                 let index = self.offset(list.height, len) + usize::from(*row - list.y);
                 if index < len {
                     self.selected = index;
-                    self.activate(state);
+                    let track = slider::track(Rect {
+                        y: *row,
+                        height: 1,
+                        ..list
+                    });
+                    if let Some(Action::Level(level)) =
+                        self.visible().get(index).map(|row| &row.action)
+                    {
+                        if track.contains(point) && self.worker.is_none() {
+                            self.drag =
+                                Some((*level, track, slider::value_at(track, *column, level.min)));
+                        }
+                    } else {
+                        self.activate(state);
+                    }
                 }
                 return EventOutcome::Consumed;
             }
@@ -796,7 +1047,24 @@ impl Component for Panel {
         let page = usize::from(areas(state.dims)[2].height.max(1));
         match event {
             Event::Key(key) => match key.code {
-                _ if self.clip_key(key.code.clone()) || self.service_key(&key.code) => {}
+                _ if self.clipboard_tab(&key.code)
+                    || self.clip_key(key.code.clone())
+                    || self.service_key(&key.code)
+                    || self.adjust_level(&key.code) => {}
+                Key::Left if self.view == View::Power => {
+                    self.selected = self.selected.saturating_sub(1)
+                }
+                Key::Right if self.view == View::Power => {
+                    self.selected = (self.selected + 1).min(last)
+                }
+                Key::Up if self.view == View::Power => {
+                    self.selected = self
+                        .selected
+                        .saturating_sub(power_columns(areas(state.dims)[2]))
+                }
+                Key::Down if self.view == View::Power => {
+                    self.selected = (self.selected + power_columns(areas(state.dims)[2])).min(last)
+                }
                 Key::Enter => self.activate(state),
                 Key::F(5) => self.load(None),
                 Key::Up | Key::BackTab => self.selected = self.selected.saturating_sub(1),
@@ -835,7 +1103,7 @@ pub fn run(view: &str) -> io::Result<()> {
         "clipboard-wipe" => View::ClipboardWipe,
         "audio" => View::Audio,
         "brightness" => View::Brightness,
-        "monitor" => View::Monitor,
+        "monitor" => return monitor::run(),
         "power" => View::Power,
         "power-profile" => View::Profile,
         "wallpaper" => View::Wallpaper,
@@ -864,7 +1132,8 @@ pub fn run(view: &str) -> io::Result<()> {
         busy_since: Instant::now(),
         entry: input("clipboard-entry"),
         palette: Palette::load(),
-        next_refresh: Instant::now(),
+        drag: None,
+        pending_view: None,
     };
     panel.load(None);
     app.add_component(Box::new(panel));
