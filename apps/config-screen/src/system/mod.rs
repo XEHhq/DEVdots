@@ -64,6 +64,10 @@ impl View {
         }
     }
 
+    fn network(self) -> bool {
+        matches!(self, Self::Wifi | Self::Bluetooth)
+    }
+
     fn clipboard(self) -> bool {
         matches!(
             self,
@@ -145,7 +149,7 @@ impl Row {
     }
     fn shortcut(mut self, key: Key) -> Self {
         self.shortcut = Some(key);
-        self.pinned()
+        self
     }
 
     fn pinned(mut self) -> Self {
@@ -286,6 +290,7 @@ impl Panel {
         let filter = self.filter.value.to_lowercase();
         self.rows
             .iter()
+            .filter(|row| row.shortcut.is_none())
             .filter(|row| {
                 row.pinned || filter.is_empty() || row.label.to_lowercase().contains(&filter)
             })
@@ -393,6 +398,58 @@ impl Panel {
             None => {}
         }
     }
+    fn render_network(
+        &self,
+        frame: &mut Frame<'_>,
+        heading: Rect,
+        layout: &NetworkLayout,
+        count: usize,
+    ) {
+        let palette = &self.palette;
+        let base = Style::default().bg(palette.card).fg(palette.text);
+        let accent = Style::default()
+            .fg(palette.accent)
+            .add_modifier(Modifier::BOLD);
+        let muted = Style::default().fg(palette.muted);
+        frame.render_widget(Paragraph::new("  Radio controls").style(accent), heading);
+        for ((key, caption), button) in NETWORK_BUTTONS
+            .iter()
+            .zip(segments(layout.controls, NETWORK_BUTTONS.len()).iter())
+        {
+            let control = self
+                .rows
+                .iter()
+                .find(|row| row.shortcut.as_ref() == Some(key));
+            let enabled = self.worker.is_none() && (*key == Key::F(5) || control.is_some());
+            let label = if *key == Key::F(2) && button.width >= 23 {
+                control.map_or_else(|| (*caption).to_owned(), |row| format!("F2  {}", row.label))
+            } else {
+                (*caption).to_owned()
+            };
+            frame.render_widget(
+                Paragraph::new(format!("[ {label} ]")).style(if enabled { base } else { muted }),
+                *button,
+            );
+        }
+        let title = if self.view == View::Wifi {
+            " Wi-Fi networks "
+        } else {
+            " Bluetooth devices "
+        };
+        frame.render_widget(
+            network_frame().title(title).border_style(accent),
+            layout.frame,
+        );
+        frame.render_widget(
+            Paragraph::new(format!(
+                "  Filter: {}   ·   {count} items",
+                self.filter.value
+            ))
+            .style(base),
+            layout.search,
+        );
+    }
+
     fn service_key(&mut self, key: &Key) -> bool {
         if self.prompt.is_some() || self.worker.is_some() {
             return false;
@@ -517,8 +574,61 @@ fn segments(area: Rect, count: usize) -> std::rc::Rc<[Rect]> {
     Layout::horizontal(vec![Constraint::Fill(1); count]).split(area)
 }
 
+const NETWORK_BUTTONS: [(Key, &str); 3] = [
+    (Key::F(2), "F2  Radio"),
+    (Key::F(4), "F4  Scan"),
+    (Key::F(5), "F5  Refresh"),
+];
+
+struct NetworkLayout {
+    controls: Rect,
+    frame: Rect,
+    search: Rect,
+    list: Rect,
+    details: Rect,
+}
+
+fn network_frame() -> Block<'static> {
+    Block::default().borders(Borders::TOP)
+}
+
+fn network_layout(view: View, area: Rect) -> NetworkLayout {
+    let sections = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(if area.height >= 6 { 1 } else { 0 }),
+        Constraint::Min(0),
+    ])
+    .split(area);
+    let (frame, details) = content(view, sections[2]);
+    let inner = network_frame().inner(frame);
+    let search = Rect {
+        height: inner.height.min(1),
+        ..inner
+    };
+    let list = Rect {
+        y: search.bottom(),
+        height: inner.height.saturating_sub(search.height),
+        ..inner
+    };
+    NetworkLayout {
+        controls: sections[0],
+        frame,
+        search,
+        list,
+        details,
+    }
+}
+
+fn list_area(view: View, area: Rect) -> Rect {
+    if view.network() {
+        network_layout(view, area).list
+    } else {
+        content(view, area).0
+    }
+}
+
 fn content(view: View, area: Rect) -> (Rect, Rect) {
-    if matches!(view, View::Wifi | View::Bluetooth) && area.width >= 68 {
+    if view.network() && area.width >= 68 {
         let split = Layout::horizontal([Constraint::Min(44), Constraint::Length(28)]).split(area);
         (split[0], split[1].inner(Margin::new(1, 0)))
     } else if matches!(view, View::Wallpaper | View::LiveWallpaper)
@@ -595,14 +705,6 @@ fn toolbar(view: View, prompt: bool, back: bool) -> Vec<(Key, &'static str)> {
                 (Key::Esc, "Esc  Close"),
             ]
         };
-    }
-    if matches!(view, View::Wifi | View::Bluetooth) {
-        return vec![
-            (Key::F(2), "F2  Radio"),
-            (Key::F(4), "F4  Scan"),
-            (Key::F(5), "F5  Refresh"),
-            (Key::Esc, if back { "Esc  Back" } else { "Esc  Close" }),
-        ];
     }
     vec![
         (Key::F(5), "F5  Refresh"),
@@ -726,17 +828,19 @@ impl Component for Panel {
             } else {
                 format!("  {} items", rows.len())
             };
-            frame.render_widget(Paragraph::new(caption).style(base), areas[1]);
-            let (list, preview) = content(self.view, areas[2]);
-            if matches!(self.view, View::Wifi | View::Bluetooth) && !preview.is_empty() {
+            let (list, preview) = if self.view.network() {
+                let layout = network_layout(self.view, areas[2]);
+                self.render_network(frame, areas[1], &layout, rows.len());
+                (layout.list, layout.details)
+            } else {
+                frame.render_widget(Paragraph::new(caption).style(base), areas[1]);
+                content(self.view, areas[2])
+            };
+            if self.view.network() && !preview.is_empty() {
                 let detail = rows
                     .get(self.selected)
                     .and_then(|row| row.detail.as_deref())
-                    .unwrap_or(
-                        "F2 switches the radio.
-F4 scans for devices or networks.
-Type to filter the list.",
-                    );
+                    .unwrap_or("Select a network or device to see its connection details.");
                 frame.render_widget(
                     Paragraph::new(detail)
                         .wrap(ratatui::widgets::Wrap { trim: true })
@@ -850,9 +954,14 @@ Type to filter the list.",
                     View::Clipboard | View::ClipboardDelete => {
                         "No clipboard entries match. Copy something or press F2 to add text."
                     }
+                    View::Wifi | View::Bluetooth if !self.filter.value.is_empty() => {
+                        "No matches. Clear the filter to show all items."
+                    }
+                    View::Wifi => "No networks to show. Turn on Wi-Fi or try Scan.",
+                    View::Bluetooth => "No devices to show. Turn on Bluetooth or try Scan.",
                     _ => "No items to show",
                 };
-                frame.render_widget(Paragraph::new(message).style(base), areas[2]);
+                frame.render_widget(Paragraph::new(message).style(base), list);
             }
         }
         let status = if self.worker.is_some() {
@@ -988,7 +1097,23 @@ Type to filter the list.",
                     }
                 }
             }
-            let (list, _) = content(self.view, areas[2]);
+            if self.view.network() && self.prompt.is_none() {
+                let controls = network_layout(self.view, areas[2]).controls;
+                for ((key, _), button) in NETWORK_BUTTONS
+                    .iter()
+                    .zip(segments(controls, NETWORK_BUTTONS.len()).iter())
+                {
+                    if button.contains(point) {
+                        if *key == Key::F(5) {
+                            self.load(None);
+                        } else {
+                            self.service_key(key);
+                        }
+                        return EventOutcome::Consumed;
+                    }
+                }
+            }
+            let list = list_area(self.view, areas[2]);
             if self.prompt.is_none() && list.contains(point) {
                 if self.view == View::Power {
                     if let Some(index) = power_cards(list)
@@ -1054,7 +1179,7 @@ Type to filter the list.",
             return EventOutcome::Consumed;
         }
         let last = self.visible().len().saturating_sub(1);
-        let page = usize::from(areas(state.dims)[2].height.max(1));
+        let page = usize::from(list_area(self.view, areas(state.dims)[2]).height.max(1));
         match event {
             Event::Key(key) => match key.code {
                 _ if self.clipboard_tab(&key.code)

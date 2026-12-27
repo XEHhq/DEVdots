@@ -23,9 +23,9 @@ def terminal_text(output):
     return re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output).replace(b" ", b"")
 
 
-def run_tui(executable, env, actions, args=(), terminal_rows=30):
+def run_tui(executable, env, actions, args=(), terminal_rows=30, terminal_columns=100):
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", terminal_rows, 100, 0, 0))
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", terminal_rows, terminal_columns, 0, 0))
     process = subprocess.Popen(
         [executable, *args], stdin=slave, stdout=slave, stderr=slave,
         env=env, start_new_session=True,
@@ -218,14 +218,21 @@ elif name == "ffmpeg":
 
     close = (b"\x1b", None)
     panel("wifi", [
-        (b"", (b"Cafe:secure", b"Openhotspot", b"Connection")),
+        (b"", (b"Radiocontrols", b"Wi-Finetworks", b"Cafe:secure", b"Openhotspot", b"Connection")),
         (b"\x1bOS", called("nmcli", "device", "wifi", "list", "--rescan", "yes")),
         (b"", b"Done"),
         close,
     ])
+    scan = json.dumps(["nmcli", "device", "wifi", "list", "--rescan", "yes"])
+    prior_scans = actions.read_text().splitlines().count(scan)
     panel("wifi", [
-        (b"", (b"Cafe:secure", b"Openhotspot")),
-        (b"Open hotspot\r", called("nmcli", "--wait", "18", "device", "wifi", "connect", "Open hotspot")),
+        (b"", (b"TurnWi-Fioff", b"Openhotspot")),
+        (b"does not exist", b"Nomatches"),
+        # Scan stays clickable above the filtered device list.
+        (b"\x1b[<0;40;7M", lambda: actions.read_text().splitlines().count(scan) > prior_scans),
+        (b"", b"Done"),
+        (b"\x7f" * len("does not exist") + b"Open hotspot\r",
+         called("nmcli", "--wait", "18", "device", "wifi", "connect", "Open hotspot")),
         close,
     ])
     panel("wifi", [
@@ -237,10 +244,15 @@ elif name == "ffmpeg":
     assert "fixture pass" not in actions.read_text()
 
     panel("bluetooth", [
-        (b"", b"FixtureHeadphones"),
-        (b"\x1b[<0;5;9M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
+        (b"", (b"Radiocontrols", b"Bluetoothdevices", b"FixtureHeadphones")),
+        (b"\x1b[<0;5;11M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
         close,
     ])
+    run_tui(config, fixture_env, [
+        (b"", (b"Radiocontrols", b"Bluetoothdevices", b"FixtureHeadphones")),
+        (b"no fixture", b"Nomatches"),
+        close,
+    ], args=["system", "bluetooth"], terminal_rows=19, terminal_columns=55)
     database = fixture / "state/devdots/clipboard/history.sqlite3"
 
     def clip_state(text, *, pinned=None, trashed=None, absent=False):

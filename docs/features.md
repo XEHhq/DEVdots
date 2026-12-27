@@ -72,6 +72,11 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 
 Use the arrow keys to move and Enter to activate, or click a row. Type to filter when the view shows a filter field. F5 refreshes and Escape cancels a prompt, returns to the controls menu, or closes the panel.
 
+Wi-Fi and Bluetooth keep the radio switch, scan, and refresh buttons in a
+**Radio controls** section above the searchable **Wi-Fi networks** or
+**Bluetooth devices** list. Use **F2**, **F4**, or **F5** to activate the
+controls while browsing devices.
+
 For audio and brightness, drag the slider and release to apply the value. With
 a slider selected, use **Left** or **Right** for five-point steps and **Home**
 or **End** for the endpoints. The brightness slider preserves a visible minimum.
