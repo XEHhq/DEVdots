@@ -85,6 +85,40 @@ QUICKSHELF_WINDOW_MODE=flexible DISPLAY=:fixture devdots app-shelf
 grep -Fxq -- quickshelf-flexible "$SHELF_TEST_LOG.kitty"
 
 
+# A watcher that exits must stop its partner and leave captured data available.
+cat > "$HOME/.local/bin/wl-paste" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$1" = --type && "$3" = --watch ]]
+if [[ "$2" = image ]]; then
+    sleep 20 &
+    sleeper=$!
+    trap 'kill "$sleeper"; touch "$SHELF_TEST_LOG.watch-stopped"; exit 0' TERM
+    printf '%s' 'image fixture' | "${@:4}"
+    touch "$SHELF_TEST_LOG.watch-ready"
+    wait "$sleeper"
+else
+    printf '%s' 'text fixture' | "${@:4}"
+    for _ in {1..50}; do
+        if [[ -f "$SHELF_TEST_LOG.watch-ready" ]]; then exit 0; fi
+        sleep .1
+    done
+    exit 1
+fi
+STUB
+chmod +x "$HOME/.local/bin/wl-paste"
+XDG_STATE_HOME="$fixture/state" timeout 10s devdots clipboard-watch
+test -f "$SHELF_TEST_LOG.watch-stopped"
+python3 - "$fixture/state/devdots/clipboard/history.sqlite3" <<'PYTEST'
+import sqlite3
+import sys
+
+with sqlite3.connect(sys.argv[1]) as connection:
+    clips = set(connection.execute("SELECT kind, payload FROM clips"))
+assert clips == {("text", b"text fixture"), ("image", b"image fixture")}, clips
+PYTEST
+rm "$HOME/.local/bin/wl-paste"
+
 for command in gtk-launch xdg-open; do
     cat > "$HOME/.local/bin/$command" <<'STUB'
 #!/bin/sh

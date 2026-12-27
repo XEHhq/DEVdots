@@ -191,7 +191,7 @@ watch_clipboard() {
     text_pid=$!
     wl-paste --type image --watch "$app" clipboard-capture image &
     image_pid=$!
-    trap 'kill "$text_pid" "$image_pid" 2>/dev/null || true' EXIT
+    trap "kill $text_pid $image_pid 2>/dev/null || true; wait $text_pid $image_pid 2>/dev/null || true" EXIT
     trap 'exit 0' TERM INT HUP
     wait -n "$text_pid" "$image_pid"
 }
