@@ -163,10 +163,16 @@ between fields. Enter previews a typed value and Esc returns to tab
 navigation. Clicking a field starts editing it. F1–F5 and mouse clicks can
 also select tabs.
 
-GUI contains opacity, keyboard layout, and scrolling. Defaults contains the
-terminal, editor, file manager, and browser. Enter a desktop ID such as
-`org.mozilla.firefox.desktop` for the browser. Saving sets the desktop's
-default browser through `xdg-settings` in a graphical session.
+Open **Defaults** and choose **Terminal**, **Editor**, **File manager**, or
+**Default browser**. Click **Choose app** or press **Enter** to open the
+installed-app picker. Type to search, then click an app or select it with the
+arrow keys and Enter. **F2** switches between matching apps and all installed
+apps. **F3** lets you enter a desktop ID or supported executable manually.
+
+Select **Save** or press **Ctrl+S** to keep the choices. In a graphical
+session, saving a desktop entry for the browser or file manager registers it
+with the desktop. Use `devdots edit FILE` or the configured shell editor to
+open files with the selected editor.
 
 Animations, wallpaper, and Hyprland settings can preview before saving.
 Press Enter to preview a typed value once it is complete. Wallpaper preview

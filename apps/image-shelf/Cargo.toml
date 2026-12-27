@@ -5,6 +5,7 @@ edition = "2021"
 description = "DEVdots Image Shelf built on the QuickShelf TUI framework"
 
 [dependencies]
+devdots-desktop-apps = { path = "../desktop-apps" }
 quickshelf = { path = "../../quickShell" }
 ratatui = "0.27.0"
 serde = { version = "1.0", features = ["derive"] }

@@ -364,6 +364,56 @@ elif name == "ffmpeg":
                    (b"\x1b", b"DEVdotscontrols"), close])
 
 
+def check_application_picker(config, root, env):
+    fixture = root / "app-picker"
+    desktop = fixture / "data/applications"
+    bin_dir = fixture / "bin"
+    desktop.mkdir(parents=True)
+    bin_dir.mkdir()
+    for name, title, metadata in [
+        ("browser-fixture", "Browser Fixture", "MimeType=x-scheme-handler/https;"),
+        ("terminal-fixture", "Terminal Fixture", "Categories=TerminalEmulator;"),
+        ("editor-fixture", "Editor Fixture", "MimeType=text/plain;"),
+        ("files-fixture", "Files Fixture", "MimeType=inode/directory;"),
+        ("other-fixture", "Other Fixture", "Categories=AudioVideo;"),
+        ("hidden-fixture", "Hidden Fixture", "Hidden=true"),
+    ]:
+        (desktop / f"{name}.desktop").write_text(
+            f"[Desktop Entry]\nType=Application\nName={title}\nExec=true\n{metadata}\n")
+    for command in ("xdg-settings", "xdg-mime"):
+        stub = bin_dir / command
+        stub.write_text('#!/bin/sh\nprintf "%s %s\n" "${0##*/}" "$*" >> "$APP_ACTION_LOG"\n')
+        stub.chmod(0o755)
+    log = fixture / "app-actions"
+    fixture_env = dict(env, XDG_CONFIG_HOME=str(fixture / "config"),
+                       XDG_DATA_HOME=str(fixture / "data"), XDG_DATA_DIRS=str(fixture / "system"),
+                       PATH=f"{bin_dir}:{env['PATH']}", DISPLAY=":fixture", APP_ACTION_LOG=str(log))
+    run_tui(config, fixture_env, [
+        (b"", b"Font"),
+        (b"\x1b[C", (b"Defaultbrowser", b"[Chooseapp")),
+        (b"\r", (b"Chooseterminal", b"terminal-fixture.desktop")),
+        (b"Terminal Fixture\r", b"Unsavedchanges"),
+        (b"\x1b[B\r", (b"Chooseeditor", b"editor-fixture.desktop")),
+        (b"Editor Fixture\r", b"Unsavedchanges"),
+        (b"\x1b[B\r", (b"Choosedefaultbrowser", b"browser-fixture.desktop")),
+        (b"\x1bOQ", b"other-fixture.desktop"),
+        (b"\x1b", b"Defaultbrowser"),
+        (b"\rBrowser Fixture\r", b"Unsavedchanges"),
+        (b"\x1b[B\r", (b"Choosefilemanager", b"files-fixture.desktop")),
+        # First app row in the picker. Click selects it without launching it.
+        (b"\x1b[<0;7;6M", b"Unsavedchanges"),
+        (b"\x13", b"saved"),
+        (b"\x1b", None),
+    ])
+    for key, value in [("terminal", "terminal-fixture"), ("editor", "editor-fixture"),
+                       ("browser", "browser-fixture"), ("file_manager", "files-fixture")]:
+        assert subprocess.check_output([config, "get", key], env=fixture_env) == f"{value}.desktop\n".encode()
+    assert log.read_text().splitlines() == [
+        "xdg-settings set default-web-browser browser-fixture.desktop",
+        "xdg-mime default files-fixture.desktop inode/directory",
+    ]
+
+
 def main(config, shelf):
     config = Path(config).resolve()
     shelf = Path(shelf).resolve()
@@ -438,6 +488,7 @@ def main(config, shelf):
 
         check_launch_progress(config, shelf, root, launch_env)
         check_system_panels(config, root, launch_env)
+        check_application_picker(config, root, launch_env)
 
         (appdir / "missing.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=Broken Fixture\n"
@@ -558,9 +609,9 @@ def main(config, shelf):
             (b"", b"Font"),
             # Browse with the arrows, then edit the highlighted field.
             (b"\x1b[C", b"Defaultbrowser"),
-            (b"\x1b[B\r\x7f\x7f\x7f\x7fmicro", b"micro"),
-            # Escape returns to tab navigation, allowing Right to switch tabs.
-            (b"\x1b", b"Tabs"),
+            (b"\x1b[B\r", b"Chooseeditor"),
+            (b"\x1bOR", b"DesktopIDorexecutablecommand"),
+            (b"\x7f\x7f\x7f\x7fmicro\r", b"micro"),
             (b"\x1b[C", b"Wallpaperpath"),
             (b"\x13\x1b", None),
         ])

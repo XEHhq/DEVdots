@@ -5,6 +5,7 @@ edition = "2021"
 description = "DEVdots Configuration Screen built on the QuickShelf TUI framework"
 
 [dependencies]
+devdots-desktop-apps = { path = "../desktop-apps" }
 quickshelf = { path = "../../quickShell" }
 dirs = "5.0"
 toml = "0.8"

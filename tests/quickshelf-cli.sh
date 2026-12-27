@@ -123,6 +123,7 @@ for command in gtk-launch xdg-open; do
     cat > "$HOME/.local/bin/$command" <<'STUB'
 #!/bin/sh
 printf '%s: %s\n' "${0##*/}" "$1" >> "$SHELF_TEST_LOG"
+printf '%s\n' "$@" > "$SHELF_TEST_LOG.argv"
 STUB
     chmod +x "$HOME/.local/bin/$command"
 done
@@ -135,6 +136,12 @@ cat > "$XDG_CONFIG_HOME/matugen/reload-theme.sh" <<'STUB'
 echo "theme reloaded" >> "$SHELF_TEST_LOG"
 STUB
 chmod +x "$HOME/.local/bin/xdg-user-dir" "$XDG_CONFIG_HOME/matugen/reload-theme.sh"
+
+ln -s "$repo/scripts/devdots" "$HOME/.local/bin/devdots-editor"
+devdots config set editor editor-fixture.desktop
+devdots-editor "$HOME/Desktop/a file.txt"
+[[ "$(cat "$SHELF_TEST_LOG.argv")" == "$(printf '%s\n' -- editor-fixture.desktop "$HOME/Desktop/a file.txt")" ]]
+devdots config set editor nano
 
 [[ "$(devdots menu --list)" == $'config-screen\nimage-shelf\nshelf-tui' ]]
 [[ "$(devdots shelf list)" == 'shelf is empty' ]]

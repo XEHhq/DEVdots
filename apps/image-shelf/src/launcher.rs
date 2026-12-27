@@ -15,7 +15,6 @@ use ratatui::{
     Frame,
 };
 use std::{
-    collections::BTreeSet,
     env, fs,
     io::{self, Read, Seek},
     ops::Range,
@@ -75,75 +74,6 @@ impl Entry {
                 Some(reader.decode().ok()?.thumbnail_exact(12, 12).to_rgba8())
             })
             .as_ref()
-    }
-}
-
-fn desktop_files(
-    root: &Path,
-    directory: &Path,
-    seen: &mut BTreeSet<String>,
-    apps: &mut Vec<Entry>,
-) {
-    let Ok(children) = fs::read_dir(directory) else {
-        return;
-    };
-    let mut children: Vec<_> = children.flatten().collect();
-    children.sort_by_key(|entry| entry.file_name());
-    for child in children {
-        let path = child.path();
-        if child.file_type().is_ok_and(|kind| kind.is_dir()) {
-            desktop_files(root, &path, seen, apps);
-            continue;
-        }
-        if path.extension().and_then(|ext| ext.to_str()) != Some("desktop") {
-            continue;
-        }
-        let id = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('/', "-");
-        if !seen.insert(id.clone()) {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&path) else {
-            continue;
-        };
-        let mut fields = text
-            .lines()
-            .skip_while(|line| line.trim() != "[Desktop Entry]")
-            .skip(1)
-            .take_while(|line| !line.starts_with('['))
-            .filter_map(|line| line.split_once('='))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        if fields.remove("Type") != Some("Application")
-            || fields.get("Hidden") == Some(&"true")
-            || fields.get("NoDisplay") == Some(&"true")
-        {
-            continue;
-        }
-        if let Some(name) = fields.get("Name") {
-            apps.push(Entry {
-                name: name.chars().filter(|ch| !ch.is_control()).collect(),
-                path,
-                window_classes: [
-                    fields.get("StartupWMClass").copied().unwrap_or_default(),
-                    id.trim_end_matches(".desktop"),
-                    // Flatpak and other reverse-DNS entries can use the short app ID.
-                    id.trim_end_matches(".desktop")
-                        .rsplit('.')
-                        .next()
-                        .unwrap_or_default(),
-                ]
-                .into_iter()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(str::to_owned)
-                .collect(),
-                icon: fields.get("Icon").map(|value| value.trim().to_owned()),
-                thumbnail: OnceLock::new(),
-            });
-        }
     }
 }
 
@@ -603,19 +533,30 @@ fn launcher_settings() -> (ProgressStyle, u16) {
 }
 
 pub fn run() -> io::Result<()> {
-    let system =
-        env::var_os("XDG_DATA_DIRS").unwrap_or_else(|| "/usr/local/share:/usr/share".into());
-    let mut apps = Vec::new();
-    let mut seen = BTreeSet::new();
-    let data_roots = dirs::data_dir()
+    let data_roots = devdots_desktop_apps::data_roots();
+    let apps = devdots_desktop_apps::installed(&data_roots)
         .into_iter()
-        .chain(env::split_paths(&system))
-        .collect::<Vec<_>>();
-    for dir in &data_roots {
-        let root = dir.join("applications");
-        desktop_files(&root, &root, &mut seen, &mut apps);
-    }
-    apps.sort_by_key(|app| app.name.to_lowercase());
+        .map(|app| {
+            let id = app.id.trim_end_matches(".desktop");
+            let window_classes = [
+                app.startup_class.as_deref().unwrap_or_default(),
+                id,
+                id.rsplit('.').next().unwrap_or_default(),
+            ]
+            .into_iter()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .collect();
+            Entry {
+                name: app.name,
+                path: app.path,
+                window_classes,
+                icon: app.icon,
+                thumbnail: OnceLock::new(),
+            }
+        })
+        .collect();
     let (progress_style, page_size) = launcher_settings();
     let mut launcher = Launcher {
         query: Input::new("search").placeholder("Search applications"),

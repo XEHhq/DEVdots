@@ -16,7 +16,11 @@ end
 # Default applications exported as environment variables.
 # Change these env vars instead of editing individual configs.
 set -x TERMINAL kitty
-set -x EDITOR nano
+if test -x "$HOME/.local/bin/devdots-editor"
+    set -gx EDITOR "$HOME/.local/bin/devdots-editor"
+else
+    set -gx EDITOR nano
+end
 set -x BROWSER brave-origin
 set -x FILE_EXPLORER nautilus
 set -x SHELL /usr/bin/fish
@@ -333,7 +337,6 @@ end
 # Default applications exported as environment variables.
 # Change these env vars instead of editing individual configs.
 set -x TERMINAL kitty
-set -x EDITOR nano
 set -x BROWSER brave-origin
 set -x FILE_EXPLORER nautilus
 set -x SHELL /usr/bin/fish

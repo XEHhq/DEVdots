@@ -390,7 +390,7 @@ impl Component for Monitor {
         frame.render_widget(Paragraph::new(summary).style(card), rows[1]);
         for ((sort, label), rect) in SORTS.into_iter().zip(sort_areas(rows[2]).iter()) {
             frame.render_widget(
-                Paragraph::new(format!("  Sort · {label}")).style(if sort == self.sort {
+                Paragraph::new(format!("  [ Sort · {label} ]")).style(if sort == self.sort {
                     selected
                 } else {
                     card
@@ -400,7 +400,7 @@ impl Component for Monitor {
         }
         frame.render_widget(
             Paragraph::new(format!(
-                "PID       CPU       RAM         Process   /   Search: {}",
+                "PID       CPU       RAM         PROCESS   /   Search: {}",
                 self.filter.value
             ))
             .style(accent),

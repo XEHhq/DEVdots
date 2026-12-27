@@ -646,9 +646,9 @@ impl Component for Panel {
                         && matches!(current, View::ClipboardDelete | View::ClipboardWipe));
                 frame.render_widget(
                     Paragraph::new(if active {
-                        format!("  ●  {label}")
+                        format!("  ●  [ {label} ]")
                     } else {
-                        format!("     {label}")
+                        format!("     [ {label} ]")
                     })
                     .style(if active { selected } else { base }),
                     *tab,
@@ -661,8 +661,11 @@ impl Component for Panel {
             );
         }
         frame.render_widget(
-            Paragraph::new(format!("  {}", self.view.title()))
-                .style(base.fg(palette.accent).add_modifier(Modifier::BOLD)),
+            Paragraph::new(format!("  ▰  {}  ━━━━━━━━━", self.view.title())).style(
+                Style::default()
+                    .fg(palette.accent)
+                    .add_modifier(Modifier::BOLD),
+            ),
             areas[0],
         );
         if let Some(prompt) = &self.prompt {
@@ -800,14 +803,23 @@ Type to filter the list.",
                     height: 1,
                     ..list
                 };
-                let style = if focused {
+                let passive = matches!(row.action, Action::Info);
+                let style = if focused && !passive {
                     selected
                 } else if row.pinned {
-                    base.fg(palette.accent)
+                    base.fg(palette.accent).add_modifier(Modifier::BOLD)
+                } else if passive {
+                    Style::default().fg(palette.muted)
                 } else if y % 2 == 0 {
                     base
                 } else {
                     Style::default().fg(palette.text)
+                };
+                let marker = match (focused, &row.action) {
+                    (true, Action::Info) => " › · ",
+                    (false, Action::Info) => "   · ",
+                    (true, _) => " ▶   ",
+                    (false, _) => "   › ",
                 };
                 frame.render_widget(Block::default().style(style), line);
                 let track = slider::track(line);
@@ -820,12 +832,7 @@ Type to filter the list.",
                     line
                 };
                 frame.render_widget(
-                    Paragraph::new(format!(
-                        "{}{}",
-                        if focused { " › " } else { "   " },
-                        row.label
-                    ))
-                    .style(style),
+                    Paragraph::new(format!("{marker}{}", row.label)).style(style),
                     label,
                 );
                 if let Action::Level(level) = row.action {
@@ -872,7 +879,10 @@ Type to filter the list.",
         );
         let actions = toolbar(self.view, self.prompt.is_some(), self.return_to_menu);
         for ((_, caption), button) in actions.iter().zip(segments(areas[4], actions.len()).iter()) {
-            frame.render_widget(Paragraph::new(*caption).style(base), *button);
+            frame.render_widget(
+                Paragraph::new(format!("[ {caption} ]")).style(base),
+                *button,
+            );
         }
     }
 

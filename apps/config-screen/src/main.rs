@@ -9,17 +9,19 @@ use quickshelf::{
 use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
     style::{Color, Modifier, Style},
-    widgets::Paragraph,
+    widgets::{Block, Borders, Paragraph},
     Frame,
 };
 use std::io;
+mod app_picker;
 mod bindings;
 mod notifications;
 mod settings;
 mod system;
+use app_picker::{Outcome as PickerOutcome, Picker, Role};
 use settings::{
-    apply_wallpaper, choices, invalid, save_changes, set_system_browser, validate, Preview,
-    UserConfig,
+    apply_wallpaper, choices, invalid, save_changes, set_system_browser, set_system_file_manager,
+    validate, Preview, UserConfig,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -69,7 +71,7 @@ impl Section {
             Self::Defaults => &[
                 (1, "Terminal"),
                 (2, "Editor"),
-                (4, "Default browser (.desktop ID)"),
+                (4, "Default browser"),
                 (5, "File manager"),
             ],
             Self::Wallpaper => &[
@@ -111,6 +113,8 @@ struct ConfigScreen {
     history: Vec<(usize, String)>,
     preview: Preview,
     confirm_discard: bool,
+    picker: Option<Picker>,
+    catalog: Vec<devdots_desktop_apps::DesktopApp>,
 }
 
 impl ConfigScreen {
@@ -138,6 +142,8 @@ impl ConfigScreen {
             history: Vec::new(),
             preview: Preview::default(),
             confirm_discard: false,
+            picker: None,
+            catalog: devdots_desktop_apps::installed(&devdots_desktop_apps::data_roots()),
         })
     }
 
@@ -153,6 +159,20 @@ impl ConfigScreen {
         self.replace_number = enabled && numeric_input(self.focus);
         self.capturing = false;
         self.fields[self.focus].focused = enabled;
+    }
+
+    fn edit_field(&mut self) {
+        if let Some(role) = Role::for_field(self.focus) {
+            self.set_editing(false);
+            self.picker = Some(Picker::new(
+                self.focus,
+                role,
+                &self.fields[self.focus].value,
+                &self.catalog,
+            ));
+        } else {
+            self.set_editing(true);
+        }
     }
 
     fn fields_for(&self, section: Section) -> Vec<(usize, &str)> {
@@ -285,6 +305,7 @@ impl ConfigScreen {
             return Ok(());
         }
         let browser = changes.iter().any(|(index, _)| *index == 4);
+        let files = changes.iter().any(|(index, _)| *index == 5);
         let wallpaper_path = changes.iter().any(|(index, _)| *index == 3);
         let wallpaper = changes
             .iter()
@@ -344,6 +365,9 @@ impl ConfigScreen {
             if browser {
                 set_system_browser(self.original.values()[4])?;
             }
+            if files {
+                set_system_file_manager(self.original.values()[5])?;
+            }
             Ok::<_, io::Error>(())
         })();
         apply
@@ -394,6 +418,10 @@ impl Component for ConfigScreen {
     }
 
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
+        if let Some(picker) = &self.picker {
+            picker.render(frame, area);
+            return;
+        }
         Panel::new("config")
             .title(" DEVdots Configuration ")
             .render(frame, area, state);
@@ -408,9 +436,18 @@ impl Component for ConfigScreen {
             } else {
                 Style::default().fg(Color::Gray).bg(Color::DarkGray)
             };
-            frame.render_widget(Paragraph::new(section.label()).centered().style(style), tab);
+            frame.render_widget(
+                Paragraph::new(if *section == self.section {
+                    format!("[ {} ]", section.label())
+                } else {
+                    section.label().into()
+                })
+                .centered()
+                .style(style),
+                tab,
+            );
         }
-        for (label, &button) in ["Undo (Ctrl+Z)", "Save (Ctrl+S)"]
+        for (label, &button) in ["[ Undo (Ctrl+Z) ]", "[ Save (Ctrl+S) ]"]
             .iter()
             .zip(actions(layout[0]).iter())
         {
@@ -422,6 +459,18 @@ impl Component for ConfigScreen {
             );
         }
 
+        let header = Rect {
+            y: layout[0].y + 2,
+            height: layout[0].height.saturating_sub(2),
+            ..layout[0]
+        };
+        frame.render_widget(
+            Block::default()
+                .borders(Borders::BOTTOM)
+                .title(format!(" ▰  {} settings ", self.section.label()))
+                .title_style(Style::default().add_modifier(Modifier::BOLD)),
+            header,
+        );
         let body = layout[1];
         for (index, label, area) in self.field_rows(body) {
             let label_area = Rect {
@@ -435,25 +484,47 @@ impl Component for ConfigScreen {
                     "› "
                 }
             } else {
-                "  "
+                "· "
             };
-            let choice_hint = if index == PAGE_LIMIT {
+            let choice_hint = if Role::for_field(index).is_some() {
+                "   [ Choose app › ]"
+            } else if index == PAGE_LIMIT {
                 "  (1–24)"
             } else if choices(index).is_empty() {
                 ""
             } else {
                 "  ‹ / ›"
             };
+            let label_style = if index == self.focus {
+                Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
+            } else {
+                Style::default()
+            };
             frame.render_widget(
-                Paragraph::new(format!("{marker}{label}{choice_hint}")),
+                Paragraph::new(format!(" {marker}{label}{choice_hint}")).style(label_style),
                 label_area,
             );
             if area.height > 1 {
-                self.fields[index].render(
-                    frame,
-                    Rect::new(area.x, area.y + 1, area.width, area.height - 1),
-                    state,
+                let field_area = Rect::new(
+                    area.x + 2,
+                    area.y + 1,
+                    area.width.saturating_sub(4),
+                    area.height - 1,
                 );
+                if self.editing && index == self.focus {
+                    self.fields[index].render(frame, field_area, state);
+                } else {
+                    let value = self.fields[index].value();
+                    let value = if value.is_empty() {
+                        "Unset"
+                    } else {
+                        self.catalog
+                            .iter()
+                            .find(|app| app.id == value)
+                            .map_or(value, |app| app.name.as_str())
+                    };
+                    frame.render_widget(Paragraph::new(format!("  {value}")), field_area);
+                }
             }
         }
         let hint = if self.capturing {
@@ -463,7 +534,7 @@ impl Component for ConfigScreen {
         } else if self.editing {
             "↑/↓ Fields   ←/→ Choices   Enter Preview   Esc Back"
         } else {
-            "←/→ Tabs   ↑/↓ Fields   Enter Edit   Esc Close"
+            "←/→ Tabs   ↑/↓ Options   Enter Choose or edit   Esc Close"
         };
         frame.render_widget(
             Paragraph::new(if state.message.is_empty() {
@@ -479,6 +550,24 @@ impl Component for ConfigScreen {
     }
 
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
+        if let Some(picker) = &mut self.picker {
+            match picker.handle(event, state) {
+                PickerOutcome::Active => {}
+                PickerOutcome::Cancel => self.picker = None,
+                PickerOutcome::Select(value) => {
+                    self.picker = None;
+                    let index = self.focus;
+                    let previous = self.fields[index].value.clone();
+                    if value != previous {
+                        self.history.push((index, previous));
+                        self.set_value(index, value);
+                        self.preview_field(index, state);
+                    }
+                    self.update_warning(state);
+                }
+            }
+            return EventOutcome::Consumed;
+        }
         let layout = sections(state.dims);
         let click = clicked(event);
         let tab =
@@ -581,7 +670,7 @@ impl Component for ConfigScreen {
                 return EventOutcome::Ignored;
             };
             self.focus(index);
-            self.set_editing(true);
+            self.edit_field();
         } else if matches!(
             code,
             Some(KeyEventCode::Up | KeyEventCode::Down | KeyEventCode::Tab | KeyEventCode::BackTab)
@@ -596,7 +685,7 @@ impl Component for ConfigScreen {
             } else if self.editing {
                 self.preview_field(self.focus, state);
             } else if !self.fields_for(self.section).is_empty() {
-                self.set_editing(true);
+                self.edit_field();
             }
         } else if !self.editing
             && self.section == Section::Keybinds

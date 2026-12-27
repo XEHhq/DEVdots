@@ -380,6 +380,15 @@ pub fn set_system_browser(browser: &str) -> io::Result<()> {
     Ok(())
 }
 
+pub fn set_system_file_manager(value: &str) -> io::Result<()> {
+    if (std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some())
+        && value.ends_with(".desktop")
+    {
+        desktop_command("xdg-mime", &["default", value, "inode/directory"])?;
+    }
+    Ok(())
+}
+
 pub fn apply_wallpaper(config: &UserConfig) -> io::Result<()> {
     if !in_hyprland() {
         return Ok(());

@@ -2,16 +2,11 @@ local setting = require("settings")
 
 local function app(key, fallback)
     local value = setting(key, fallback)
-    if value:match("^[%w_][%w_.-]*$") then return value end
-    return fallback
+    if not value:match("^[%w_][%w_.-]*$") then return fallback end
+    if value:match("%.desktop$") then return "gtk-launch -- " .. value end
+    return value
 end
 
 FILE_EXPLORER = app("FILE_MANAGER", "nautilus")
 TERMINAL = app("TERMINAL", "kitty")
-
-local browser = app("BROWSER", "")
-if browser:match("%.desktop$") then
-    BROWSER = "gtk-launch " .. browser
-else
-    BROWSER = app("BROWSER", "brave-origin")
-end
+BROWSER = app("BROWSER", "brave-origin")

@@ -131,7 +131,11 @@ EOF
 chmod +x "$FIXTURE/bin/gh"
 cat > "$TEST_APP_ASSET" <<'STUB'
 #!/bin/sh
-printf '%s\n' "$*"
+if [ "$*" = 'get file_manager' ]; then
+    printf '%s\n' "${TEST_FILE_MANAGER:-nautilus}"
+else
+    printf '%s\n' "$*"
+fi
 STUB
 cat > "$FIXTURE/bin/curl" <<'EOF'
 #!/bin/bash
@@ -190,6 +194,11 @@ if [[ $(uname -m) == x86_64 ]]; then
 fi
 grep -Fxq 'default org.gnome.Nautilus.desktop inode/directory' "$XDG_CONFIG_HOME/folder-default" ||
     fail "Nautilus folder association was not set"
+[ -L "$HOME/.local/bin/devdots-editor" ] || fail "editor launcher not installed"
+( cd "$SANDBOX_REPO" && TEST_FILE_MANAGER=fixture-files.desktop bash install.sh --skip-deps > "$FIXTURE/update.log" 2>&1 ) ||
+    fail "sandboxed update failed"
+grep -Fxq 'default fixture-files.desktop inode/directory' "$XDG_CONFIG_HOME/folder-default" ||
+    fail "update did not preserve the configured file manager"
 grep -Fq '"SUPER + I", hl.dsp.exec_cmd("$HOME/.local/bin/devdots finder")' hypr/keybinds.lua ||
     fail "Finder shortcut is missing"
 [ -f "$HOME/.config/devdots/devdots.bash" ] || fail "bash aliases not installed"

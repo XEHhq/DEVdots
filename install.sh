@@ -543,6 +543,7 @@ CONFIG_TUI_GITHUB_REPO="${CONFIG_TUI_GITHUB_REPO:-DEVdots}"
 install_qs_container() {
     mkdir -p "$HOME/.local/bin"
     ln -sfn "$DOTFILES_DIR/scripts/qs" "$HOME/.local/bin/qs"
+    ln -sfn "$DOTFILES_DIR/scripts/devdots" "$HOME/.local/bin/devdots-editor"
     ok "DEVdots qs launcher linked to ~/.local/bin/qs"
 }
 
@@ -754,9 +755,15 @@ if ! "$DOTFILES_DIR/scripts/fetch-xehfinder.sh"; then
     warn "XEHfinder could not be updated. An existing installation remains available."
 fi
 
-if command -v nautilus >/dev/null && command -v xdg-mime >/dev/null; then
-    xdg-mime default org.gnome.Nautilus.desktop inode/directory ||
-        warn "Could not set Nautilus as the default for opening folders."
+if command -v xdg-mime >/dev/null; then
+    file_manager=$("${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen" get file_manager 2>/dev/null) || file_manager=nautilus
+    if [[ "${file_manager:-nautilus}" == nautilus ]] && command -v nautilus >/dev/null; then
+        file_manager=org.gnome.Nautilus.desktop
+    fi
+    if [[ "$file_manager" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.desktop$ ]]; then
+        xdg-mime default "$file_manager" inode/directory ||
+            warn "Could not set the default application for opening folders."
+    fi
 fi
 
 # Generate initial devdots.conf so Hyprland doesn't fail on first run

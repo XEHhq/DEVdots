@@ -1,6 +1,10 @@
 # DEVdots aliases and pacman helper (Arch Linux only).
 # Sourced from ~/.bashrc via the managed block added by install.sh.
 
+if [ -x "$HOME/.local/bin/devdots-editor" ]; then
+    export EDITOR="$HOME/.local/bin/devdots-editor"
+fi
+
 # devdots CLI: setup, update, doctor, version, wallpaper
 alias devdots-setup='devdots setup'
 alias devdots-update='devdots update'
