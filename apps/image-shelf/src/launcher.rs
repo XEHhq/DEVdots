@@ -2,12 +2,13 @@ use crate::launch_watch::LaunchWatch;
 use quickshelf::{
     components::Input,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
+    layout::{MainContent, Margin},
     state::AppState,
-    window::FlexibleWindow,
+    window::{FitAxis, FlexibleWindow},
     App, Component, ComponentId, Event, EventOutcome,
 };
 use ratatui::{
-    layout::{Constraint, Layout, Position, Rect},
+    layout::{Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
@@ -146,18 +147,14 @@ fn desktop_files(
     }
 }
 
-fn rows(area: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Min(0),
-        Constraint::Length(1),
-    ])
-    .margin(1)
-    .split(area)
-}
-
-// The border, search box and footer occupy six rows.
-const CHROME_ROWS: u16 = 6;
+const LAUNCHER_LAYOUT: MainContent = MainContent {
+    margin: Margin::new(2, 1),
+    padding: Margin::new(2, 1),
+    border: 1,
+    header_rows: 3,
+    footer_rows: 1,
+};
+const ICON_COLUMN_WIDTH: u16 = 14;
 const MAX_PAGE_SIZE: u16 = 24;
 
 fn page_range(total: usize, selected: usize, capacity: usize) -> Range<usize> {
@@ -288,8 +285,13 @@ impl Launcher {
         }
     }
 
-    fn list_area(&self, content: Rect) -> Rect {
-        let preview = self.icon(content).map_or(0, |(_, height)| height * 2 + 2);
+    fn list_area(content: Rect) -> Rect {
+        // Keep the list width stable when an icon appears or a page gets shorter.
+        let preview = if content.width >= 38 {
+            ICON_COLUMN_WIDTH
+        } else {
+            0
+        };
         Rect {
             width: content.width - preview,
             ..content
@@ -395,17 +397,17 @@ impl Component for Launcher {
         true
     }
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
+        let areas = LAUNCHER_LAYOUT.split(area);
         frame.render_widget(
             Block::default()
                 .title(" Applications ")
                 .borders(Borders::ALL),
-            area,
+            areas.frame,
         );
-        let rows = rows(area);
-        self.query.render(frame, rows[0], state);
-        let page = self.page(rows[1]);
-        let content = self.content_area(rows[1]);
-        let list = self.list_area(content);
+        self.query.render(frame, areas.header, state);
+        let page = self.page(areas.main_content);
+        let content = self.content_area(areas.main_content);
+        let list = Self::list_area(content);
         let visible = visible_range(page.clone(), self.selected, list.height);
         if let Some((pixels, height)) = self.icon(content) {
             let width = height * 2;
@@ -436,15 +438,18 @@ impl Component for Launcher {
             frame.render_widget(
                 Paragraph::new(icon),
                 Rect {
-                    x: rows[1].right() - width,
+                    x: content.right() - width,
                     width,
                     height,
-                    ..rows[1]
+                    ..content
                 },
             );
         }
         if self.matches.is_empty() {
-            frame.render_widget(Paragraph::new("No matching applications"), rows[1]);
+            frame.render_widget(
+                Paragraph::new("No matching applications"),
+                areas.main_content,
+            );
         }
         for (row, position) in visible.clone().enumerate() {
             let index = self.matches[position];
@@ -467,14 +472,14 @@ impl Component for Launcher {
             );
         }
         if let Some((name, start)) = &self.progress {
-            let indicator = self.progress_style.indicator(*start, rows[2].width);
+            let indicator = self.progress_style.indicator(*start, areas.footer.width);
             frame.render_widget(
                 Paragraph::new(format!("{indicator}  Opening {name}…"))
                     .style(Style::default().fg(Color::LightCyan)),
-                rows[2],
+                areas.footer,
             );
         } else {
-            let capacity = self.page_capacity(rows[1]);
+            let capacity = self.page_capacity(areas.main_content);
             let pages = self.matches.len().div_ceil(capacity);
             let hint = if visible.len() < page.len() {
                 format!(
@@ -489,7 +494,7 @@ impl Component for Launcher {
             } else {
                 "Type to search · ↑/↓ Select · Enter or click Open · Esc Close".into()
             };
-            state.render_notice(frame, rows[2], &hint);
+            state.render_notice(frame, areas.footer, &hint);
         }
     }
 
@@ -500,15 +505,19 @@ impl Component for Launcher {
             self.page_size = launcher_settings().1;
             self.check_settings_at = now + Duration::from_millis(250);
         }
-        if self.host.is_some() {
-            let count = self.page(rows(area)[1]).len().max(1) as u16;
-            if let Some(host) = &mut self.host {
-                host.fit_rows(
-                    count + CHROME_ROWS,
-                    1 + CHROME_ROWS,
-                    MAX_PAGE_SIZE + CHROME_ROWS,
-                );
-            }
+        // Measure the page before clipping it to the current viewport. Even
+        // an empty page needs one row for its message.
+        let count = self.page(LAUNCHER_LAYOUT.split(area).main_content).len() as u16;
+        if let Some(host) = &mut self.host {
+            host.fit_main_content(
+                (0, count),
+                LAUNCHER_LAYOUT,
+                FitAxis::Fixed,
+                FitAxis::Content {
+                    min: 1,
+                    max: MAX_PAGE_SIZE,
+                },
+            );
         }
     }
 
@@ -523,10 +532,10 @@ impl Component for Launcher {
                 self.selected = (self.selected + 1).min(self.matches.len().saturating_sub(1))
             }
             Event::Key(key) if key.code == KeyEventCode::PageUp => {
-                self.step_page(rows(state.dims)[1], false)
+                self.step_page(LAUNCHER_LAYOUT.split(state.dims).main_content, false)
             }
             Event::Key(key) if key.code == KeyEventCode::PageDown => {
-                self.step_page(rows(state.dims)[1], true)
+                self.step_page(LAUNCHER_LAYOUT.split(state.dims).main_content, true)
             }
             Event::Mouse(MouseCodeEvent::WheelUp { .. }) => {
                 self.selected = self.selected.saturating_sub(1)
@@ -539,8 +548,8 @@ impl Component for Launcher {
                 column,
                 row,
             }) => {
-                let viewport = rows(state.dims)[1];
-                let area = self.list_area(self.content_area(viewport));
+                let viewport = LAUNCHER_LAYOUT.split(state.dims).main_content;
+                let area = Self::list_area(self.content_area(viewport));
                 if area.contains(Position::new(*column, *row)) {
                     let visible = visible_range(self.page(viewport), self.selected, area.height);
                     let index = visible.start + usize::from(*row - area.y);
@@ -621,4 +630,49 @@ pub fn run() -> io::Result<()> {
     let mut runtime = App::new()?;
     runtime.add_component(Box::new(launcher));
     runtime.run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::{backend::TestBackend, Terminal};
+
+    #[test]
+    fn launcher_keeps_clear_space_around_its_frame_and_content() {
+        let launcher = Launcher {
+            query: Input::new("search").placeholder("Search applications"),
+            apps: Vec::new(),
+            data_roots: Vec::new(),
+            matches: Vec::new(),
+            selected: 0,
+            host: None,
+            launching: None,
+            progress: None,
+            progress_style: ProgressStyle::Off,
+            page_size: MAX_PAGE_SIZE,
+            check_settings_at: Instant::now(),
+        };
+        let state = AppState::new();
+        for height in [11, 34] {
+            let mut terminal = Terminal::new(TestBackend::new(76, height)).unwrap();
+            terminal
+                .draw(|frame| launcher.render(frame, frame.size(), &state))
+                .unwrap();
+            let buffer = terminal.backend().buffer();
+            for y in 0..height {
+                for x in [0, 1, 74, 75] {
+                    assert_eq!(buffer.get(x, y).symbol(), " ");
+                }
+            }
+            for x in 0..76 {
+                for y in [0, height - 1] {
+                    assert_eq!(buffer.get(x, y).symbol(), " ");
+                }
+            }
+            assert_eq!(buffer.get(2, 1).symbol(), "┌");
+            assert_eq!(buffer.get(73, height - 2).symbol(), "┘");
+            assert_eq!(buffer.get(5, 3).symbol(), "┌");
+            assert_eq!(buffer.get(5, 6).symbol(), "N");
+        }
+    }
 }

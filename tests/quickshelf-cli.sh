@@ -65,6 +65,7 @@ fi
 DISPLAY=:fixture devdots app-shelf
 grep -Fxq -- quickshelf-flexible "$SHELF_TEST_LOG.kitty"
 grep -Fxq -- --listen-on "$SHELF_TEST_LOG.kitty"
+grep -Fxq -- initial_window_width=76c "$SHELF_TEST_LOG.kitty"
 for option in window_padding_width=0 window_margin_width=0 single_window_margin_width=0 window_border_width=0 tab_bar_min_tabs=2; do
     grep -Fxq -- "$option" "$SHELF_TEST_LOG.kitty"
 done

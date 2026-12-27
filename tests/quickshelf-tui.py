@@ -328,7 +328,7 @@ def main(config, shelf):
             "Icon=fixture\nStartupWMClass=FixtureClass\nExec=devdots-launch-fixture\n")
         launch_env = dict(env, XDG_DATA_DIRS=str(system_data), LAUNCH_MARKER=str(marker))
         launch_env.pop("XDG_BIN_HOME", None)
-        for activate in (b"\r", b"\x1b[<0;2;5M"):
+        for activate in (b"\r", b"\x1b[<0;7;7M"):
             session = run_tui(shelf, launch_env,
                               [(b"", b"FixtureEditor"), (activate, None)], args=["--apps"])
             deadline = time.monotonic() + 3
@@ -367,11 +367,12 @@ def main(config, shelf):
             return lambda: host_log.exists() and host_log.read_text().endswith(f"--height {height}\n")
 
         run_tui(shelf, host_env,
-                [(b"", requested(15)), (b"Fixture", requested(7)), (b"\x1b", None)],
+                [(b"", requested(19)), (b"Fixture", requested(11)), (b"\x1b", None)],
                 args=["--apps"])
         requests = host_log.read_text()
-        assert "--match id:42 --unit cells --height 15" in requests, requests
-        assert "--match id:42 --unit cells --height 7" in requests, requests
+        assert "--match id:42 --unit cells --height 19" in requests, requests
+        assert "--match id:42 --unit cells --height 11" in requests, requests
+        assert "--width" not in requests, requests
 
         host_log.unlink()
         run_tui(shelf, dict(host_env, QUICKSHELF_WINDOW_MODE="solid"),
@@ -390,7 +391,7 @@ def main(config, shelf):
         assert subprocess.check_output([config, "get", "launcher_apps_per_page"], env=host_env) == b"2\n"
         run_tui(shelf, host_env, [
             (b"", (b"Page1/5", b"Resize0")),
-            (b"", requested(8)),
+            (b"", requested(12)),
             (b"\x1b[6~", b"Resize1"),
             (b"\x1b[5~", b"FixtureEditor"),
             (b"\x1b", None),
@@ -402,9 +403,9 @@ def main(config, shelf):
             return True
 
         run_tui(shelf, host_env, [
-            (b"", requested(8)),
+            (b"", requested(12)),
             (b"", save_limit),
-            (b"", requested(9)),
+            (b"", requested(13)),
             (b"\x1b", None),
         ], args=["--apps"])
 
@@ -418,16 +419,18 @@ def main(config, shelf):
             page_steps = (total - 1) // limit
             final_count = total - page_steps * limit
             run_tui(shelf, host_env, [
-                (b"", requested(limit + 6)),
-                (b"\x1b[6~" * page_steps, requested(final_count + 6)),
-                (b"\x1b[5~", requested(limit + 6)),
+                (b"", requested(limit + 10)),
+                (b"\x1b[6~" * page_steps, requested(final_count + 10)),
+                (b"\x1b[5~", requested(limit + 10)),
                 (b"\x1b", None),
             ], args=["--apps"])
-            expected = [limit + 6]
+            expected = [limit + 10]
             if final_count != limit:
-                expected += [final_count + 6, limit + 6]
+                expected += [final_count + 10, limit + 10]
             # Fast repeated page keys may resize intermediary pages before the final one.
-            requested_sizes = [int(line.rsplit(" ", 1)[-1]) for line in host_log.read_text().splitlines()]
+            requests = host_log.read_text()
+            assert "--width" not in requests, requests
+            requested_sizes = [int(line.rsplit(" ", 1)[-1]) for line in requests.splitlines()]
             assert requested_sizes == expected, (limit, requested_sizes)
 
         for number, suffix in [(3, "Page end"), (4, "Next page start")]:
