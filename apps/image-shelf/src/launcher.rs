@@ -491,6 +491,11 @@ impl Component for Launcher {
                     "Page {}/{pages} · PgUp/PgDn · Enter Open · Esc Close",
                     page.start / capacity + 1
                 )
+            } else if !self.query.value.is_empty() {
+                format!(
+                    "{} matches · ↑/↓ Select · Enter Open · Esc Close",
+                    self.matches.len()
+                )
             } else {
                 "Type to search · ↑/↓ Select · Enter or click Open · Esc Close".into()
             };

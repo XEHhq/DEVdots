@@ -738,7 +738,15 @@ fi
 
 
 install_qs_container
-if ! "$DOTFILES_DIR/scripts/fetch-devdots-apps.sh"; then
+if "$DOTFILES_DIR/scripts/fetch-devdots-apps.sh"; then
+    for unit in devdots-clipboard-cleanup.service devdots-clipboard-cleanup.timer; do
+        link_config "$DOTFILES_DIR/systemd/user/$unit" "$CONFIG_DIR/systemd/user/$unit" "systemd"
+    done
+    if systemctl --user daemon-reload 2>/dev/null; then
+        systemctl --user enable --now devdots-clipboard-cleanup.timer 2>/dev/null ||
+            warn "Clipboard cleanup timer could not be enabled. Opening Clipboard also cleans expired Trash."
+    fi
+else
     warn "DEVdots Config Screen and Image Shelf were not updated. Retry devdots update when the build and GitHub are reachable."
 fi
 

@@ -53,7 +53,7 @@ I keep it tuned for **low-end hardware** without sacrificing usability. The full
 - **26 templates:** Every themed component, including launcher, power, wallpaper-grid themes, and eight SVG icons, uses a template.
 - **Rofi-powered menus:** The app launcher, clipboard manager (cliphist), power menu, wallpaper picker, WiFi, Bluetooth, audio, system monitor, and Quick Shelf styling are keyboard-navigable.
 - **Waybar with 16 modules:** Workspace display, CPU animation, media, Quick Shelf, recording indicator, brightness, power profiles, notifications, and system TUIs.
-- **QuickShelf system panels:** Click Waybar’s network, Bluetooth, sound, brightness, CPU, memory, power profile, or power module. Open clipboard history with Super+V, Spotlight with Alt+Space, and wallpaper selection with Super+Shift+W. See [System panels](docs/features.md#4-quickshelf-system-panels).
+- **QuickShelf system panels:** Click Waybar’s network, Bluetooth, sound, brightness, CPU, memory, power profile, or power module. Open clipboard history with Super+V to search, pin, or restore clips, Spotlight with Alt+Space, and wallpaper selection with Super+Shift+W. See [System panels](docs/features.md#4-quickshelf-system-panels).
 - **Screen recording:** wf-recorder supports full-screen and region recording with audio and organized output directories.
 - **Screenshots with clipboard:** Fullscreen and selection screenshots both save and copy to the clipboard.
 - **Fish shell and Fastfetch:** Kitty shows a square pixel-art DEVdots logo in the wallpaper accent. Other terminals use the same accent on the text logo.

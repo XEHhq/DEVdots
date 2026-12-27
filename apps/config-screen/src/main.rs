@@ -63,6 +63,7 @@ impl Section {
                 (28, "Launcher window mode"),
                 (29, "Show launch progress"),
                 (30, "Launch progress style"),
+                (TRASH_DAYS, "Clipboard trash days (0 keeps forever)"),
                 (PAGE_LIMIT, "Apps per launcher page"),
             ],
             Self::Defaults => &[
@@ -93,6 +94,11 @@ impl Section {
 }
 
 const PAGE_LIMIT: usize = 31;
+const TRASH_DAYS: usize = 32;
+
+fn numeric_input(index: usize) -> bool {
+    matches!(index, PAGE_LIMIT | TRASH_DAYS)
+}
 
 struct ConfigScreen {
     original: UserConfig,
@@ -101,7 +107,7 @@ struct ConfigScreen {
     focus: usize,
     editing: bool,
     capturing: bool,
-    replace_page_limit: bool,
+    replace_number: bool,
     history: Vec<(usize, String)>,
     preview: Preview,
     confirm_discard: bool,
@@ -128,7 +134,7 @@ impl ConfigScreen {
             focus: 0,
             editing: false,
             capturing: false,
-            replace_page_limit: false,
+            replace_number: false,
             history: Vec::new(),
             preview: Preview::default(),
             confirm_discard: false,
@@ -138,13 +144,13 @@ impl ConfigScreen {
     fn focus(&mut self, index: usize) {
         self.fields[self.focus].focused = false;
         self.focus = index;
-        self.replace_page_limit = self.editing && index == PAGE_LIMIT;
+        self.replace_number = self.editing && numeric_input(index);
         self.fields[index].focused = self.editing;
     }
 
     fn set_editing(&mut self, enabled: bool) {
         self.editing = enabled;
-        self.replace_page_limit = enabled && self.focus == PAGE_LIMIT;
+        self.replace_number = enabled && numeric_input(self.focus);
         self.capturing = false;
         self.fields[self.focus].focused = enabled;
     }
@@ -628,18 +634,18 @@ impl Component for ConfigScreen {
                     1
                 };
                 self.set_value(index, (count + step).clamp(1, 24).to_string());
-                self.replace_page_limit = false;
+                self.replace_number = false;
                 EventOutcome::Consumed
-            } else if index == PAGE_LIMIT
+            } else if numeric_input(index)
                 && (matches!(code, Some(KeyEventCode::Char(c)) if c.is_ascii_digit())
                     || matches!(event, Event::Paste(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())))
             {
-                if self.replace_page_limit {
+                if self.replace_number {
                     self.set_value(index, String::new());
-                    self.replace_page_limit = false;
+                    self.replace_number = false;
                 }
                 self.fields[index].handle_event(event, state)
-            } else if index == PAGE_LIMIT && matches!(code, Some(KeyEventCode::Char(_))) {
+            } else if numeric_input(index) && matches!(code, Some(KeyEventCode::Char(_))) {
                 EventOutcome::Ignored
             } else if !options.is_empty()
                 && matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right))
@@ -678,6 +684,8 @@ impl Component for ConfigScreen {
 
 fn run_cli(args: &[String]) -> io::Result<()> {
     match args {
+        [command, kind] if command == "clipboard-capture" => system::capture(kind)?,
+        [command] if command == "clipboard-cleanup" => system::cleanup()?,
         [command] if command == "notification-receive" => notifications::receive()?,
         [command, view] if command == "system" => system::run(view)?,
         [command] if command == "notifications" => notifications::run(None)?,

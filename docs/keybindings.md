@@ -63,7 +63,7 @@ All keyboard shortcuts for devdots. Modifiers:
 | `SUPER + N` | Toggle notification panel |
 | `SUPER + V` | Clipboard history - pick to copy (QuickShelf and cliphist) |
 | `SUPER + SHIFT + V` | Clipboard history - pick to delete |
-| `SUPER + ALT + V` | Wipe clipboard history |
+| `SUPER + ALT + V` | Move clipboard history to Trash after confirmation |
 | `SUPER + CTRL + C` | Color picker (hyprpicker + copy) |
 | `SUPER + ALT + C` | Config TUI (wallpaper fill/fit, animations/speed, theming) via Quick Shelf |
 | `SUPER + SHIFT + W` | Wallpaper picker |

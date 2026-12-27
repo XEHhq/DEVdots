@@ -103,8 +103,8 @@ bind("BIND_POWER", "Open power menu", "SUPER + P", hl.dsp.exec_cmd("$HOME/.local
 
 -- Clipboard history
 bind("BIND_CLIPBOARD", "Open clipboard history", "SUPER + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard"))
-bind("BIND_CLIPBOARD_DELETE", "Delete clipboard entry", "SUPER + SHIFT + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard-delete"))
-bind("BIND_CLIPBOARD_WIPE", "Wipe clipboard history", "SUPER + ALT + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard-wipe"))
+bind("BIND_CLIPBOARD_DELETE", "Move clipboard entry to Trash", "SUPER + SHIFT + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard-delete"))
+bind("BIND_CLIPBOARD_WIPE", "Move clipboard history to Trash", "SUPER + ALT + V", hl.dsp.exec_cmd("$HOME/.local/bin/devdots system clipboard-wipe"))
 
 -- Additional useful binds
 bind("BIND_EXIT", "Exit Hyprland", "SUPER + CTRL + Q", hl.dsp.exit())

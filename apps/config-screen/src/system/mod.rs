@@ -1,10 +1,15 @@
 //! DEVdots desktop panels hosted by QuickShelf.
 mod backend;
+mod clipboard;
+
+pub(crate) use clipboard::{capture, cleanup};
+use clipboard::{ClipRow, Operation};
 
 use crate::notifications::Palette;
 use quickshelf::{
     components::Input,
     event::{KeyEventCode as Key, MouseButton, MouseCodeEvent as Mouse},
+    layout::MainContent,
     state::AppState,
     App, Component, ComponentId, Event, EventOutcome,
 };
@@ -12,7 +17,7 @@ use ratatui::{
     layout::{Constraint, Layout, Margin, Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Paragraph},
+    widgets::{Block, BorderType, Borders, Paragraph},
     Frame,
 };
 use std::{
@@ -28,6 +33,8 @@ enum View {
     Bluetooth,
     Clipboard,
     ClipboardDelete,
+    ClipboardPinned,
+    ClipboardTrash,
     ClipboardWipe,
     Audio,
     Brightness,
@@ -46,6 +53,8 @@ impl View {
             Self::Wifi => "Wi-Fi",
             Self::Bluetooth => "Bluetooth",
             Self::Clipboard => "Clipboard history",
+            Self::ClipboardPinned => "Pinned clipboard items",
+            Self::ClipboardTrash => "Clipboard Trash",
             Self::ClipboardDelete => "Delete clipboard entries",
             Self::ClipboardWipe => "Clear clipboard history",
             Self::Audio => "Sound",
@@ -60,12 +69,43 @@ impl View {
         }
     }
 
+    fn clipboard(self) -> bool {
+        matches!(
+            self,
+            Self::Clipboard
+                | Self::ClipboardPinned
+                | Self::ClipboardTrash
+                | Self::ClipboardDelete
+                | Self::ClipboardWipe
+        )
+    }
+
+    fn subtitle(self) -> &'static str {
+        match self {
+            Self::Wifi => "NetworkManager  /  Available networks and saved connections",
+            Self::Bluetooth => "BlueZ  /  Nearby and remembered devices",
+            Self::Audio => "Input and output devices",
+            Self::Brightness => "Backlight level and presets",
+            Self::Monitor => "Live CPU, memory and process activity",
+            Self::Profile => "Available power profiles",
+            Self::Power => "Session controls and shutdown",
+            Self::Wallpaper | Self::LiveWallpaper => {
+                "Choose a wallpaper to update the desktop palette"
+            }
+            Self::Spotlight => "Search apps, files and folders",
+            Self::Menu => "Apps and desktop controls",
+            _ => "",
+        }
+    }
+
     fn filterable(self) -> bool {
         matches!(
             self,
             Self::Wifi
                 | Self::Bluetooth
                 | Self::Clipboard
+                | Self::ClipboardPinned
+                | Self::ClipboardTrash
                 | Self::ClipboardDelete
                 | Self::Wallpaper
                 | Self::LiveWallpaper
@@ -80,6 +120,7 @@ enum Action {
     Confirm(backend::Invocation),
     Open(backend::Invocation),
     WifiPassword(String),
+    Clip(Operation),
     View(View),
     SearchWeb,
     Info,
@@ -90,6 +131,8 @@ struct Row {
     action: Action,
     pinned: bool,
     preview: Option<PathBuf>,
+    clip: Option<ClipRow>,
+    shortcut: Option<Key>,
 }
 
 impl Row {
@@ -99,17 +142,43 @@ impl Row {
             action,
             pinned: false,
             preview: None,
+            clip: None,
+            shortcut: None,
         }
     }
+    fn shortcut(mut self, key: Key) -> Self {
+        self.shortcut = Some(key);
+        self.pinned()
+    }
+
     fn pinned(mut self) -> Self {
         self.pinned = true;
         self
     }
 }
 
+enum Work {
+    Command(backend::Invocation),
+    Clip(Operation),
+    Add(String),
+}
+
+impl Work {
+    fn execute(self) -> Result<bool, String> {
+        match self {
+            Self::Command(command) => backend::execute(command).map(|_| false),
+            Self::Clip(operation) => clipboard::execute(operation),
+            Self::Add(text) => clipboard::add(text.as_bytes(), "text")
+                .map(|()| false)
+                .map_err(|error| error.to_string()),
+        }
+    }
+}
+
 enum Prompt {
-    Confirm(String, backend::Invocation),
+    Confirm(String, Work),
     Password(String),
+    Add,
 }
 
 type PanelResult = Result<Vec<Row>, String>;
@@ -172,6 +241,8 @@ struct Panel {
     prompt: Option<Prompt>,
     worker: Option<thread::JoinHandle<WorkerResult>>,
     status: String,
+    busy_since: Instant,
+    entry: Input,
     palette: Palette,
     next_refresh: Instant,
 }
@@ -183,11 +254,12 @@ fn input(name: &str) -> Input {
 }
 
 impl Panel {
-    fn load(&mut self, action: Option<backend::Invocation>) {
+    fn load(&mut self, action: Option<Work>) {
         if self.worker.is_some() {
             return;
         }
         let view = self.view;
+        self.busy_since = Instant::now();
         self.status = if action.is_some() {
             "Working…"
         } else {
@@ -196,15 +268,12 @@ impl Panel {
         .into();
         self.worker = Some(thread::spawn(move || {
             let mut close = false;
-            let status = action.map(|invocation| {
-                let copy = invocation.is_copy();
-                match backend::execute(invocation) {
-                    Ok(_) => {
-                        close = copy;
-                        "Done".to_string()
-                    }
-                    Err(error) => error,
+            let status = action.map(|action| match action.execute() {
+                Ok(should_close) => {
+                    close = should_close;
+                    "Done".to_string()
                 }
+                Err(error) => error,
             });
             let rows = if close {
                 Ok(Vec::new())
@@ -229,10 +298,14 @@ impl Panel {
         self.selected = if self.filter.value.is_empty() {
             0
         } else {
-            self.visible()
-                .iter()
+            let rows = self.visible();
+            rows.iter()
                 .position(|row| !row.pinned)
-                .unwrap_or(0)
+                .unwrap_or(if self.view == View::Spotlight {
+                    0
+                } else {
+                    rows.len()
+                })
         };
     }
 
@@ -263,8 +336,10 @@ impl Panel {
             return;
         };
         match row.1 {
-            Action::Command(command) => self.load(Some(command)),
-            Action::Confirm(command) => self.prompt = Some(Prompt::Confirm(row.0, command)),
+            Action::Command(command) => self.load(Some(Work::Command(command))),
+            Action::Confirm(command) => {
+                self.prompt = Some(Prompt::Confirm(row.0, Work::Command(command)))
+            }
             Action::Open(command) => match backend::open(command) {
                 Ok(()) => state.running = false,
                 Err(error) => self.status = error,
@@ -281,12 +356,27 @@ impl Panel {
                 Ok(()) => state.running = false,
                 Err(error) => self.status = error,
             },
+            Action::Clip(operation) => match operation {
+                Operation::ClearHistory | Operation::Trash(_) => {
+                    self.prompt = Some(Prompt::Confirm(row.0, Work::Clip(operation)));
+                }
+                _ => self.load(Some(Work::Clip(operation))),
+            },
             Action::Info => {}
         }
     }
 
     fn submit(&mut self) {
         match self.prompt.take() {
+            Some(Prompt::Add) => {
+                let entry = std::mem::replace(&mut self.entry, input("clipboard-entry")).value;
+                if entry.is_empty() {
+                    self.status = "Enter text to add it to History".into();
+                    self.prompt = Some(Prompt::Add);
+                } else {
+                    self.load(Some(Work::Add(entry)));
+                }
+            }
             Some(Prompt::Confirm(_, command)) => self.load(Some(command)),
             Some(Prompt::Password(ssid)) => {
                 let password =
@@ -295,23 +385,100 @@ impl Panel {
                     self.status = "Enter a Wi-Fi password to connect".into();
                     self.prompt = Some(Prompt::Password(ssid));
                 } else {
-                    self.load(Some(backend::wifi_password(&ssid, password)));
+                    self.load(Some(Work::Command(backend::wifi_password(&ssid, password))));
                 }
             }
             None => {}
         }
     }
+    fn service_key(&mut self, key: &Key) -> bool {
+        if self.prompt.is_some() || self.worker.is_some() {
+            return false;
+        }
+        let command = self.rows.iter().find_map(|row| match &row.action {
+            Action::Command(command) if row.shortcut.as_ref() == Some(key) => Some(command.clone()),
+            _ => None,
+        });
+        if let Some(command) = command {
+            self.load(Some(Work::Command(command)));
+            true
+        } else {
+            false
+        }
+    }
+
+    fn clip_key(&mut self, key: Key) -> bool {
+        if !self.view.clipboard() || self.prompt.is_some() || self.worker.is_some() {
+            return false;
+        }
+        let clip = self.visible().get(self.selected).and_then(|row| row.clip);
+        match key {
+            Key::F(2) => self.prompt = Some(Prompt::Add),
+            Key::F(3) => {
+                if let Some(clip) = clip.filter(|clip| !clip.trashed) {
+                    self.load(Some(Work::Clip(Operation::Pin(clip.id, !clip.pinned))));
+                }
+            }
+            Key::Delete => {
+                if let Some(clip) = clip {
+                    if clip.trashed {
+                        self.prompt = Some(Prompt::Confirm(
+                            "permanently delete the selected clip".into(),
+                            Work::Clip(Operation::Purge(clip.id)),
+                        ));
+                    } else {
+                        self.load(Some(Work::Clip(Operation::Trash(clip.id))));
+                    }
+                }
+            }
+            Key::F(6) => self.switch_view(match self.view {
+                View::ClipboardPinned => View::ClipboardTrash,
+                View::ClipboardTrash => View::Clipboard,
+                _ => View::ClipboardPinned,
+            }),
+            Key::F(7) if self.view == View::ClipboardTrash => {
+                self.prompt = Some(Prompt::Confirm(
+                    "empty Clipboard Trash permanently".into(),
+                    Work::Clip(Operation::EmptyTrash),
+                ));
+            }
+            _ => return false,
+        }
+        true
+    }
 }
 
-fn areas(area: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::vertical([
-        Constraint::Length(2),
-        Constraint::Length(1),
-        Constraint::Min(0),
-        Constraint::Length(2),
-        Constraint::Length(1),
-    ])
-    .split(area.inner(Margin::new(1, 0)))
+const PANEL_LAYOUT: MainContent = MainContent {
+    margin: Margin::new(1, 1),
+    padding: Margin::new(2, 1),
+    border: 1,
+    header_rows: 3,
+    footer_rows: 3,
+};
+
+fn areas(area: Rect) -> [Rect; 6] {
+    let content = PANEL_LAYOUT.split(area);
+    let header = Layout::vertical([Constraint::Length(1); 3]).split(content.header);
+    let footer =
+        Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(content.footer);
+    [
+        header[0],
+        header[2],
+        content.main_content,
+        footer[0],
+        footer[1],
+        header[1],
+    ]
+}
+
+const CLIP_TABS: [(View, &str); 3] = [
+    (View::Clipboard, "History"),
+    (View::ClipboardPinned, "Pinned"),
+    (View::ClipboardTrash, "Trash"),
+];
+
+fn segments(area: Rect, count: usize) -> std::rc::Rc<[Rect]> {
+    Layout::horizontal(vec![Constraint::Fill(1); count]).split(area)
 }
 
 fn content(view: View, area: Rect) -> (Rect, Rect) {
@@ -327,8 +494,39 @@ fn content(view: View, area: Rect) -> (Rect, Rect) {
     }
 }
 
-fn buttons(area: Rect) -> std::rc::Rc<[Rect]> {
-    Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).split(area)
+fn toolbar(view: View, prompt: bool, back: bool) -> Vec<(Key, &'static str)> {
+    if prompt {
+        return vec![(Key::Enter, "Enter  Confirm"), (Key::Esc, "Esc  Cancel")];
+    }
+    if view.clipboard() {
+        return if view == View::ClipboardTrash {
+            vec![
+                (Key::Enter, "Enter  Restore"),
+                (Key::Delete, "Del  Purge"),
+                (Key::F(7), "F7  Empty Trash"),
+                (Key::Esc, "Esc  Close"),
+            ]
+        } else {
+            vec![
+                (Key::F(2), "F2  Add"),
+                (Key::F(3), "F3  Pin / Unpin"),
+                (Key::Delete, "Del  Trash"),
+                (Key::Esc, "Esc  Close"),
+            ]
+        };
+    }
+    if matches!(view, View::Wifi | View::Bluetooth) {
+        return vec![
+            (Key::F(2), "F2  Radio"),
+            (Key::F(4), "F4  Scan"),
+            (Key::F(5), "F5  Refresh"),
+            (Key::Esc, if back { "Esc  Back" } else { "Esc  Close" }),
+        ];
+    }
+    vec![
+        (Key::F(5), "F5  Refresh"),
+        (Key::Esc, if back { "Esc  Back" } else { "Esc  Close" }),
+    ]
 }
 
 impl Component for Panel {
@@ -352,6 +550,30 @@ impl Component for Panel {
             area,
         );
         frame.render_widget(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(palette.muted)),
+            PANEL_LAYOUT.split(area).frame,
+        );
+        if self.view.clipboard() {
+            let tabs = segments(areas[5], CLIP_TABS.len());
+            for ((view, label), tab) in CLIP_TABS.into_iter().zip(tabs.iter()) {
+                let active = self.view == view
+                    || (view == View::Clipboard
+                        && matches!(self.view, View::ClipboardDelete | View::ClipboardWipe));
+                frame.render_widget(
+                    Paragraph::new(format!(" {label}")).style(if active { selected } else { base }),
+                    *tab,
+                );
+            }
+        } else {
+            frame.render_widget(
+                Paragraph::new(self.view.subtitle()).style(Style::default().fg(palette.muted)),
+                areas[5],
+            );
+        }
+        frame.render_widget(
             Paragraph::new(format!("  {}", self.view.title()))
                 .style(base.fg(palette.accent).add_modifier(Modifier::BOLD)),
             areas[0],
@@ -359,6 +581,7 @@ impl Component for Panel {
         if let Some(prompt) = &self.prompt {
             let message = match prompt {
                 Prompt::Confirm(label, _) => format!("  Confirm {label}?"),
+                Prompt::Add => format!("  Add text  ›  {}", self.entry.value),
                 Prompt::Password(ssid) => format!(
                     "  Password for {ssid}  {}",
                     "•".repeat(self.password.value.chars().count())
@@ -399,34 +622,51 @@ impl Component for Panel {
                         if focused { " › " } else { "   " },
                         row.label
                     ))
-                    .style(if focused { selected } else { base }),
+                    .style(if focused {
+                        selected
+                    } else if row.pinned {
+                        base.fg(palette.accent)
+                    } else {
+                        base
+                    }),
                     line,
                 );
             }
             if rows.is_empty() && self.worker.is_none() {
-                frame.render_widget(Paragraph::new("  No items to show").style(base), areas[2]);
+                let message = match self.view {
+                    View::ClipboardPinned => "No pinned items. Pin a clip from History with F3.",
+                    View::ClipboardTrash => "Trash is empty.",
+                    View::Clipboard | View::ClipboardDelete => {
+                        "No clipboard entries match. Copy something or press F2 to add text."
+                    }
+                    _ => "No items to show",
+                };
+                frame.render_widget(Paragraph::new(message).style(base), areas[2]);
             }
         }
+        let status = if self.worker.is_some() {
+            let spinner = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+            let tick = (self.busy_since.elapsed().as_millis() / 80) as usize % spinner.len();
+            format!("{}  {}", spinner[tick], self.status)
+        } else if self.status.is_empty() {
+            if self.view.clipboard() {
+                "↑/↓ Select  ·  Enter Copy or Restore  ·  F6 Switch tab  ·  F5 Refresh"
+            } else {
+                "↑/↓ Select  ·  Enter Activate  ·  Click a row to activate"
+            }
+            .into()
+        } else {
+            self.status.clone()
+        };
         frame.render_widget(
-            Paragraph::new(self.status.as_str())
+            Paragraph::new(status)
                 .style(Style::default().fg(palette.muted))
                 .wrap(ratatui::widgets::Wrap { trim: true }),
             areas[3],
         );
-        let captions = if self.prompt.is_some() {
-            [" [Enter] Confirm", " [Esc] Cancel"]
-        } else {
-            [
-                " [F5] Refresh",
-                if self.return_to_menu {
-                    " [Esc] Back  ·  ↑/↓ and Enter"
-                } else {
-                    " [Esc] Close  ·  ↑/↓ and Enter"
-                },
-            ]
-        };
-        for (button, caption) in buttons(areas[4]).iter().zip(captions) {
-            frame.render_widget(Paragraph::new(caption).style(base), *button);
+        let actions = toolbar(self.view, self.prompt.is_some(), self.return_to_menu);
+        for ((_, caption), button) in actions.iter().zip(segments(areas[4], actions.len()).iter()) {
+            frame.render_widget(Paragraph::new(*caption).style(base), *button);
         }
     }
 
@@ -455,12 +695,24 @@ impl Component for Panel {
                 return;
             }
             self.status = response.1.unwrap_or_default();
+            let selected_clip = self
+                .visible()
+                .get(self.selected)
+                .and_then(|row| row.clip)
+                .map(|clip| clip.id);
             match response.0 {
                 Ok(rows) => self.rows = rows,
                 Err(error) if self.status.is_empty() => self.status = error,
                 Err(_) => {}
             }
-            self.selected = self.selected.min(self.visible().len().saturating_sub(1));
+            let visible = self.visible();
+            self.selected = selected_clip
+                .and_then(|id| {
+                    visible
+                        .iter()
+                        .position(|row| row.clip.is_some_and(|clip| clip.id == id))
+                })
+                .unwrap_or_else(|| self.selected.min(visible.len().saturating_sub(1)));
             self.next_refresh = Instant::now() + Duration::from_secs(2);
         } else if self.view == View::Monitor && Instant::now() >= self.next_refresh {
             self.load(None);
@@ -476,23 +728,28 @@ impl Component for Panel {
         {
             let areas = areas(state.dims);
             let point = Position::new(*column, *row);
-            let buttons = buttons(areas[4]);
-            if buttons[1].contains(point) {
-                return self.handle_event(
-                    &Event::Key(quickshelf::event::KeyCodeEvent {
-                        code: Key::Esc,
-                        modifiers: Default::default(),
-                    }),
-                    state,
-                );
-            }
-            if buttons[0].contains(point) {
-                if self.prompt.is_some() {
-                    self.submit();
-                } else {
-                    self.load(None);
+            let actions = toolbar(self.view, self.prompt.is_some(), self.return_to_menu);
+            for ((key, _), button) in actions.iter().zip(segments(areas[4], actions.len()).iter()) {
+                if button.contains(point) {
+                    return self.handle_event(
+                        &Event::Key(quickshelf::event::KeyCodeEvent {
+                            code: key.clone(),
+                            modifiers: Default::default(),
+                        }),
+                        state,
+                    );
                 }
-                return EventOutcome::Consumed;
+            }
+            if self.view.clipboard() && self.prompt.is_none() && self.worker.is_none() {
+                for ((view, _), tab) in CLIP_TABS
+                    .into_iter()
+                    .zip(segments(areas[5], CLIP_TABS.len()).iter())
+                {
+                    if tab.contains(point) && view != self.view {
+                        self.switch_view(view);
+                        return EventOutcome::Consumed;
+                    }
+                }
             }
             let (list, _) = content(self.view, areas[2]);
             if self.prompt.is_none() && list.contains(point) {
@@ -509,6 +766,7 @@ impl Component for Panel {
             if key.code == Key::Esc {
                 if self.prompt.take().is_some() {
                     self.password = input("system-password");
+                    self.entry = input("clipboard-entry");
                 } else if self.return_to_menu && self.worker.is_none() {
                     self.return_to_menu = false;
                     self.switch_view(View::Menu);
@@ -521,8 +779,16 @@ impl Component for Panel {
         if let Some(prompt) = &self.prompt {
             if matches!(event, Event::Key(key) if key.code == Key::Enter) {
                 self.submit();
-            } else if matches!(prompt, Prompt::Password(_)) {
-                self.password.handle_event(event, state);
+            } else {
+                match prompt {
+                    Prompt::Password(_) => {
+                        self.password.handle_event(event, state);
+                    }
+                    Prompt::Add => {
+                        self.entry.handle_event(event, state);
+                    }
+                    Prompt::Confirm(_, _) => {}
+                }
             }
             return EventOutcome::Consumed;
         }
@@ -530,6 +796,7 @@ impl Component for Panel {
         let page = usize::from(areas(state.dims)[2].height.max(1));
         match event {
             Event::Key(key) => match key.code {
+                _ if self.clip_key(key.code.clone()) || self.service_key(&key.code) => {}
                 Key::Enter => self.activate(state),
                 Key::F(5) => self.load(None),
                 Key::Up | Key::BackTab => self.selected = self.selected.saturating_sub(1),
@@ -563,6 +830,8 @@ pub fn run(view: &str) -> io::Result<()> {
         "bluetooth" => View::Bluetooth,
         "clipboard" => View::Clipboard,
         "clipboard-delete" => View::ClipboardDelete,
+        "clipboard-pinned" => View::ClipboardPinned,
+        "clipboard-trash" => View::ClipboardTrash,
         "clipboard-wipe" => View::ClipboardWipe,
         "audio" => View::Audio,
         "brightness" => View::Brightness,
@@ -592,6 +861,8 @@ pub fn run(view: &str) -> io::Result<()> {
         prompt: None,
         worker: None,
         status: String::new(),
+        busy_since: Instant::now(),
+        entry: input("clipboard-entry"),
         palette: Palette::load(),
         next_refresh: Instant::now(),
     };

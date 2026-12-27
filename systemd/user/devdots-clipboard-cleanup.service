@@ -1,0 +1,6 @@
+[Unit]
+Description=Expire DEVdots clipboard trash
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'exec "$${XDG_BIN_HOME:-%h/.local/bin}/devdots-config-screen" clipboard-cleanup'

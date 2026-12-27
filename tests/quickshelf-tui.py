@@ -9,6 +9,7 @@ import pty
 import re
 import select
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -173,10 +174,12 @@ elif name == "cliphist":
     if args == ["list"]:
         print("12\tFirst copy\n34\tBinary clip")
     elif args == ["decode"]:
-        assert sys.stdin.buffer.read() == b"34\tBinary clip\n"
-        sys.stdout.buffer.write(b"\x89PNG\0fixture")
-    elif args == ["delete"]:
-        assert sys.stdin.buffer.read() == b"12\tFirst copy\n"
+        entry = sys.stdin.buffer.read()
+        if entry == b"34\tBinary clip\n":
+            sys.stdout.buffer.write(b"\x89PNG\0fixture")
+        else:
+            assert entry == b"12\tFirst copy\n"
+            sys.stdout.buffer.write(b"First copy")
 elif name == "wl-copy":
     (root / "copied").write_bytes(sys.stdin.buffer.read())
 elif name == "pactl":
@@ -202,7 +205,8 @@ elif name == "ffmpeg":
                     "powerprofilesctl", "systemctl", "devdots", "gio", "xdg-open", "ffmpeg"):
         (binaries / command).symlink_to(backend)
     fixture_env = dict(env, PATH=f"{binaries}:{env['PATH']}", XDG_BIN_HOME=str(binaries),
-                       SYSTEM_FIXTURE=str(fixture), WALLPAPER_DIR=str(wallpapers))
+                       SYSTEM_FIXTURE=str(fixture), WALLPAPER_DIR=str(wallpapers),
+                       XDG_STATE_HOME=str(fixture / "state"))
 
     def called(*argv):
         return lambda: actions.exists() and json.dumps(list(argv)) in actions.read_text().splitlines()
@@ -226,32 +230,87 @@ elif name == "ffmpeg":
 
     panel("bluetooth", [
         (b"", b"FixtureHeadphones"),
-        (b"\x1b[<0;5;6M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
+        (b"\x1b[<0;5;9M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
+        close,
+    ])
+    database = fixture / "state/devdots/clipboard/history.sqlite3"
+
+    def clip_state(text, *, pinned=None, trashed=None, absent=False):
+        def ready():
+            with sqlite3.connect(database) as connection:
+                row = connection.execute("SELECT pinned, deleted FROM clips WHERE payload = ?",
+                                         (text,)).fetchone()
+            if absent:
+                return row is None
+            return (row is not None and (pinned is None or bool(row[0]) == pinned)
+                    and (trashed is None or (row[1] is not None) == trashed))
+        return ready
+
+    panel("clipboard", [(b"", b"Image"), (b"Image\r", None)])
+    assert payload.read_bytes() == b"\x89PNG\0fixture"
+    subprocess.run([config, "clipboard-capture", "text"], env=fixture_env,
+                   input=b"Captured across sessions", check=True)
+    subprocess.run([config, "clipboard-capture", "text"],
+                   env=dict(fixture_env, CLIPBOARD_STATE="sensitive"), input=b"Skip this", check=True)
+    assert clip_state(b"Skip this", absent=True)()
+
+    panel("clipboard", [
+        (b"", b"Capturedacrosssessions"),
+        (b"\x1bOQ", b"Addtext"),
+        (b"Keep this clip\r", clip_state(b"Keep this clip")),
         close,
     ])
     panel("clipboard", [
-        (b"", b"Binaryclip"),
-        (b"Binary\r", None),
-    ])
-    assert payload.read_bytes() == b"\x89PNG\0fixture"
-    panel("clipboard-delete", [
-        (b"", b"DeleteFirstcopy"),
-        (b"\r", b"ConfirmDeleteFirstcopy?"),
-        (b"\r", called("cliphist", "delete")),
+        (b"", b"Keepthisclip"),
+        (b"Keep this\x1bOR", clip_state(b"Keep this clip", pinned=True)),
         close,
     ])
-    panel("clipboard-wipe", [(b"", b"Clearallclipboardhistory"),
-                            (b"\r", b"ConfirmClearallclipboardhistory?"),
-                            (b"\x1b", b"Clearallclipboardhistory"), close])
-    assert not called("cliphist", "wipe")()
+    panel("clipboard-pinned", [
+        (b"", b"Keepthisclip"),
+        (b"\x1b[3~", clip_state(b"Keep this clip", pinned=True, trashed=True)),
+        close,
+    ])
+    panel("clipboard-trash", [
+        (b"", b"Keepthisclip"),
+        (b"\r", clip_state(b"Keep this clip", pinned=True, trashed=False)),
+        close,
+    ])
+    panel("clipboard-pinned", [
+        (b"", b"Keepthisclip"),
+        (b"\x1b[3~", clip_state(b"Keep this clip", trashed=True)),
+        close,
+    ])
+    panel("clipboard-trash", [
+        (b"", b"Keepthisclip"),
+        (b"\x1b[3~", b"permanentlydelete"),
+        (b"\r", clip_state(b"Keep this clip", absent=True)),
+        close,
+    ])
 
-    panel("audio", [(b"", b"UseOutput"), (b"\x1b[<0;5;8M",
+    panel("clipboard-delete", [
+        (b"", b"Firstcopy"),
+        (b"First copy\r", b"ConfirmMovetoTrashFirstcopy?"),
+        (b"\r", clip_state(b"First copy", trashed=True)),
+        close,
+    ])
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE clips SET deleted = 10 WHERE payload = ?", (b"First copy",))
+    subprocess.run([config, "set", "clipboard_trash_days", "0"], env=fixture_env, check=True)
+    subprocess.run([config, "clipboard-cleanup"], env=fixture_env, check=True)
+    assert clip_state(b"First copy", trashed=True)()
+    subprocess.run([config, "set", "clipboard_trash_days", "1"], env=fixture_env, check=True)
+    subprocess.run([config, "clipboard-cleanup"], env=fixture_env, check=True)
+    assert clip_state(b"First copy", absent=True)()
+    panel("clipboard", [(b"", b"Capturedacrosssessions"),
+                         (b"\x1b[<0;85;5M", b"Trashisempty"), close])
+
+    panel("audio", [(b"", b"UseOutput"), (b"\x1b[<0;5;11M",
                 called("pactl", "set-default-sink", "fixture-alt")), close])
-    panel("brightness", [(b"", b"Backlight"), (b"\x1b[B\r",
+    panel("brightness", [(b"", b"Increasebrightness"), (b"\x1b[B\r",
                 called("brightnessctl", "-c", "backlight", "set", "+5%")), close])
     panel("monitor", [(b"", (b"CPUload", b"Memory", b"TopprocessesbyCPU")), close])
     panel("power-profile", [(b"", b"balanced"), (b"\r", called("powerprofilesctl", "set", "performance")), close])
-    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;5;8M", b"ConfirmShutdown?"),
+    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;5;11M", b"ConfirmShutdown?"),
                     (b"\r", called("systemctl", "poweroff")), close])
     panel("wallpaper", [(b"", b"fixturestill.png"), (b"still", "▀".encode()),
                         (b"\r", called("devdots", "wallpaper", str(wallpapers / "fixture still.png"))), close])
@@ -264,7 +323,7 @@ elif name == "ffmpeg":
         time.sleep(.05)
     assert web()
 
-    panel("menu", [(b"", b"DEVdotscontrols"), (b"\x1b[<0;5;8M", b"Openhotspot"),
+    panel("menu", [(b"", b"DEVdotscontrols"), (b"\x1b[<0;5;11M", b"Openhotspot"),
                    (b"\x1b", b"DEVdotscontrols"), close])
 
 
@@ -443,6 +502,20 @@ def main(config, shelf):
             (b"\x1b[6~", b"Nextpagestart"),
             (b"\x1b", None),
         ], args=["--apps"], terminal_rows=9)
+
+        for index in range(3):
+            (appdir / f"search-fixture-{index}.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName=Filtered tool {index}\nExec=true\n")
+        host_log.unlink(missing_ok=True)
+        run_tui(shelf, host_env, [
+            (b"", requested(15)),
+            (b"Filtered tool", requested(13)),
+            (b" 0", requested(11)),
+            (b"\x7f\x7f", requested(13)),
+            (b"\x1b", None),
+        ], args=["--apps"])
+        assert "--width" not in host_log.read_text()
+
 
         run_tui(config, env, [
             (b"", b"Font"),

@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub const KEYS: [&str; 32] = [
+pub const KEYS: [&str; 33] = [
     "font",
     "terminal",
     "editor",
@@ -41,6 +41,7 @@ pub const KEYS: [&str; 32] = [
     "launcher_progress",
     "launcher_progress_style",
     "launcher_apps_per_page",
+    "clipboard_trash_days",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
     "JetBrainsMono Nerd Font",
@@ -75,6 +76,7 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "1",
     "bar",
     "24",
+    "30",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
@@ -133,6 +135,7 @@ pub fn validate(index: usize, value: &str) -> io::Result<()> {
                 "launcher_apps_per_page" => {
                     value.parse::<u16>().is_ok_and(|n| (1..=24).contains(&n))
                 }
+                "clipboard_trash_days" => value.parse::<u16>().is_ok_and(|n| n <= 3650),
                 "wallpaper_duration" => value
                     .parse::<f32>()
                     .is_ok_and(|n| (0.1..=60.0).contains(&n)),

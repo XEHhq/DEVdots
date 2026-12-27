@@ -60,7 +60,7 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 | --- | --- |
 | `wifi` | Toggle Wi-Fi, scan for networks, activate saved connections, or enter a masked password for a WPA Personal network |
 | `bluetooth` | Scan, pair, connect, disconnect, or forget devices |
-| `clipboard` | Filter history and copy text or images. Use `clipboard-delete` to remove a specific entry or `clipboard-wipe` to clear history |
+| `clipboard` | Search persistent text and image history. Add text, pin important clips, or move them to Trash. |
 | `audio` | Set the default output and input, adjust volume, or mute either |
 | `brightness` | Adjust the display backlight or apply a preset |
 | `monitor` | View CPU load, memory usage, and top processes |
@@ -72,9 +72,26 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 
 Use the arrow keys to move and Enter to activate, or click a row. Type to filter when the view shows a filter field. F5 refreshes and Escape cancels a prompt, returns to the controls menu, or closes the panel.
 
+### Clipboard history
+
+Open Clipboard with **Super+V**. Click **History**, **Pinned**, or **Trash**, or
+press **F6** to cycle through those tabs. Type to search. Press **Enter** to copy
+a clip, **F2** to add text, **F3** to pin or unpin the selection, and **Delete**
+to move a clip to Trash. In Trash, **Enter** restores the selection when you
+choose it. **Delete** permanently removes the selection after confirmation.
+**F7** empties Trash after confirmation. **Super+Alt+V** moves all history to
+Trash after confirmation.
+
+History and pins are stored in the user's state directory and survive restarts.
+The watcher accepts entries up to 8 MiB and starts with the next Hyprland
+session after an update. Set **GUI → Clipboard trash days** in the Configuration
+Screen or run `devdots config set clipboard_trash_days DAYS`. The default is
+30 days. Use 0 to keep deleted entries until you empty Trash. The user timer
+checks daily and opening Clipboard also expires old Trash.
+
 ## 5. System Services
 
-QuickShelf panels run in floating Kitty windows on the desktop. NetworkManager manages Wi-Fi, BlueZ manages Bluetooth, PipeWire handles audio, and cliphist stores clipboard history. Wi-Fi networks that require enterprise credentials use a saved NetworkManager profile. Bluetooth pairings that require a separate passkey agent depend on BlueZ's pairing support.
+QuickShelf panels run in floating Kitty windows on the desktop. NetworkManager manages Wi-Fi, BlueZ manages Bluetooth, and PipeWire handles audio. Clipboard captures text and images from Wayland and imports recent cliphist entries. Wi-Fi networks that require enterprise credentials use a saved NetworkManager profile. Bluetooth pairings that require a separate passkey agent depend on BlueZ's pairing support.
 
 ## 6. Screenshots & Recording
 

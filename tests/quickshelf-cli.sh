@@ -36,7 +36,7 @@ WAYLAND_DISPLAY=fixture qs config
 grep -Fxq -- devdots-config "$SHELF_TEST_LOG.kitty"
 grep -Fxq -- "$HOME/.local/bin/devdots-config-screen" "$SHELF_TEST_LOG.kitty"
 [[ "$(DISPLAY=:fixture qs config get editor)" == nano ]]
-for panel in wifi bluetooth clipboard audio brightness monitor power power-profile wallpaper spotlight menu; do
+for panel in wifi bluetooth clipboard clipboard-pinned clipboard-trash audio brightness monitor power power-profile wallpaper spotlight menu; do
     DISPLAY=:fixture devdots system "$panel"
     grep -Fxq -- system-tui "$SHELF_TEST_LOG.kitty"
     grep -Fxq -- system "$SHELF_TEST_LOG.kitty"
@@ -57,6 +57,14 @@ chmod +x "$HOME/.local/bin/kitten"
 unset QUICKSHELF_WINDOW_MODE QUICKSHELF_FLEXIBLE
 [[ "$(devdots config get launcher_progress_style)" == bar ]]
 [[ "$(devdots config get launcher_apps_per_page)" == 24 ]]
+[[ "$(devdots config get clipboard_trash_days)" == 30 ]]
+devdots config set clipboard_trash_days 0
+[[ "$(devdots config get clipboard_trash_days)" == 0 ]]
+if devdots config set clipboard_trash_days 3651; then
+    echo 'Invalid clipboard retention accepted' >&2
+    exit 1
+fi
+
 if devdots config set launcher_apps_per_page 0 || devdots config set launcher_progress_style percent; then
     echo 'Invalid launcher setting accepted' >&2
     exit 1

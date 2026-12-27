@@ -265,6 +265,8 @@ App Shelf opens.
 In **GUI → Apps per launcher page**, press **Enter**, type a number from 1 to 24, then press **Ctrl+S**. You can also use Left and Right to adjust it, or run
 `devdots config set launcher_apps_per_page 10`. Use **Page Up** and **Page
 Down** to move between pages. Flexible mode fits the number of apps on the current page,
-including a short final page. If the window cannot grow to fit, use **Up**
+including a short final page or a shorter set of search results. For example, a
+five-app limit and three matches displays a three-row list. If the window cannot
+grow to fit, use **Up**
 and **Down** to scroll within the page. Page Up and Page Down still follow
 the configured limit. An open launcher picks up the saved page limit automatically.

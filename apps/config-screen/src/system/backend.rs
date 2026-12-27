@@ -1,4 +1,4 @@
-use super::{Action, PanelResult, Row, Thumbnail, View};
+use super::{clipboard, Action, Key, PanelResult, Row, Thumbnail, View};
 use ratatui::style::Color;
 use std::{
     collections::HashSet,
@@ -16,7 +16,6 @@ pub(super) struct Invocation {
     args: Vec<OsString>,
     input: Option<Vec<u8>>,
     private: bool,
-    copy: bool,
 }
 
 fn command(
@@ -28,7 +27,6 @@ fn command(
         args: args.into_iter().map(Into::into).collect(),
         input: None,
         private: false,
-        copy: false,
     }
 }
 
@@ -45,12 +43,6 @@ fn devdots() -> PathBuf {
         .or_else(|| dirs::home_dir().map(|home| home.join(".local/bin")))
         .unwrap_or_default()
         .join("devdots")
-}
-
-impl Invocation {
-    pub(super) fn is_copy(&self) -> bool {
-        self.copy
-    }
 }
 
 pub(super) fn open(invocation: Invocation) -> Result<(), String> {
@@ -127,15 +119,42 @@ fn run(invocation: Invocation) -> Result<Vec<u8>, String> {
 }
 
 pub(super) fn execute(invocation: Invocation) -> Result<Vec<u8>, String> {
-    let copy = invocation.copy;
-    let output = run(invocation)?;
-    if copy {
-        let mut clipboard = command("wl-copy", [] as [&str; 0]);
-        clipboard.private = true;
-        clipboard.input = Some(output);
-        return run(clipboard);
-    }
-    Ok(output)
+    run(invocation)
+}
+
+pub(super) fn copy_clip(payload: Vec<u8>, kind: &str) -> Result<Vec<u8>, String> {
+    let args = if kind == "text" {
+        vec!["--type", "text/plain;charset=utf-8"]
+    } else {
+        vec![]
+    };
+    let mut invocation = command("wl-copy", args);
+    invocation.private = true;
+    invocation.input = Some(payload);
+    run(invocation)
+}
+
+pub(super) fn old_clips() -> Option<Vec<(i64, Vec<u8>)>> {
+    let history = run(command("cliphist", ["list"])).ok()?;
+    Some(
+        history
+            .split(|b| *b == b'\n')
+            .filter_map(|line| {
+                let tab = line.iter().position(|b| *b == b'\t')?;
+                let id = std::str::from_utf8(&line[..tab]).ok()?.parse().ok()?;
+                Some((id, line.to_vec()))
+            })
+            .collect(),
+    )
+}
+
+pub(super) fn decode_clip(entry: &[u8]) -> Result<Vec<u8>, String> {
+    let mut invocation = command("cliphist", ["decode"]);
+    invocation.private = true;
+    let mut input = entry.to_vec();
+    input.push(b'\n');
+    invocation.input = Some(input);
+    run(invocation)
 }
 
 fn output(program: &str, args: &[&str]) -> Result<String, String> {
@@ -190,7 +209,7 @@ fn wifi() -> PanelResult {
         "nmcli",
         &["radio", "wifi", if enabled { "off" } else { "on" }],
     )
-    .pinned()];
+    .shortcut(Key::F(2))];
     if !enabled {
         return Ok(rows);
     }
@@ -200,7 +219,7 @@ fn wifi() -> PanelResult {
             "nmcli",
             &["device", "wifi", "list", "--rescan", "yes"],
         )
-        .pinned(),
+        .shortcut(Key::F(4)),
     );
     let saved = output("nmcli", &["-t", "-f", "UUID,TYPE", "connection", "show"])?;
     let mut profiles = std::collections::HashMap::new();
@@ -239,9 +258,15 @@ fn wifi() -> PanelResult {
             "no",
         ],
     )?;
+    let mut entries: Vec<_> = networks.lines().map(nm_fields).collect();
+    entries.sort_by_key(|fields| {
+        (
+            fields.first().is_none_or(|active| active != "*"),
+            std::cmp::Reverse(fields.get(2).and_then(|signal| signal.parse::<u16>().ok())),
+        )
+    });
     let mut seen = HashSet::new();
-    for line in networks.lines() {
-        let fields = nm_fields(line);
+    for fields in entries {
         let [active, ssid, signal, security] = fields.as_slice() else {
             continue;
         };
@@ -249,8 +274,14 @@ fn wifi() -> PanelResult {
             continue;
         }
         let name = visible_text(ssid);
+        let strength = signal
+            .parse::<usize>()
+            .unwrap_or_default()
+            .min(100)
+            .div_ceil(25);
+        let meter = format!("{}{}", "▰".repeat(strength), "▱".repeat(4 - strength));
         let details = format!(
-            "{signal}% · {}",
+            "{meter} {signal}% · {}",
             if security.is_empty() {
                 "Open"
             } else {
@@ -340,7 +371,7 @@ fn bluetooth() -> PanelResult {
         "bluetoothctl",
         &["power", if powered { "off" } else { "on" }],
     )
-    .pinned()];
+    .shortcut(Key::F(2))];
     if !powered {
         return Ok(rows);
     }
@@ -350,14 +381,22 @@ fn bluetooth() -> PanelResult {
             "bluetoothctl",
             &["--timeout", "6", "scan", "on"],
         )
-        .pinned(),
+        .shortcut(Key::F(4)),
     );
     let paired = output("bluetoothctl", &["devices", "Paired"])?;
     let connected = output("bluetoothctl", &["devices", "Connected"])?;
     let devices = output("bluetoothctl", &["devices"])?;
     let paired: HashSet<_> = bluetooth_devices(&paired).map(|(mac, _)| mac).collect();
     let connected: HashSet<_> = bluetooth_devices(&connected).map(|(mac, _)| mac).collect();
-    for (mac, name) in bluetooth_devices(&devices) {
+    let mut devices: Vec<_> = bluetooth_devices(&devices).collect();
+    devices.sort_by_key(|(mac, name)| {
+        (
+            !connected.contains(mac),
+            !paired.contains(mac),
+            name.to_lowercase(),
+        )
+    });
+    for (mac, name) in devices {
         let name = visible_text(name);
         if connected.contains(mac) {
             rows.push(action(
@@ -390,54 +429,6 @@ fn bluetooth() -> PanelResult {
         rows.push(info(
             "No devices found. Start a scan with your device discoverable.",
         ));
-    }
-    Ok(rows)
-}
-
-fn clipboard(view: View) -> PanelResult {
-    let wipe = || confirm("Clear all clipboard history", "cliphist", &["wipe"]).pinned();
-    if view == View::ClipboardWipe {
-        return Ok(vec![wipe()]);
-    }
-    let delete = view == View::ClipboardDelete;
-    let history = run(command("cliphist", ["list"]))?;
-    let mut rows = Vec::new();
-    for entry in history.split(|b| *b == b'\n').take(1000) {
-        let Some(tab) = entry.iter().position(|b| *b == b'\t') else {
-            continue;
-        };
-        if tab == 0 || !entry[..tab].iter().all(u8::is_ascii_digit) {
-            continue;
-        }
-        let preview = visible_text(&String::from_utf8_lossy(&entry[tab + 1..]));
-        let mut invocation = command("cliphist", [if delete { "delete" } else { "decode" }]);
-        invocation.copy = !delete;
-        invocation.private = true;
-        let mut input = entry.to_vec();
-        input.push(b'\n');
-        invocation.input = Some(input);
-        rows.push(Row::new(
-            format!(
-                "{} {}",
-                if delete { "Delete" } else { "Copy" },
-                if preview.is_empty() {
-                    "(empty preview)"
-                } else {
-                    &preview
-                }
-            ),
-            if delete {
-                Action::Confirm(invocation)
-            } else {
-                Action::Command(invocation)
-            },
-        ));
-    }
-    if rows.is_empty() {
-        rows.push(info("Clipboard history is empty"));
-    }
-    if delete {
-        rows.push(wipe());
     }
     Ok(rows)
 }
@@ -810,7 +801,11 @@ pub(super) fn rows(view: View) -> PanelResult {
     match view {
         View::Wifi => wifi(),
         View::Bluetooth => bluetooth(),
-        View::Clipboard | View::ClipboardDelete | View::ClipboardWipe => clipboard(view),
+        View::Clipboard
+        | View::ClipboardDelete
+        | View::ClipboardWipe
+        | View::ClipboardPinned
+        | View::ClipboardTrash => clipboard::rows(view),
         View::Audio => audio(),
         View::Brightness => brightness(),
         View::Monitor => monitor(),
