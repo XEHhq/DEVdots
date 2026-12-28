@@ -132,6 +132,7 @@ bind("BIND_WALLPAPER", "Pick wallpaper", "SUPER + SHIFT + W", hl.dsp.exec_cmd("~
 
 -- Text select from image (OCR)
 bind("BIND_OCR", "Select text from image", "SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))
+bind("BIND_STT", "Toggle speech to text", "SUPER + CTRL + T", hl.dsp.exec_cmd("$HOME/.local/bin/devdots stt"))
 
 -- Multimedia keys (laptop keyboard)
 bind("BIND_VOLUME_DOWN", "Volume down", "XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })

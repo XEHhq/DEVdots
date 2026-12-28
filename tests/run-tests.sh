@@ -70,6 +70,10 @@ python3 -B tests/finder-tools.py
 python3 -B tests/battery.py
 pass "wallpaper and browser colors"
 
+echo "== optional speech-to-text =="
+python3 -B tests/stt.py
+pass "speech-to-text install, recording toggle, and clipboard"
+
 echo "== Fastfetch accent =="
 mkdir -p "$FIXTURE/fetch-bin" "$FIXTURE/fetch-config/fastfetch" "$FIXTURE/fetch-config/matugen"
 touch "$FIXTURE/fetch-config/fastfetch/config.jsonc"
@@ -255,6 +259,7 @@ pass "no bitzdots references"
 grep -qE 'fedora|debian_version|nixos' install.sh && fail "install.sh still references a non-Arch distro"
 pass "Arch-only installer"
 grep -q 'bind("BIND_OCR", "Select text from image", "SUPER + SHIFT + T", hl.dsp.exec_cmd("~/.config/matugen/ocr-select.sh"))' hypr/keybinds.lua || fail "SUPER+SHIFT+T not bound to OCR"
+grep -Fq 'bind("BIND_STT", "Toggle speech to text", "SUPER + CTRL + T", hl.dsp.exec_cmd("$HOME/.local/bin/devdots stt"))' hypr/keybinds.lua || fail "SUPER+CTRL+T not bound to speech-to-text"
 grep -Fq 'bind("BIND_CONFIG", "Open settings", "SUPER + ALT + C", hl.dsp.exec_cmd("$HOME/.local/bin/devdots config"))' hypr/keybinds.lua || fail "SUPER+ALT+C not bound to config TUI"
 grep -q 'eink-ocr' hypr/keybinds.lua && fail "eink-ocr binding still present"
 pass "keybinds"

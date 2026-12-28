@@ -66,6 +66,8 @@ if test -f /etc/arch-release
             echo ""
             echo "Setup & Update:"
             echo "  setup            Install DEVdots (devdots setup)"
+            echo "  if stt           Install optional local speech-to-text"
+            echo "  stt              Start or stop dictation"
             echo "  update-dots      Pull and re-apply DEVdots (devdots update)"
             echo "  doctor           Diagnose the DEVdots installation (devdots doctor)"
             echo ""
@@ -275,6 +277,10 @@ if test -f /etc/arch-release
                 end
             case setup
                 devdots setup $args
+            case if install-feature
+                devdots if $args
+            case stt
+                devdots stt $args
             case update-dots
                 devdots update $args
             case doctor

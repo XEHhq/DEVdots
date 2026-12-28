@@ -45,6 +45,8 @@ Auto-detects whether `paru` or `yay` is installed on your system.
 | :--- | :--- | :--- | :--- |
 | `dev sys` | `dev-info` | `devdots fastfetch` | Display system details and the wallpaper-colored banner |
 | `dev top` | `dev-top` | `devdots system monitor --inline` | Open the QuickShelf resource monitor |
+| `dev if stt` | - | `devdots if stt` | Install offline English speech-to-text |
+| `dev stt` | - | `devdots stt` | Start recording, or stop and copy the transcription |
 | `dev log` | `dev-log` | `journalctl -xe` | View recent system logs with explanation |
 | `dev services` | `dev-services` | `systemctl list-units --type=service` | List active systemd services |
 | `dev reboot` | - | `systemctl reboot` | Restart the computer |

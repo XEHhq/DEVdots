@@ -49,6 +49,8 @@ dev() {
         echo ""
         echo "Setup & Update:"
         echo "  setup            Install DEVdots (devdots setup)"
+        echo "  if stt           Install optional local speech-to-text"
+        echo "  stt              Start or stop dictation"
         echo "  update-dots      Pull and re-apply DEVdots (devdots update)"
         echo "  doctor           Diagnose the DEVdots installation (devdots doctor)"
         return 0
@@ -102,6 +104,8 @@ dev() {
         reboot) systemctl reboot "$@" ;;
         poweroff) systemctl poweroff "$@" ;;
         setup) devdots setup "$@" ;;
+        if|install-feature) devdots if "$@" ;;
+        stt) devdots stt "$@" ;;
         update-dots) devdots update "$@" ;;
         doctor) devdots doctor "$@" ;;
         cache)

@@ -37,6 +37,16 @@ SSH browsing in XEHfinder. For unattended setups, use `--with-finder-ssh`
 to install it or `--without-finder-ssh` to skip the prompt. The default
 answer is No, and `--skip-deps` skips `sshfs` too.
 
+### Optional speech-to-text
+
+Run `dev if stt` or `devdots if stt` to install Whisper and download its
+English base model (148 MB) from Hugging Face to
+`~/.local/share/whisper/ggml-base.en.bin`. The command verifies the download
+and reuses a valid model already at that path.
+Press **Super+Ctrl+T** to start recording from the default microphone and again
+to stop and transcribe. Paste the result from your clipboard. Transcription
+runs locally after the model download.
+
 ## Running During Arch Install
 
 DEVdots is designed for the same one-shot flow whether the system is bare or already configured. The two supported entry points:

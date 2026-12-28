@@ -51,6 +51,7 @@ All keyboard shortcuts for devdots. Modifiers:
 | `Print` | Fullscreen screenshot (save + clipboard) |
 | `SUPER + SHIFT + S` | Selection screenshot (save + clipboard) |
 | `SUPER + SHIFT + T` | Text select from image (OCR) |
+| `SUPER + CTRL + T` | Start speech-to-text or stop and transcribe. Install with `dev if stt`. |
 | `SUPER + R` | Toggle fullscreen recording |
 | `SUPER + SHIFT + R` | Toggle region recording |
 
