@@ -64,6 +64,38 @@ def run_tui(executable, env, actions, args=(), terminal_rows=30, terminal_column
         os.close(master)
 
 
+def check_popup_close(config, root, env):
+    runtime = root / "popup-runtime"
+    socket_dir = runtime / "hypr" / "fixture"
+    socket_dir.mkdir(parents=True)
+    replies = []
+
+    with socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(socket_dir / ".socket.sock"))
+        listener.listen()
+        listener.settimeout(6)
+
+        def respond():
+            try:
+                client, _ = listener.accept()
+                with client:
+                    replies.append(client.recv(256))
+                    client.sendall(b"144")
+            except socket.timeout:
+                pass
+
+        worker = threading.Thread(target=respond)
+        worker.start()
+        try:
+            popup_env = dict(env, XDG_RUNTIME_DIR=str(runtime), HYPRLAND_INSTANCE_SIGNATURE="fixture",
+                             KITTY_PID="4321")
+            run_tui(config, popup_env, [(b"", b"Notifications"), (b"q", None)],
+                    args=["notifications"])
+        finally:
+            worker.join()
+    assert replies == [b"/repl require('popup-close').for_pid(4321)"], replies
+
+
 def check_launch_progress(config, shelf, root, env):
     runtime = root / "launch-runtime"
     socket_dir = runtime / "hypr" / "fixture"
@@ -767,16 +799,23 @@ def main(config, shelf):
         run_tui(config, notice_env, [(b"", b"Anotheralert")],
                 args=["notification-popup", "43"])
 
+        check_popup_close(config, root, env)
+
         subprocess.run([config, "set", "battery_display", "off",
                         "notification_corner", "bottom-left"], env=env, check=True)
         assert subprocess.check_output([config, "get", "battery_display"], env=env) == b"off\n"
         assert subprocess.check_output([config, "get", "notification_corner"], env=env) == b"bottom-left\n"
         assert subprocess.check_output([config, "get", "stt_visualizer"], env=env) == b"waveform\n"
-        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"1\n"
-        subprocess.run([config, "set", "stt_corner", "bottom-right", "popup_animation", "0"],
+        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"stepped\n"
+        subprocess.run([config, "set", "stt_corner", "bottom-right", "popup_animation", "off"],
                        env=env, check=True)
         assert subprocess.check_output([config, "get", "stt_corner"], env=env) == b"bottom-right\n"
-        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"0\n"
+        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"off\n"
+        popup_env = dict(env, DEVDOTS_POPUP_ANIMATION="0",
+                         XDG_CONFIG_HOME=str(root / "legacy-popup"))
+        assert subprocess.check_output([config, "get", "popup_animation"], env=popup_env) == b"off\n"
+        subprocess.run([config, "set", "popup_animation", "smooth"], env=env, check=True)
+        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"smooth\n"
         assert subprocess.run([config, "get", "stt_mode"], env=env, capture_output=True).returncode != 0
         session = root / "stt-preview"
         session.mkdir()

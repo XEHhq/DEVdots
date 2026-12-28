@@ -594,7 +594,7 @@ pub fn run() -> io::Result<()> {
     launcher.filter();
     let mut runtime = App::new()?;
     runtime.add_component(Box::new(launcher));
-    runtime.run()
+    devdots_desktop_panes::run_popup(runtime)
 }
 
 #[cfg(test)]

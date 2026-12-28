@@ -689,5 +689,5 @@ fn main() -> io::Result<()> {
     }
     let mut app = App::new()?;
     app.add_component(Box::new(ImageShelf::new()?));
-    app.run()
+    devdots_desktop_panes::run_popup(app)
 }

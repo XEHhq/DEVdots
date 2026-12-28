@@ -1,4 +1,5 @@
 local setting = require("settings")
+local popup_close = require("popup-close")
 
 -- Keep each editable bind declaration on one line. The configuration screen
 -- reads the ID, label, and default chord from these declarations.
@@ -13,7 +14,7 @@ local bind_resize = bind
 bind("BIND_TERMINAL", "Open terminal", "SUPER + T", hl.dsp.exec_cmd(TERMINAL))
 
 -- Close active window
-bind("BIND_CLOSE", "Close active window", "SUPER + Q", hl.dsp.window.close())
+bind("BIND_CLOSE", "Close active window", "SUPER + Q", popup_close.active)
 
 -- File manager (Nautilus)
 bind("BIND_FILES", "Open file manager", "SUPER + E", hl.dsp.exec_cmd(FILE_EXPLORER))

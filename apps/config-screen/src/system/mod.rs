@@ -1440,5 +1440,5 @@ pub fn run(view: &str) -> io::Result<()> {
     };
     panel.load(None);
     app.add_component(Box::new(panel));
-    app.run()
+    devdots_desktop_panes::run_popup(app)
 }

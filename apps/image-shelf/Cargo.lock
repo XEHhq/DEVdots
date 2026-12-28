@@ -129,6 +129,7 @@ dependencies = [
 name = "devdots-desktop-panes"
 version = "0.1.0"
 dependencies = [
+ "quickshelf",
  "ratatui",
 ]
 

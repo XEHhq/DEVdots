@@ -52,10 +52,12 @@ choose its corner or switch to spectrum bars. When you stop recording, the
 visualizer becomes a progress bar driven by Whisper. The popup closes after
 showing the clipboard result.
 
-On Hyprland, DEVdots notifications, the notification drawer, dictation, and
-QuickShelf menus collapse vertically into a center line when they close.
-They open by expanding from the same line. Turn off **CRT popup animation** under **Animations** for instant transitions.
-This setting follows the global window animation and speed preferences.
+On Hyprland, DEVdots popups keep their slide-in. When dismissed, the popup
+collapses vertically into a thin center line, pauses, and slides away.
+In **Animations → Popup close animation**, choose **stepped** (the default),
+**smooth**, or **off**. Off closes the popup immediately and leaves its opening
+animation alone. The closing effect follows the global window animation and
+speed preferences.
 
 ## Running During Arch Install
 

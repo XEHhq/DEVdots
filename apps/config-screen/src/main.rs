@@ -93,7 +93,7 @@ impl Section {
                 (18, "Animate windows"),
                 (19, "Animate borders"),
                 (20, "Animate workspaces"),
-                (35, "CRT popup animation"),
+                (35, "Popup close animation"),
             ],
             Self::Keybinds => &[],
         }
@@ -805,5 +805,5 @@ fn main() -> io::Result<()> {
     }
     let mut app = App::new()?;
     app.add_component(Box::new(ConfigScreen::new()?));
-    app.run()
+    devdots_desktop_panes::run_popup(app)
 }

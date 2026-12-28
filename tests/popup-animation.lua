@@ -1,35 +1,121 @@
--- Register the real DEVdots rules against a stub of the Hyprland Lua API.
+-- Exercise the real Hyprland rules and the timer-driven close sequence.
 package.path = "hypr/?.lua;" .. package.path
+local rules, events, timers, actions, windows, preferences = {}, {}, {}, {}, {}, {}
+local active
 
-local rules = {}
-hl = {
-    window_rule = function(rule)
-        rules[rule.name] = rule
-    end,
-}
-
-local preference
-package.loaded.settings = function(key, default)
-    assert(key == "POPUP_ANIMATION")
-    return preference or default
+local function capture(method)
+    return function(args) return { method = method, args = args } end
 end
 
-for _, enabled in ipairs({ true, false }) do
-    preference = not enabled and "0" or nil
-    dofile("hypr/rules.lua")
+hl = {
+    window_rule = function(rule) rules[rule.name] = rule end,
+    on = function(event, handler) events[event] = handler end,
+    timer = function(handler, options)
+        assert(options.type == "oneshot" and options.timeout > 0)
+        timers[#timers + 1] = handler
+    end,
+    get_active_window = function() return active end,
+    get_windows = function() return windows end,
+    dispatch = function(action) actions[#actions + 1] = action end,
+    dsp = { window = {
+        move = capture("move"), resize = capture("resize"),
+        close = capture("close"), set_prop = capture("property"),
+    } },
+}
+package.loaded.settings = function(key, default)
+    return preferences[key] or default
+end
+dofile("hypr/rules.lua")
+local close = require("popup-close")
 
-    local animation = assert(rules["devdots-popup-animation"])
-    assert(animation.animation == "gnomed")
-    assert(animation.no_anim == not enabled)
-    for _, vertical in ipairs({ "top", "bottom" }) do
-        for _, side in ipairs({ "left", "right" }) do
-            local corner = vertical .. "-" .. side
-            for _, group in ipairs({ "quickshelf-notification-popup-", "quickshelf-stt-" }) do
-                local popup = assert(rules[group .. corner])
-                assert(popup.float and popup.pin and popup.no_initial_focus)
-                assert(popup.animation == nil and popup.no_anim == nil)
+local function run_timers()
+    local frames = 0
+    while #timers > 0 do
+        table.remove(timers, 1)()
+        frames = frames + 1
+        assert(frames <= 20)
+    end
+    return frames
+end
+
+local function reset(class)
+    actions, timers = {}, {}
+    active = {
+        class = class, address = "0x1", pid = 42, mapped = true, floating = true, fullscreen = 0,
+        size = { x = 400, y = 100 }, at = { x = 250, y = 80 },
+    }
+    windows = { active }
+end
+
+local function count(method)
+    local total = 0
+    for _, action in ipairs(actions) do
+        if action.method == method then total = total + 1 end
+    end
+    return total
+end
+
+for _, option in ipairs({ "stepped", "smooth", "off", "0", "1" }) do
+    preferences.POPUP_ANIMATION = option
+    dofile("hypr/rules.lua")
+    for _, side in ipairs({ "left", "right" }) do
+        for _, vertical in ipairs({ "top", "bottom" }) do
+            for _, prefix in ipairs({ "quickshelf-notification-popup-", "quickshelf-stt-" }) do
+                local rule = assert(rules[prefix .. vertical .. "-" .. side])
+                assert(rule.animation == "slide " .. side and rule.no_anim == nil)
             end
         end
     end
-    assert(rules["quickshelf-notification-drawer"].animation == nil)
+    assert(rules["quickshelf-notification-drawer"].animation == "slide right")
 end
+
+for _, option in ipairs({ "stepped", "smooth" }) do
+    preferences.POPUP_ANIMATION = option
+    reset("devdots-notification-popup-top-left")
+    close.active()
+    assert(count("close") == 0)
+    local frames = run_timers()
+    local collapse_frames = option == "stepped" and 4 or 10
+    assert(frames == (option == "stepped" and 9 or 20))
+    assert(count("resize") == collapse_frames and count("close") == 1)
+    local final_height, previous_height = 100, 100
+    for _, action in ipairs(actions) do
+        local args = action.args
+        if action.method == "resize" then
+            assert(args.x == 400 and args.y <= previous_height and args.y >= 4)
+            final_height, previous_height = args.y, args.y
+        elseif action.method == "move" then
+            assert(args.y == 80 + (100 - final_height) / 2)
+            assert(args.x == 250 or (final_height == 4 and args.x < 250))
+        end
+    end
+    assert(final_height == 4)
+    events["window.close"](active)
+end
+
+reset("devdots-stt-bottom-right")
+local duration = close.for_pid(42)
+assert(duration > 0 and close.for_pid(42) == duration)
+run_timers()
+assert(count("close") == 0)
+assert(actions[#actions - 2].args.x > 250)
+events["window.close"](active)
+
+reset("devdots-notifications")
+preferences.POPUP_ANIMATION = "0"
+assert(close.for_pid(42) == 0)
+close.active()
+assert(#timers == 0 and #actions == 1 and count("close") == 1)
+events["window.close"](active)
+assert(actions[#actions].args.prop == "no_anim")
+
+reset("kitty")
+preferences.POPUP_ANIMATION = "stepped"
+assert(close.for_pid(42) == 0)
+close.active()
+events["window.close"](active)
+assert(#actions == 1 and count("close") == 1)
+
+reset("system-tui")
+windows[2] = active
+assert(close.for_pid(42) == 0 and #actions == 0)

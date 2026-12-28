@@ -213,5 +213,5 @@ pub(crate) fn run(session: PathBuf) -> io::Result<()> {
         finished_at: None,
         palette: Palette::load(),
     }));
-    app.run()
+    devdots_desktop_panes::run_popup(app)
 }

@@ -1,4 +1,6 @@
-//! Shared pane chrome for DEVdots applications.
+//! Shared pane chrome and desktop lifecycle for DEVdots applications.
+mod popup_close;
+pub use popup_close::run_popup;
 use ratatui::{
     style::{Modifier, Style},
     text::Line,

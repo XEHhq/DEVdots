@@ -82,7 +82,7 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "30",
     "top-right",
     "waveform",
-    "1",
+    "stepped",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
@@ -94,6 +94,7 @@ pub fn choices(index: usize) -> &'static [&'static str] {
             &["top-right", "bottom-right", "bottom-left", "top-left"]
         }
         "stt_visualizer" => &["waveform", "bars"],
+        "popup_animation" => &["stepped", "smooth", "off"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],
         "wallpaper_transition" => &["none", "grow", "fade", "wipe"],
         "wallpaper_position" => &[
@@ -108,11 +109,19 @@ pub fn choices(index: usize) -> &'static [&'static str] {
             "bottom-right",
         ],
         "animations" | "animate_windows" | "animate_borders" | "animate_workspaces"
-        | "natural_scroll" | "launcher_progress" | "popup_animation" => &["1", "0"],
+        | "natural_scroll" | "launcher_progress" => &["1", "0"],
         "animation_speed" => &["slow", "normal", "fast"],
         "window_animation" => &["slide", "popin"],
         "workspace_animation" => &["slidevert", "slide", "fade"],
         _ => &[],
+    }
+}
+
+fn migrate_value<'a>(key: &str, value: &'a str) -> &'a str {
+    match (key, value) {
+        ("DEVDOTS_POPUP_ANIMATION", "1") => "stepped",
+        ("DEVDOTS_POPUP_ANIMATION", "0") => "off",
+        _ => value,
     }
 }
 
@@ -218,8 +227,9 @@ impl UserConfig {
         for (index, name) in keys.iter().enumerate() {
             let key = format!("DEVDOTS_{}", name.to_ascii_uppercase());
             if let Ok(value) = std::env::var(&key) {
-                if validate(index, &value).is_ok() {
-                    values.insert(key, value);
+                let value = migrate_value(&key, &value);
+                if validate(index, value).is_ok() {
+                    values.insert(key, value.into());
                 }
             }
         }
@@ -228,7 +238,7 @@ impl UserConfig {
                 let (key, value) = line.split_once('=')?;
                 (key.starts_with("DEVDOTS_")
                     && !matches!(key, "DEVDOTS_THEME" | "DEVDOTS_STT_MODE"))
-                .then(|| (key.into(), value.into()))
+                .then(|| (key.into(), migrate_value(key, value).into()))
             })),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 let legacy: BTreeMap<String, toml::Value> =

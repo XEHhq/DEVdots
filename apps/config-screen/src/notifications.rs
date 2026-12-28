@@ -539,5 +539,5 @@ pub fn run(popup: Option<u32>) -> io::Result<()> {
     drawer.update()?;
     let mut app = App::new()?;
     app.add_component(Box::new(drawer));
-    app.run()
+    devdots_desktop_panes::run_popup(app)
 }

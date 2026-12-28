@@ -549,7 +549,7 @@ pub(super) fn run() -> io::Result<()> {
         error: None,
         palette: Palette::load(),
     }));
-    app.run()
+    devdots_desktop_panes::run_popup(app)
 }
 
 #[cfg(test)]
