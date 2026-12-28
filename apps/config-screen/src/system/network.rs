@@ -131,9 +131,9 @@ fn metadata(text: &str) -> Metadata {
 }
 
 const CONTROLS: [(Key, &str); 3] = [
-    (Key::F(2), "F2 Radio"),
-    (Key::F(4), "F4 Scan"),
-    (Key::F(5), "F5 Refresh"),
+    (Key::F(2), "Toggle radio"),
+    (Key::F(4), "Scan"),
+    (Key::F(5), "Refresh"),
 ];
 
 fn border(title: &str, style: Style) -> Block<'_> {
@@ -427,7 +427,12 @@ impl Panel {
                 .zip(action_areas(layout.details, device.actions.len()).iter())
             {
                 frame.render_widget(
-                    Paragraph::new(format!("[{}]", action.label)).style(base),
+                    Paragraph::new(super::action_label(
+                        &super::key_label(&action.key),
+                        action.label,
+                        button.width,
+                    ))
+                    .style(base),
                     *button,
                 );
             }
@@ -466,13 +471,18 @@ impl Panel {
                 .iter()
                 .find(|row| row.shortcut.as_ref() == Some(key));
             let label = if *key == Key::F(2) && button.width >= 25 {
-                row.map_or_else(|| (*short).to_owned(), |row| format!("F2 {}", row.label))
+                row.map_or(*short, |row| row.label.as_str())
             } else {
-                (*short).to_owned()
+                *short
             };
             let enabled = self.worker.is_none() && (*key == Key::F(5) || row.is_some());
             frame.render_widget(
-                Paragraph::new(format!("[ {label} ]")).style(if enabled { base } else { muted }),
+                Paragraph::new(super::action_label(
+                    &super::key_label(key),
+                    label,
+                    button.width,
+                ))
+                .style(if enabled { base } else { muted }),
                 *button,
             );
         }

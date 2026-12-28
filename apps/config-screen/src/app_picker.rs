@@ -1,6 +1,6 @@
 use crate::settings::validate;
 use devdots_desktop_apps::DesktopApp;
-use devdots_desktop_panes::pane;
+use devdots_desktop_panes::{action_label, pane};
 use quickshelf::{
     event::{KeyEventCode as Key, MouseButton, MouseCodeEvent as Mouse},
     AppState, Component, Event, Input,
@@ -219,14 +219,21 @@ impl Picker {
         }
         let tools = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).split(rows[1]);
         frame.render_widget(
-            Paragraph::new(if self.all {
-                "[ F2  Show matching apps ]"
-            } else {
-                "[ F2  Show all apps ]"
-            }),
+            Paragraph::new(action_label(
+                "F2",
+                if self.all {
+                    "Show matching apps"
+                } else {
+                    "Show all apps"
+                },
+                tools[0].width,
+            )),
             tools[0],
         );
-        frame.render_widget(Paragraph::new("[ F3  Enter manually ]"), tools[1]);
+        frame.render_widget(
+            Paragraph::new(action_label("F3", "Enter manually", tools[1].width)),
+            tools[1],
+        );
         frame.render_widget(
             Paragraph::new(format!("Search › {}", self.search.value)),
             rows[2],

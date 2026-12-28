@@ -1,5 +1,6 @@
 //! QuickShelf frontend for SwayNC's received-notification hooks.
 use crate::system::group_box;
+use devdots_desktop_panes::action_label;
 use quickshelf::{
     components::List,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -433,12 +434,12 @@ impl Component for Drawer {
                 details,
             );
         }
-        for (label, &button) in ["Dismiss (D)", "Clear all (C)", "Close (Esc)"]
+        for ((key, label), &button) in [("D", "Dismiss"), ("C", "Clear all"), ("Esc", "Close")]
             .iter()
             .zip(toolbar(controls).iter())
         {
             frame.render_widget(
-                Paragraph::new(*label)
+                Paragraph::new(action_label(key, label, button.width))
                     .alignment(Alignment::Center)
                     .style(Style::default().bg(palette.card).fg(palette.accent)),
                 button,

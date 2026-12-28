@@ -446,7 +446,7 @@ impl Component for Launcher {
                     self.matches.len()
                 )
             } else {
-                "↑/↓ Select · [Enter] Open · [Esc] Close".into()
+                "↑/↓ Select · [Enter to Open] · [Esc to Close]".into()
             };
             state.render_notice(frame, areas.footer, &hint);
         }

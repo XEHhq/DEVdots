@@ -60,7 +60,7 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 | --- | --- |
 | `wifi` | Scan by signal strength, inspect connection details, connect, or forget a saved network. WPA Personal passwords are masked. |
 | `bluetooth` | Scan for nearby devices and manage pairing. Connected and paired devices appear first. |
-| `clipboard` | Search persistent text and image history. Add text, pin important clips, or move them to Trash. |
+| `clipboard` | Search persistent history and select a copied image to preview it. Add text, pin clips, or move them to Trash. |
 | `audio` | Drag separate output and microphone sliders, mute either, or choose a default device |
 | `brightness` | Drag the backlight slider or choose a preset |
 | `monitor` | View live CPU and RAM charts, swap, root disk usage, network rates, uptime, and a searchable process list |

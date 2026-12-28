@@ -540,7 +540,7 @@ fn audio() -> PanelResult {
                 "pactl",
                 &[&set_mute, key, "toggle"],
             )
-            .control(),
+            .shortcut(if kind == "sink" { Key::F(2) } else { Key::F(3) }),
         );
         let devices = output("pactl", &["-f", "json", "list", &format!("{kind}s")])?;
         let devices: Vec<serde_json::Value> = serde_json::from_str(&devices)
@@ -706,28 +706,52 @@ fn wallpapers(live: bool) -> PanelResult {
     Ok(rows)
 }
 
-pub(super) fn thumbnail(path: &Path, width: u16, height: u16) -> Thumbnail {
+pub(super) fn thumbnail(source: &super::PreviewSource, width: u16, height: u16) -> Thumbnail {
     let height = height * 2;
     let scale = format!("scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2");
-    let args = [
-        OsStr::new("-v"),
-        OsStr::new("error"),
-        OsStr::new("-nostdin"),
-        OsStr::new("-i"),
-        path.as_os_str(),
-        OsStr::new("-frames:v"),
-        OsStr::new("1"),
-        OsStr::new("-vf"),
-        OsStr::new(&scale),
-        OsStr::new("-f"),
-        OsStr::new("rawvideo"),
-        OsStr::new("-pix_fmt"),
-        OsStr::new("rgb24"),
-        OsStr::new("-threads"),
-        OsStr::new("1"),
-        OsStr::new("pipe:1"),
-    ];
-    let Ok(rgb) = run(command("ffmpeg", args)) else {
+    let mut invocation = command("ffmpeg", ["-v", "error", "-nostdin"]);
+    match source {
+        super::PreviewSource::Wallpaper(path) => {
+            invocation
+                .args
+                .extend(["-i".into(), path.as_os_str().into()]);
+        }
+        super::PreviewSource::Clip(id) => {
+            let Ok(payload) = clipboard::image_payload(*id) else {
+                return Vec::new();
+            };
+            invocation.input = Some(payload);
+            invocation.private = true;
+            invocation.args.extend(
+                [
+                    "-protocol_whitelist",
+                    "pipe",
+                    "-max_pixels",
+                    "64000000",
+                    "-i",
+                    "pipe:0",
+                ]
+                .map(OsString::from),
+            );
+        }
+    }
+    invocation.args.extend(
+        [
+            OsStr::new("-frames:v"),
+            OsStr::new("1"),
+            OsStr::new("-vf"),
+            OsStr::new(&scale),
+            OsStr::new("-f"),
+            OsStr::new("rawvideo"),
+            OsStr::new("-pix_fmt"),
+            OsStr::new("rgb24"),
+            OsStr::new("-threads"),
+            OsStr::new("1"),
+            OsStr::new("pipe:1"),
+        ]
+        .map(OsString::from),
+    );
+    let Ok(rgb) = run(invocation) else {
         return Vec::new();
     };
     let stride = usize::from(width) * 3;

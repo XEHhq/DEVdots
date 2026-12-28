@@ -3,7 +3,7 @@
 mod launch_watch;
 mod launcher;
 
-use devdots_desktop_panes::pane;
+use devdots_desktop_panes::{action_label, pane};
 use quickshelf::{
     components::List,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -324,10 +324,10 @@ fn sections(area: Rect) -> (Rect, Rect, Rect) {
     (panels[0], panels[1], rows[1])
 }
 
-const SHELF_ACTIONS: [(KeyEventCode, &str); 3] = [
-    (KeyEventCode::Enter, "[ Open ]"),
-    (KeyEventCode::Char('d'), "[ Remove ]"),
-    (KeyEventCode::Esc, "[ Close ]"),
+const SHELF_ACTIONS: [(KeyEventCode, &str, &str); 3] = [
+    (KeyEventCode::Enter, "Enter", "Open"),
+    (KeyEventCode::Char('d'), "D", "Remove"),
+    (KeyEventCode::Esc, "Esc", "Close"),
 ];
 
 fn shelf_buttons(controls: Rect) -> std::rc::Rc<[Rect]> {
@@ -482,8 +482,11 @@ impl Component for ImageShelf {
             );
         }
         frame.render_widget(pane().title(" Controls ").border_style(accent), status);
-        for ((_, label), button) in SHELF_ACTIONS.iter().zip(shelf_buttons(status).iter()) {
-            frame.render_widget(Paragraph::new(*label).style(accent), *button);
+        for ((_, key, label), button) in SHELF_ACTIONS.iter().zip(shelf_buttons(status).iter()) {
+            frame.render_widget(
+                Paragraph::new(action_label(key, label, button.width)).style(accent),
+                *button,
+            );
         }
         let inner = pane().inner(status);
         let text = if state.message.is_empty() {
@@ -549,7 +552,7 @@ impl Component for ImageShelf {
                 let (list, _, controls) = sections(state.dims);
                 let point = Position::new(*column, *row);
                 if *button == MouseButton::Left {
-                    if let Some(((key, _), _)) = SHELF_ACTIONS
+                    if let Some(((key, _, _), _)) = SHELF_ACTIONS
                         .iter()
                         .zip(shelf_buttons(controls).iter())
                         .find(|(_, area)| area.contains(point))

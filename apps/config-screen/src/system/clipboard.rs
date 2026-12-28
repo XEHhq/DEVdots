@@ -214,7 +214,7 @@ pub(super) fn rows(view: View) -> PanelResult {
         };
         let mut statement = connection
             .prepare(&format!(
-                "SELECT id, preview, pinned, deleted FROM clips WHERE {condition}
+                "SELECT id, preview, pinned, deleted, kind = 'image' FROM clips WHERE {condition}
              ORDER BY pinned DESC, COALESCE(deleted, touched) DESC, id DESC"
             ))
             .map_err(failure)?;
@@ -237,6 +237,7 @@ pub(super) fn rows(view: View) -> PanelResult {
                     id,
                     pinned,
                     trashed: deleted.is_some(),
+                    image: row.get(4)?,
                 });
                 Ok(item)
             })
@@ -251,6 +252,18 @@ pub(super) struct ClipRow {
     pub id: i64,
     pub pinned: bool,
     pub trashed: bool,
+    pub image: bool,
+}
+
+pub(super) fn image_payload(id: i64) -> io::Result<Vec<u8>> {
+    open()?
+        .query_row(
+            "SELECT payload FROM clips WHERE id = ?1 AND deleted IS NULL AND kind = 'image'
+             AND length(payload) <= ?2",
+            params![id, MAX_BYTES as i64],
+            |row| row.get(0),
+        )
+        .map_err(failure)
 }
 
 pub(super) fn execute(operation: Operation) -> Result<bool, String> {

@@ -7,6 +7,7 @@ mod slider;
 
 pub(crate) use clipboard::{capture, cleanup};
 use clipboard::{ClipRow, Operation};
+use devdots_desktop_panes::action_label;
 
 use crate::notifications::Palette;
 use quickshelf::{
@@ -199,33 +200,64 @@ type Thumbnail = Vec<Vec<(char, Color, Color)>>;
 const PREVIEW_WIDTH: u16 = 30;
 const PREVIEW_HEIGHT: u16 = 12;
 
+#[derive(Clone, PartialEq, Eq)]
+enum PreviewSource {
+    Wallpaper(PathBuf),
+    Clip(i64),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct PreviewTarget {
+    source: PreviewSource,
+    width: u16,
+    height: u16,
+}
+
 #[derive(Default)]
 struct Preview {
-    path: Option<PathBuf>,
+    target: Option<PreviewTarget>,
     worker: Option<thread::JoinHandle<Thumbnail>>,
     pixels: Thumbnail,
 }
 
 impl Preview {
-    fn update(&mut self, target: Option<PathBuf>) {
+    fn update(&mut self, target: Option<PreviewTarget>) {
         if let Some(worker) = &self.worker {
             if !worker.is_finished() {
                 return;
             }
             self.pixels = self.worker.take().unwrap().join().unwrap_or_default();
         }
-        if target != self.path {
+        if target != self.target {
             self.pixels.clear();
-            self.path = target;
-            if let Some(path) = self.path.clone() {
-                self.worker = Some(thread::spawn(move || {
-                    backend::thumbnail(&path, PREVIEW_WIDTH, PREVIEW_HEIGHT)
-                }));
-            }
+            self.worker = target.clone().map(|target| {
+                thread::spawn(move || {
+                    backend::thumbnail(&target.source, target.width, target.height)
+                })
+            });
+            self.target = target;
         }
     }
 
-    fn render(&self, frame: &mut Frame<'_>, area: Rect) {
+    fn render(&self, frame: &mut Frame<'_>, area: Rect, target: &PreviewTarget) {
+        if self.target.as_ref() != Some(target) || self.pixels.is_empty() {
+            if matches!(target.source, PreviewSource::Clip(_)) {
+                let loading = self.target.as_ref() != Some(target) || self.worker.is_some();
+                let status = if loading {
+                    Line::styled(
+                        "Loading image preview…",
+                        Style::default().add_modifier(Modifier::DIM),
+                    )
+                } else {
+                    Line::from("Image preview unavailable")
+                };
+                frame.render_widget(
+                    Paragraph::new(status).wrap(ratatui::widgets::Wrap { trim: true }),
+                    area,
+                );
+            }
+            return;
+        }
         let lines: Vec<_> = self
             .pixels
             .iter()
@@ -239,6 +271,31 @@ impl Preview {
             .collect();
         frame.render_widget(Paragraph::new(lines), area);
     }
+}
+
+fn clip_preview_area(area: Rect) -> Rect {
+    let header = area.height.min(2);
+    Rect {
+        y: area.y + header,
+        height: area.height - header,
+        ..area
+    }
+}
+
+fn preview_target(view: View, row: &Row, area: Rect) -> Option<PreviewTarget> {
+    if area.is_empty() {
+        return None;
+    }
+    let source = if view == View::Clipboard {
+        PreviewSource::Clip(row.clip.filter(|clip| clip.image)?.id)
+    } else {
+        PreviewSource::Wallpaper(row.preview.clone()?)
+    };
+    Some(PreviewTarget {
+        source,
+        width: area.width.min(PREVIEW_WIDTH),
+        height: area.height.min(PREVIEW_HEIGHT),
+    })
 }
 
 struct Panel {
@@ -581,6 +638,26 @@ fn segments(area: Rect, count: usize) -> std::rc::Rc<[Rect]> {
     Layout::horizontal(vec![Constraint::Fill(1); count]).split(area)
 }
 
+fn toolbar_layout(status: Rect, buttons: Rect, count: usize) -> (Rect, Vec<Rect>) {
+    if count <= 2 || buttons.width >= 84 || status.height < 2 {
+        return (status, segments(buttons, count).to_vec());
+    }
+    let top = Rect {
+        y: buttons.y - 1,
+        ..buttons
+    };
+    let first = count.div_ceil(2);
+    let mut positions = segments(top, first).to_vec();
+    positions.extend(segments(buttons, count - first).iter().copied());
+    (
+        Rect {
+            height: status.height - 1,
+            ..status
+        },
+        positions,
+    )
+}
+
 pub(crate) use devdots_desktop_panes::pane as group_box;
 
 fn item_panes(view: View, area: Rect) -> Vec<(Rect, bool, &'static str)> {
@@ -626,6 +703,9 @@ fn item_panes(view: View, area: Rect) -> Vec<(Rect, bool, &'static str)> {
 fn content(view: View, area: Rect) -> (Rect, Rect) {
     if view.clipboard() && view != View::ClipboardWipe && area.width >= 64 {
         let split = Layout::horizontal([Constraint::Min(1), Constraint::Length(32)]).split(area);
+        (split[0], split[1])
+    } else if view == View::Clipboard && area.height >= 10 {
+        let split = Layout::vertical([Constraint::Fill(1); 2]).split(area);
         (split[0], split[1])
     } else if matches!(view, View::Wallpaper | View::LiveWallpaper)
         && area.width >= 64
@@ -681,39 +761,72 @@ fn power_columns(area: Rect) -> usize {
     }
 }
 
-fn toolbar(view: View, prompt: bool, back: bool) -> Vec<(Key, &'static str)> {
-    if prompt {
-        return vec![(Key::Enter, "Enter  Confirm"), (Key::Esc, "Esc  Cancel")];
+fn key_label(key: &Key) -> String {
+    match key {
+        Key::F(number) => format!("F{number}"),
+        Key::Char(letter) => letter.to_ascii_uppercase().to_string(),
+        Key::Enter => "Enter".into(),
+        Key::Esc => "Esc".into(),
+        Key::Delete => "Del".into(),
+        _ => String::new(),
     }
-    if view.clipboard() {
-        return if view == View::ClipboardTrash {
-            vec![
-                (Key::Enter, "Enter  Restore"),
-                (Key::Delete, "Del  Purge"),
-                (Key::F(7), "F7  Empty Trash"),
-                (Key::Esc, "Esc  Close"),
-            ]
+}
+
+impl Panel {
+    fn toolbar(&self) -> Vec<(Key, &str)> {
+        if let Some(prompt) = &self.prompt {
+            let action = match prompt {
+                Prompt::Confirm(..) => "Confirm",
+                Prompt::Add => "Add",
+                Prompt::Password(_) => "Connect",
+            };
+            return vec![(Key::Enter, action), (Key::Esc, "Cancel")];
+        }
+        let close = if self.return_to_menu {
+            "Go back"
         } else {
-            vec![
+            "Close"
+        };
+        if self.view == View::ClipboardTrash {
+            return vec![
+                (Key::Enter, "Restore"),
+                (Key::Delete, "Purge"),
+                (Key::F(7), "Empty Trash"),
+                (Key::Esc, close),
+            ];
+        }
+        if self.view.clipboard() {
+            let pinned = self
+                .visible()
+                .get(self.selected)
+                .and_then(|row| row.clip)
+                .is_some_and(|clip| clip.pinned);
+            return vec![
                 (
                     Key::Enter,
-                    if view == View::ClipboardDelete {
-                        "Enter  Trash"
+                    if self.view == View::ClipboardDelete {
+                        "Trash"
                     } else {
-                        "Enter  Copy"
+                        "Copy"
                     },
                 ),
-                (Key::F(2), "F2  Add"),
-                (Key::F(3), "F3  Pin / Unpin"),
-                (Key::Delete, "Del  Trash"),
-                (Key::Esc, "Esc  Close"),
-            ]
-        };
+                (Key::F(2), "Add"),
+                (Key::F(3), if pinned { "Unpin" } else { "Pin" }),
+                (Key::Delete, "Trash"),
+                (Key::Esc, close),
+            ];
+        }
+        let mut actions = Vec::new();
+        if self.view == View::Audio {
+            actions.extend(
+                self.rows
+                    .iter()
+                    .filter_map(|row| row.shortcut.clone().map(|key| (key, row.label.as_str()))),
+            );
+        }
+        actions.extend([(Key::F(5), "Refresh"), (Key::Esc, close)]);
+        actions
     }
-    vec![
-        (Key::F(5), "F5  Refresh"),
-        (Key::Esc, if back { "Esc  Back" } else { "Esc  Close" }),
-    ]
 }
 
 impl Component for Panel {
@@ -854,22 +967,33 @@ impl Component for Panel {
                                 "In History"
                             }
                         });
+                        let image_area = clip_preview_area(inner);
+                        let image = preview_target(self.view, row, image_area);
+                        let description = if image.is_some() {
+                            format!("{status}\n{}", row.label)
+                        } else {
+                            format!("{status}\n\n{}", row.label)
+                        };
                         frame.render_widget(
-                            Paragraph::new(format!("{status}\n\n{}", row.label))
+                            Paragraph::new(description)
                                 .wrap(ratatui::widgets::Wrap { trim: true })
                                 .style(base),
                             inner,
                         );
+                        if let Some(target) = image {
+                            self.preview.render(frame, image_area, &target);
+                        }
                     }
                 } else {
                     frame.render_widget(
                         group_box().title(" Preview ").border_style(pane_style),
                         preview,
                     );
-                    if rows.get(self.selected).and_then(|row| row.preview.as_ref())
-                        == self.preview.path.as_ref()
+                    if let Some(target) = rows
+                        .get(self.selected)
+                        .and_then(|row| preview_target(self.view, row, inner))
                     {
-                        self.preview.render(frame, inner);
+                        self.preview.render(frame, inner, &target);
                     }
                 }
             }
@@ -992,8 +1116,11 @@ impl Component for Panel {
         } else {
             self.status.clone()
         };
+        let actions = self.toolbar();
+        let (status_area, buttons) = toolbar_layout(areas[3], areas[4], actions.len());
         let status = if self.view.clipboard() && self.prompt.is_none() {
-            format!("Clipboard controls\n{status}")
+            let separator = if status_area.height > 1 { "\n" } else { " · " };
+            format!("Clipboard controls{separator}{status}")
         } else {
             status
         };
@@ -1001,12 +1128,11 @@ impl Component for Panel {
             Paragraph::new(status)
                 .style(Style::default().fg(palette.muted))
                 .wrap(ratatui::widgets::Wrap { trim: true }),
-            areas[3],
+            status_area,
         );
-        let actions = toolbar(self.view, self.prompt.is_some(), self.return_to_menu);
-        for ((_, caption), button) in actions.iter().zip(segments(areas[4], actions.len()).iter()) {
+        for ((key, caption), button) in actions.iter().zip(&buttons) {
             frame.render_widget(
-                Paragraph::new(format!("[ {caption} ]")).style(base),
+                Paragraph::new(action_label(&key_label(key), caption, button.width)).style(base),
                 *button,
             );
         }
@@ -1015,14 +1141,20 @@ impl Component for Panel {
     fn after_render(&mut self, area: Rect, state: &mut AppState) {
         self.update_device_details();
         let (_, preview) = content(self.view, areas(area)[2]);
-        let path = if preview.is_empty() {
+        let target = if self.prompt.is_some() || preview.is_empty() {
             None
         } else {
+            let inner = group_box().inner(preview);
+            let image_area = if self.view == View::Clipboard {
+                clip_preview_area(inner)
+            } else {
+                inner
+            };
             self.visible()
                 .get(self.selected)
-                .and_then(|row| row.preview.clone())
+                .and_then(|row| preview_target(self.view, row, image_area))
         };
-        self.preview.update(path);
+        self.preview.update(target);
         if let Some(worker) = &self.worker {
             if !worker.is_finished() {
                 return;
@@ -1105,8 +1237,9 @@ impl Component for Panel {
         {
             let areas = areas(state.dims);
             let point = Position::new(*column, *row);
-            let actions = toolbar(self.view, self.prompt.is_some(), self.return_to_menu);
-            for ((key, _), button) in actions.iter().zip(segments(areas[4], actions.len()).iter()) {
+            let actions = self.toolbar();
+            let (_, buttons) = toolbar_layout(areas[3], areas[4], actions.len());
+            for ((key, _), button) in actions.iter().zip(buttons) {
                 if button.contains(point) {
                     return self.handle_event(
                         &Event::Key(quickshelf::event::KeyCodeEvent {

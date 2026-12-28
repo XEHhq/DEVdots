@@ -1,6 +1,6 @@
 //! DEVdots configuration screen and its headless command interface.
 
-use devdots_desktop_panes::pane;
+use devdots_desktop_panes::{action_label, pane};
 use quickshelf::{
     components::Input,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -446,12 +446,12 @@ impl Component for ConfigScreen {
                 tab,
             );
         }
-        for (label, &button) in ["[ Undo (Ctrl+Z) ]", "[ Save (Ctrl+S) ]"]
+        for ((key, label), &button) in [("Ctrl+Z", "Undo"), ("Ctrl+S", "Save")]
             .iter()
             .zip(actions(layout[0]).iter())
         {
             frame.render_widget(
-                Paragraph::new(*label)
+                Paragraph::new(action_label(key, label, button.width))
                     .centered()
                     .style(Style::default().fg(Color::LightCyan)),
                 button,

@@ -190,7 +190,16 @@ elif name == "pactl":
     if args[0].endswith("-volume"):
         print("Volume: mono: 35000 /  50% / -10.00 dB")
     elif args[0].endswith("-mute"):
-        print("Mute: no")
+        if args[0].startswith("set-"):
+            marker = root / f"mute-{args[1]}"
+            if marker.exists():
+                marker.unlink()
+            else:
+                marker.touch()
+        elif (root / f"mute-{args[1]}").exists():
+            print("Mute: yes")
+        else:
+            print("Mute: no")
     elif args[0].startswith("get-default-"):
         print("fixture-default")
     elif args[:3] == ["-f", "json", "list"]:
@@ -203,8 +212,12 @@ elif name == "powerprofilesctl" and args == ["list"]:
 elif name == "ps":
     print(" 321 90.0 1024 cpu-task\n 123 20.0 8192 MEMORY-GOBBLER")
 elif name == "ffmpeg":
-    # A 30x24 thumbnail in the format emitted by ffmpeg.
-    sys.stdout.buffer.write(bytes([120, 100, 80]) * 30 * 24)
+    if "pipe:0" in args:
+        assert args[args.index("-protocol_whitelist") + 1] == "pipe"
+        if sys.stdin.buffer.read() != b"\x89PNG\0fixture":
+            sys.exit(1)
+    width, height = map(int, args[args.index("-vf") + 1].removeprefix("scale=").split(":")[:2])
+    sys.stdout.buffer.write(bytes([120, 100, 80]) * width * height)
 """)
     backend.chmod(0o755)
     for command in ("nmcli", "bluetoothctl", "cliphist", "wl-copy", "pactl", "brightnessctl",
@@ -278,8 +291,20 @@ elif name == "ffmpeg":
                     and (trashed is None or (row[1] is not None) == trashed))
         return ready
 
-    panel("clipboard", [(b"", (b"Clipboarditems", b"Clipdetails", b"Clipboardcontrols", b"Image")), (b"Image\r", None)])
+    pixels = "▀".encode()
+    panel("clipboard", [
+        (b"", (b"Clipboarditems", b"Clipdetails", b"Clipboardcontrols", pixels)),
+        (b"\x1b[B", b"Firstcopy"),
+        (b"\x1b[<0;9;8M", pixels),
+        (b"\r", None),
+    ])
     assert payload.read_bytes() == b"\x89PNG\0fixture"
+    run_tui(config, fixture_env, [(b"", (b"Clipdetails", pixels)), close],
+            args=["system", "clipboard"], terminal_rows=28, terminal_columns=55)
+    damaged_env = dict(fixture_env, XDG_STATE_HOME=str(fixture / "damaged-state"))
+    subprocess.run([config, "clipboard-capture", "image"], env=damaged_env,
+                   input=b"damaged image", check=True)
+    run_tui(config, damaged_env, [(b"", b"unavailable"), close], args=["system", "clipboard"])
     subprocess.run([config, "clipboard-capture", "text"], env=fixture_env,
                    input=b"Captured across sessions", check=True)
     subprocess.run([config, "clipboard-capture", "text"],
@@ -344,9 +369,17 @@ elif name == "ffmpeg":
     ])
 
     panel("audio", [
-        (b"", (b"Volumeandmute", b"Audiodevices", b"UseOutput")),
+        (b"", (b"Volumeandmute", b"Audiodevices", b"UseOutput",
+               b"MuteOutput]", b"MuteInput]")),
+        (b"\x1bOQ", lambda: (fixture / "mute-@DEFAULT_SINK@").exists()),
+        close,
+    ])
+    panel("audio", [
+        (b"", b"UnmuteOutput]"),
+        (b"\x1b[<0;8;27M", b"Done"),
         (b"\x1b[<0;7;14M", called("pactl", "set-default-sink", "fixture-alt")), close,
     ])
+    assert not (fixture / "mute-@DEFAULT_SINK@").exists()
     panel("audio", [
         (b"", b"Outputvolume"),
         (b"\x1b[<0;47;8M\x1b[<32;88;8M", b"100"),
@@ -456,7 +489,7 @@ def main(config, shelf):
         env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
         image = root / "an image.png"
         image.touch()
-        shelf_panes = (b"Collection", b"Preview", b"Controls", b"[Open]", b"[Remove]", b"[Close]")
+        shelf_panes = (b"Collection", b"Preview", b"Controls", b"[EntertoOpen]", b"[DtoRemove]", b"[EsctoClose]")
         run_tui(shelf, env, [
             (b"", shelf_panes),
             (b"\x1b[<0;45;21M", None),
