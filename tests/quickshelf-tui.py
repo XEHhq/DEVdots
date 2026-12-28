@@ -167,9 +167,13 @@ if name == "nmcli":
         (root / "password-accepted").touch()
 elif name == "bluetoothctl":
     if args == ["show"]:
-        print("Controller 01:02\n\tPowered: yes")
+        print("Controller 01:02\n\tAlias: Fixture adapter\n\tPowered: yes\n\tDiscoverable: no")
     elif args in (["devices"], ["devices", "Paired"]):
         print("Device 11:22:33:44:55:66 Fixture Headphones")
+        if args == ["devices"]:
+            print("Device AA:BB:CC:DD:EE:FF Nearby Speaker")
+    elif args == ["info", "11:22:33:44:55:66"]:
+        print("Device 11:22:33:44:55:66\n\tIcon: audio-headset\n\tBattery Percentage: 0x4e (78)")
 elif name == "cliphist":
     if args == ["list"]:
         print("12\tFirst copy\n34\tBinary clip")
@@ -218,7 +222,7 @@ elif name == "ffmpeg":
 
     close = (b"\x1b", None)
     panel("wifi", [
-        (b"", (b"Radiocontrols", b"Wi-Finetworks", b"Cafe:secure", b"Openhotspot", b"Connection")),
+        (b"", (b"Wi-Fiadapter", b"Savednetworks", b"Availablenetworks", b"Cafe:secure", b"Openhotspot", b"Details")),
         (b"\x1bOS", called("nmcli", "device", "wifi", "list", "--rescan", "yes")),
         (b"", b"Done"),
         close,
@@ -228,31 +232,39 @@ elif name == "ffmpeg":
     panel("wifi", [
         (b"", (b"TurnWi-Fioff", b"Openhotspot")),
         (b"does not exist", b"Nomatches"),
-        # Scan stays clickable above the filtered device list.
-        (b"\x1b[<0;40;7M", lambda: actions.read_text().splitlines().count(scan) > prior_scans),
+        # Scan stays clickable in the adapter pane while filtering.
+        (b"\x1b[<0;40;23M", lambda: actions.read_text().splitlines().count(scan) > prior_scans),
         (b"", b"Done"),
         (b"\x7f" * len("does not exist") + b"Open hotspot\r",
          called("nmcli", "--wait", "18", "device", "wifi", "connect", "Open hotspot")),
         close,
     ])
     panel("wifi", [
-        (b"", b"ConnecttoCafe:securewithapassword"),
-        (b"with a password\r", b"PasswordforCafe:secure"),
+        (b"", (b"Cafe:secure", b"[Password]")),
+        (b"\x1bOR", b"PasswordforCafe:secure"),
         (b"fixture pass\r", lambda: (fixture / "password-accepted").exists()),
         close,
     ])
     assert "fixture pass" not in actions.read_text()
 
     panel("bluetooth", [
-        (b"", (b"Radiocontrols", b"Bluetoothdevices", b"FixtureHeadphones")),
-        (b"\x1b[<0;5;11M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
+        (b"", (b"Paireddevices", b"Nearbydevices", b"FixtureHeadphones", b"NearbySpeaker", b"Bluetoothadapter", b"Battery78%")),
+        (b"\x1b[<0;5;9M\x1b[<0;67;19M", called("bluetoothctl", "--timeout", "15", "connect", "11:22:33:44:55:66")),
         close,
     ])
+    panel("bluetooth", [
+        (b"", (b"FixtureHeadphones", b"NearbySpeaker")),
+        (b"\t\r", b"ConfirmPairNearbySpeaker?"),
+        (b"\x1b", b"Nearbydevices"),
+        close,
+    ])
+    assert not called("bluetoothctl", "--agent", "NoInputNoOutput", "--timeout", "25",
+                      "pair", "AA:BB:CC:DD:EE:FF")()
     run_tui(config, fixture_env, [
-        (b"", (b"Radiocontrols", b"Bluetoothdevices", b"FixtureHeadphones")),
+        (b"", (b"Paireddevices", b"Nearbydevices", b"FixtureHeadphones", b"Details")),
         (b"no fixture", b"Nomatches"),
         close,
-    ], args=["system", "bluetooth"], terminal_rows=19, terminal_columns=55)
+    ], args=["system", "bluetooth"], terminal_rows=28, terminal_columns=55)
     database = fixture / "state/devdots/clipboard/history.sqlite3"
 
     def clip_state(text, *, pinned=None, trashed=None, absent=False):
@@ -266,7 +278,7 @@ elif name == "ffmpeg":
                     and (trashed is None or (row[1] is not None) == trashed))
         return ready
 
-    panel("clipboard", [(b"", b"Image"), (b"Image\r", None)])
+    panel("clipboard", [(b"", (b"Clipboarditems", b"Clipdetails", b"Clipboardcontrols", b"Image")), (b"Image\r", None)])
     assert payload.read_bytes() == b"\x89PNG\0fixture"
     subprocess.run([config, "clipboard-capture", "text"], env=fixture_env,
                    input=b"Captured across sessions", check=True)
@@ -332,34 +344,34 @@ elif name == "ffmpeg":
     ])
 
     panel("audio", [
-        (b"", b"UseOutput"),
-        (b"\x1b[<0;5;9M", called("pactl", "set-default-sink", "fixture-alt")), close,
+        (b"", (b"Volumeandmute", b"Audiodevices", b"UseOutput")),
+        (b"\x1b[<0;7;14M", called("pactl", "set-default-sink", "fixture-alt")), close,
     ])
     panel("audio", [
         (b"", b"Outputvolume"),
-        (b"\x1b[<0;47;7M\x1b[<32;89;7M", b"100"),
-        (b"\x1b[<0;89;7m", called("pactl", "set-sink-volume", "@DEFAULT_SINK@", "100%")),
+        (b"\x1b[<0;47;8M\x1b[<32;88;8M", b"100"),
+        (b"\x1b[<0;88;8m", called("pactl", "set-sink-volume", "@DEFAULT_SINK@", "100%")),
         close,
     ])
     panel("brightness", [
-        (b"", b"Maximum"),
-        (b"\x1b[<0;89;7M\x1b[<32;46;7M\x1b[<0;46;7m",
+        (b"", (b"Backlightlevel", b"Brightnesspresets", b"Maximum")),
+        (b"\x1b[<0;88;8M\x1b[<32;45;8M\x1b[<0;45;8m",
          called("brightnessctl", "-c", "backlight", "--min-value=1", "set", "1%")),
         close,
     ])
     panel("brightness", [
-        (b"", b"Maximum"),
+        (b"", (b"Backlightlevel", b"Brightnesspresets", b"Maximum")),
         (b"\x1b[C", called("brightnessctl", "-c", "backlight", "--min-value=1", "set", "55%")),
         close,
     ])
     panel("monitor", [
-        (b"", (b"CPUload", b"Memory", b"Swap", b"Disk", b"Network", b"MEMORY-GOBBLER")),
+        (b"", (b"CPUload", b"Memory", b"Swap", b"Disk", b"Network", b"Processes", b"MEMORY-GOBBLER")),
         (b"\t", b"MEMORY-GOBBLER"),
         (b"123", b"123"),
         close,
     ])
     panel("power-profile", [(b"", b"balanced"), (b"\r", called("powerprofilesctl", "set", "performance")), close])
-    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;40;11M", b"ConfirmShutdown?"),
+    panel("power", [(b"", b"Shutdown"), (b"\x1b[<0;40;12M", b"ConfirmShutdown?"),
                     (b"\r", called("systemctl", "poweroff")), close])
     panel("wallpaper", [(b"", b"fixturestill.png"), (b"still", "▀".encode()),
                         (b"\r", called("devdots", "wallpaper", str(wallpapers / "fixture still.png"))), close])
@@ -372,7 +384,7 @@ elif name == "ffmpeg":
         time.sleep(.05)
     assert web()
 
-    panel("menu", [(b"", b"DEVdotscontrols"), (b"\x1b[<0;5;11M", b"Openhotspot"),
+    panel("menu", [(b"", b"DEVdotscontrols"), (b"\x1b[<0;7;12M", b"Openhotspot"),
                    (b"\x1b", b"DEVdotscontrols"), close])
 
 
@@ -683,8 +695,8 @@ def main(config, shelf):
         second = dict(notice_env, SWAYNC_ID="43", SWAYNC_SUMMARY="Second message",
                       SWAYNC_BODY="Another alert", SWAYNC_URGENCY="Critical")
         subprocess.run([config, "notification-receive"], env=second, check=True)
-        run_tui(config, notice_env, [(b"", b"Anotheralert"),
-                                    (b"\x1b[<0;10;4M", b"Notificationbody"),
+        run_tui(config, notice_env, [(b"", (b"Anotheralert", b"History", b"Details", b"Controls")),
+                                    (b"\x1b[<0;10;5M", b"Notificationbody"),
                                     (b"q", None)], args=["notifications"])
         run_tui(config, notice_env, [(b"", b"Notificationbody"),
                                     (b"\x1b[<0;98;1M", None)],

@@ -2,6 +2,7 @@
 mod backend;
 mod clipboard;
 mod monitor;
+mod network;
 mod slider;
 
 pub(crate) use clipboard::{capture, cleanup};
@@ -133,6 +134,8 @@ struct Row {
     clip: Option<ClipRow>,
     shortcut: Option<Key>,
     detail: Option<String>,
+    device: Option<network::Device>,
+    control: bool,
 }
 
 impl Row {
@@ -145,10 +148,17 @@ impl Row {
             clip: None,
             shortcut: None,
             detail: None,
+            device: None,
+            control: false,
         }
     }
     fn shortcut(mut self, key: Key) -> Self {
         self.shortcut = Some(key);
+        self
+    }
+
+    fn control(mut self) -> Self {
+        self.control = true;
         self
     }
 
@@ -246,6 +256,7 @@ struct Panel {
     entry: Input,
     palette: Palette,
     pending_view: Option<View>,
+    device_details: network::Details,
     drag: Option<(slider::Level, Rect, u16)>,
 }
 
@@ -318,17 +329,52 @@ impl Panel {
             return;
         }
         self.view = view;
+        self.device_details.clear();
         self.rows.clear();
         self.selected = 0;
         self.filter = input("system-filter");
         self.load(None);
     }
 
-    fn offset(&self, height: u16, len: usize) -> usize {
-        self.selected
-            .saturating_add(1)
-            .saturating_sub(usize::from(height))
-            .min(len.saturating_sub(usize::from(height)))
+    fn item_rows(&self, area: Rect) -> Vec<(usize, Rect)> {
+        let rows = self.visible();
+        let mut positions = Vec::new();
+        for (pane, controls, _) in item_panes(self.view, area) {
+            let inner = group_box().inner(pane);
+            let indices: Vec<_> = rows
+                .iter()
+                .enumerate()
+                .filter_map(|(index, row)| (row.control == controls).then_some(index))
+                .collect();
+            let height = usize::from(inner.height);
+            let offset = indices
+                .iter()
+                .position(|index| *index == self.selected)
+                .map_or(0, |position| {
+                    position
+                        .saturating_add(1)
+                        .saturating_sub(height)
+                        .min(indices.len().saturating_sub(height))
+                });
+            positions.extend(
+                indices
+                    .into_iter()
+                    .skip(offset)
+                    .take(height)
+                    .enumerate()
+                    .map(|(y, index)| {
+                        (
+                            index,
+                            Rect {
+                                y: inner.y + y as u16,
+                                height: 1,
+                                ..inner
+                            },
+                        )
+                    }),
+            );
+        }
+        positions
     }
 
     fn activate(&mut self, state: &mut AppState) {
@@ -342,10 +388,17 @@ impl Panel {
         else {
             return;
         };
-        match row.1 {
+        self.run_action(row.0, row.1, state);
+    }
+
+    fn run_action(&mut self, label: String, action: Action, state: &mut AppState) {
+        if self.worker.is_some() || self.prompt.is_some() {
+            return;
+        }
+        match action {
             Action::Command(command) => self.load(Some(Work::Command(command))),
             Action::Confirm(command) => {
-                self.prompt = Some(Prompt::Confirm(row.0, Work::Command(command)))
+                self.prompt = Some(Prompt::Confirm(label, Work::Command(command)))
             }
             Action::Open(command) => match backend::open(command) {
                 Ok(()) => state.running = false,
@@ -364,8 +417,14 @@ impl Panel {
                 Err(error) => self.status = error,
             },
             Action::Clip(operation) => match operation {
-                Operation::ClearHistory | Operation::Trash(_) => {
-                    self.prompt = Some(Prompt::Confirm(row.0, Work::Clip(operation)));
+                Operation::ClearHistory => {
+                    self.prompt = Some(Prompt::Confirm(label, Work::Clip(operation)));
+                }
+                Operation::Trash(_) => {
+                    self.prompt = Some(Prompt::Confirm(
+                        format!("Move to Trash {label}"),
+                        Work::Clip(operation),
+                    ));
                 }
                 _ => self.load(Some(Work::Clip(operation))),
             },
@@ -398,58 +457,6 @@ impl Panel {
             None => {}
         }
     }
-    fn render_network(
-        &self,
-        frame: &mut Frame<'_>,
-        heading: Rect,
-        layout: &NetworkLayout,
-        count: usize,
-    ) {
-        let palette = &self.palette;
-        let base = Style::default().bg(palette.card).fg(palette.text);
-        let accent = Style::default()
-            .fg(palette.accent)
-            .add_modifier(Modifier::BOLD);
-        let muted = Style::default().fg(palette.muted);
-        frame.render_widget(Paragraph::new("  Radio controls").style(accent), heading);
-        for ((key, caption), button) in NETWORK_BUTTONS
-            .iter()
-            .zip(segments(layout.controls, NETWORK_BUTTONS.len()).iter())
-        {
-            let control = self
-                .rows
-                .iter()
-                .find(|row| row.shortcut.as_ref() == Some(key));
-            let enabled = self.worker.is_none() && (*key == Key::F(5) || control.is_some());
-            let label = if *key == Key::F(2) && button.width >= 23 {
-                control.map_or_else(|| (*caption).to_owned(), |row| format!("F2  {}", row.label))
-            } else {
-                (*caption).to_owned()
-            };
-            frame.render_widget(
-                Paragraph::new(format!("[ {label} ]")).style(if enabled { base } else { muted }),
-                *button,
-            );
-        }
-        let title = if self.view == View::Wifi {
-            " Wi-Fi networks "
-        } else {
-            " Bluetooth devices "
-        };
-        frame.render_widget(
-            network_frame().title(title).border_style(accent),
-            layout.frame,
-        );
-        frame.render_widget(
-            Paragraph::new(format!(
-                "  Filter: {}   ·   {count} items",
-                self.filter.value
-            ))
-            .style(base),
-            layout.search,
-        );
-    }
-
     fn service_key(&mut self, key: &Key) -> bool {
         if self.prompt.is_some() || self.worker.is_some() {
             return false;
@@ -574,63 +581,57 @@ fn segments(area: Rect, count: usize) -> std::rc::Rc<[Rect]> {
     Layout::horizontal(vec![Constraint::Fill(1); count]).split(area)
 }
 
-const NETWORK_BUTTONS: [(Key, &str); 3] = [
-    (Key::F(2), "F2  Radio"),
-    (Key::F(4), "F4  Scan"),
-    (Key::F(5), "F5  Refresh"),
-];
-
-struct NetworkLayout {
-    controls: Rect,
-    frame: Rect,
-    search: Rect,
-    list: Rect,
-    details: Rect,
+pub(crate) fn group_box() -> Block<'static> {
+    Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .title_style(Style::default().add_modifier(Modifier::BOLD))
 }
 
-fn network_frame() -> Block<'static> {
-    Block::default().borders(Borders::TOP)
-}
-
-fn network_layout(view: View, area: Rect) -> NetworkLayout {
-    let sections = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(if area.height >= 6 { 1 } else { 0 }),
-        Constraint::Min(0),
-    ])
-    .split(area);
-    let (frame, details) = content(view, sections[2]);
-    let inner = network_frame().inner(frame);
-    let search = Rect {
-        height: inner.height.min(1),
-        ..inner
-    };
-    let list = Rect {
-        y: search.bottom(),
-        height: inner.height.saturating_sub(search.height),
-        ..inner
-    };
-    NetworkLayout {
-        controls: sections[0],
-        frame,
-        search,
-        list,
-        details,
+fn item_panes(view: View, area: Rect) -> Vec<(Rect, bool, &'static str)> {
+    if matches!(view, View::Audio | View::Brightness) {
+        let audio = view == View::Audio;
+        let height = (if audio { 6u16 } else { 3 }).min(area.height.saturating_sub(3));
+        let rows = Layout::vertical([Constraint::Length(height), Constraint::Min(0)]).split(area);
+        return vec![
+            (
+                rows[0],
+                true,
+                if audio {
+                    " Volume and mute "
+                } else {
+                    " Backlight level "
+                },
+            ),
+            (
+                rows[1],
+                false,
+                if audio {
+                    " Audio devices "
+                } else {
+                    " Brightness presets "
+                },
+            ),
+        ];
     }
-}
-
-fn list_area(view: View, area: Rect) -> Rect {
-    if view.network() {
-        network_layout(view, area).list
-    } else {
-        content(view, area).0
-    }
+    let name = match view {
+        View::ClipboardTrash => " Deleted clips ",
+        View::ClipboardPinned => " Pinned clips ",
+        View::Clipboard | View::ClipboardDelete => " Clipboard items ",
+        View::ClipboardWipe => " History cleanup ",
+        View::Profile => " Profiles ",
+        View::Wallpaper | View::LiveWallpaper => " Wallpaper collection ",
+        View::Spotlight => " Search results ",
+        View::Menu => " System panels ",
+        _ => " Options ",
+    };
+    vec![(area, false, name)]
 }
 
 fn content(view: View, area: Rect) -> (Rect, Rect) {
-    if view.network() && area.width >= 68 {
-        let split = Layout::horizontal([Constraint::Min(44), Constraint::Length(28)]).split(area);
-        (split[0], split[1].inner(Margin::new(1, 0)))
+    if view.clipboard() && view != View::ClipboardWipe && area.width >= 64 {
+        let split = Layout::horizontal([Constraint::Min(1), Constraint::Length(32)]).split(area);
+        (split[0], split[1])
     } else if matches!(view, View::Wallpaper | View::LiveWallpaper)
         && area.width >= 64
         && area.height > PREVIEW_HEIGHT
@@ -699,6 +700,14 @@ fn toolbar(view: View, prompt: bool, back: bool) -> Vec<(Key, &'static str)> {
             ]
         } else {
             vec![
+                (
+                    Key::Enter,
+                    if view == View::ClipboardDelete {
+                        "Enter  Trash"
+                    } else {
+                        "Enter  Copy"
+                    },
+                ),
                 (Key::F(2), "F2  Add"),
                 (Key::F(3), "F3  Pin / Unpin"),
                 (Key::Delete, "Del  Trash"),
@@ -817,6 +826,8 @@ impl Component for Panel {
                     ),
                 dialog,
             );
+        } else if self.view.network() {
+            self.render_devices(frame, areas[1], areas[2]);
         } else {
             let rows = self.visible();
             let caption = if self.view == View::Power {
@@ -828,42 +839,56 @@ impl Component for Panel {
             } else {
                 format!("  {} items", rows.len())
             };
-            let (list, preview) = if self.view.network() {
-                let layout = network_layout(self.view, areas[2]);
-                self.render_network(frame, areas[1], &layout, rows.len());
-                (layout.list, layout.details)
-            } else {
-                frame.render_widget(Paragraph::new(caption).style(base), areas[1]);
-                content(self.view, areas[2])
-            };
-            if self.view.network() && !preview.is_empty() {
-                let detail = rows
-                    .get(self.selected)
-                    .and_then(|row| row.detail.as_deref())
-                    .unwrap_or("Select a network or device to see its connection details.");
-                frame.render_widget(
-                    Paragraph::new(detail)
-                        .wrap(ratatui::widgets::Wrap { trim: true })
-                        .style(base)
-                        .block(
-                            Block::default()
-                                .title(" Connection ")
-                                .borders(Borders::ALL)
-                                .border_style(Style::default().fg(palette.accent)),
-                        ),
-                    preview,
-                );
-            } else if !preview.is_empty()
-                && rows.get(self.selected).and_then(|row| row.preview.as_ref())
-                    == self.preview.path.as_ref()
-            {
-                self.preview.render(frame, preview);
+            frame.render_widget(Paragraph::new(caption).style(base), areas[1]);
+            let (list, preview) = content(self.view, areas[2]);
+            let pane_style = Style::default().fg(palette.accent);
+            if !preview.is_empty() {
+                let inner = group_box().inner(preview);
+                if self.view.clipboard() {
+                    frame.render_widget(
+                        group_box().title(" Clip details ").border_style(pane_style),
+                        preview,
+                    );
+                    if let Some(row) = rows.get(self.selected) {
+                        let status = row.clip.map_or("", |clip| {
+                            if clip.trashed {
+                                "In Trash"
+                            } else if clip.pinned {
+                                "Pinned"
+                            } else {
+                                "In History"
+                            }
+                        });
+                        frame.render_widget(
+                            Paragraph::new(format!("{status}\n\n{}", row.label))
+                                .wrap(ratatui::widgets::Wrap { trim: true })
+                                .style(base),
+                            inner,
+                        );
+                    }
+                } else {
+                    frame.render_widget(
+                        group_box().title(" Preview ").border_style(pane_style),
+                        preview,
+                    );
+                    if rows.get(self.selected).and_then(|row| row.preview.as_ref())
+                        == self.preview.path.as_ref()
+                    {
+                        self.preview.render(frame, inner);
+                    }
+                }
             }
             if self.view == View::Power {
+                frame.render_widget(
+                    group_box()
+                        .title(" Session actions ")
+                        .border_style(pane_style),
+                    list,
+                );
                 for (index, ((row, (icon, detail)), card)) in rows
                     .iter()
                     .zip(POWER_CARDS)
-                    .zip(power_cards(list))
+                    .zip(power_cards(group_box().inner(list)))
                     .enumerate()
                 {
                     let style = if index == self.selected {
@@ -890,23 +915,18 @@ impl Component for Panel {
                     frame.render_widget(Paragraph::new(lines).style(style), card);
                 }
             }
-            let start = self.offset(list.height, rows.len());
-            for (y, row) in rows
-                .iter()
-                .skip(start)
-                .take(if self.view == View::Power {
-                    0
-                } else {
-                    usize::from(list.height)
-                })
-                .enumerate()
-            {
-                let focused = start + y == self.selected;
-                let line = Rect {
-                    y: list.y + y as u16,
-                    height: 1,
-                    ..list
-                };
+            let items = if self.view == View::Power {
+                Vec::new()
+            } else {
+                for (pane, _, title) in item_panes(self.view, list) {
+                    frame.render_widget(group_box().title(title).border_style(pane_style), pane);
+                }
+                self.item_rows(list)
+            };
+            for (index, line) in items {
+                let row = rows[index];
+                let focused = index == self.selected;
+                let y = line.y;
                 let passive = matches!(row.action, Action::Info);
                 let style = if focused && !passive {
                     selected
@@ -954,14 +974,9 @@ impl Component for Panel {
                     View::Clipboard | View::ClipboardDelete => {
                         "No clipboard entries match. Copy something or press F2 to add text."
                     }
-                    View::Wifi | View::Bluetooth if !self.filter.value.is_empty() => {
-                        "No matches. Clear the filter to show all items."
-                    }
-                    View::Wifi => "No networks to show. Turn on Wi-Fi or try Scan.",
-                    View::Bluetooth => "No devices to show. Turn on Bluetooth or try Scan.",
                     _ => "No items to show",
                 };
-                frame.render_widget(Paragraph::new(message).style(base), list);
+                frame.render_widget(Paragraph::new(message).style(base), group_box().inner(list));
             }
         }
         let status = if self.worker.is_some() {
@@ -971,6 +986,8 @@ impl Component for Panel {
         } else if self.status.is_empty() {
             if self.view.clipboard() {
                 "↑/↓ Select  ·  Enter Copy or Restore  ·  Tab / Shift+Tab Switch tabs  ·  F5 Refresh"
+            } else if self.view.network() {
+                "↑/↓ Select  ·  Tab Next list  ·  Enter Connect or Pair  ·  Del Remove  ·  F3 Password"
             } else if self.view == View::Power {
                 "Arrow keys Select  ·  Enter or click to choose"
             } else {
@@ -979,6 +996,11 @@ impl Component for Panel {
             .into()
         } else {
             self.status.clone()
+        };
+        let status = if self.view.clipboard() && self.prompt.is_none() {
+            format!("Clipboard controls\n{status}")
+        } else {
+            status
         };
         frame.render_widget(
             Paragraph::new(status)
@@ -996,6 +1018,7 @@ impl Component for Panel {
     }
 
     fn after_render(&mut self, area: Rect, state: &mut AppState) {
+        self.update_device_details();
         let (_, preview) = content(self.view, areas(area)[2]);
         let path = if preview.is_empty() {
             None
@@ -1029,6 +1052,12 @@ impl Component for Panel {
                 .get(self.selected)
                 .and_then(|row| row.clip)
                 .map(|clip| clip.id);
+            let selected_device = self
+                .visible()
+                .get(self.selected)
+                .and_then(|row| row.device.as_ref())
+                .map(|device| device.id.clone());
+            self.device_details.clear();
             match response.0 {
                 Ok(rows) => self.rows = rows,
                 Err(error) if self.status.is_empty() => self.status = error,
@@ -1040,6 +1069,13 @@ impl Component for Panel {
                     visible
                         .iter()
                         .position(|row| row.clip.is_some_and(|clip| clip.id == id))
+                })
+                .or_else(|| {
+                    selected_device.and_then(|id| {
+                        visible.iter().position(|row| {
+                            row.device.as_ref().is_some_and(|device| device.id == id)
+                        })
+                    })
                 })
                 .unwrap_or_else(|| self.selected.min(visible.len().saturating_sub(1)));
         }
@@ -1098,25 +1134,16 @@ impl Component for Panel {
                 }
             }
             if self.view.network() && self.prompt.is_none() {
-                let controls = network_layout(self.view, areas[2]).controls;
-                for ((key, _), button) in NETWORK_BUTTONS
-                    .iter()
-                    .zip(segments(controls, NETWORK_BUTTONS.len()).iter())
-                {
-                    if button.contains(point) {
-                        if *key == Key::F(5) {
-                            self.load(None);
-                        } else {
-                            self.service_key(key);
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                }
+                return if self.click_device_panes(areas[2], point, state) {
+                    EventOutcome::Consumed
+                } else {
+                    EventOutcome::Ignored
+                };
             }
-            let list = list_area(self.view, areas[2]);
+            let list = content(self.view, areas[2]).0;
             if self.prompt.is_none() && list.contains(point) {
                 if self.view == View::Power {
-                    if let Some(index) = power_cards(list)
+                    if let Some(index) = power_cards(group_box().inner(list))
                         .iter()
                         .position(|card| card.contains(point))
                     {
@@ -1125,15 +1152,13 @@ impl Component for Panel {
                     }
                     return EventOutcome::Consumed;
                 }
-                let len = self.visible().len();
-                let index = self.offset(list.height, len) + usize::from(*row - list.y);
-                if index < len {
+                if let Some((index, line)) = self
+                    .item_rows(list)
+                    .into_iter()
+                    .find(|(_, line)| line.contains(point))
+                {
                     self.selected = index;
-                    let track = slider::track(Rect {
-                        y: *row,
-                        height: 1,
-                        ..list
-                    });
+                    let track = slider::track(line);
                     if let Some(Action::Level(level)) =
                         self.visible().get(index).map(|row| &row.action)
                     {
@@ -1141,7 +1166,11 @@ impl Component for Panel {
                             self.drag =
                                 Some((*level, track, slider::value_at(track, *column, level.min)));
                         }
-                    } else {
+                    } else if self
+                        .visible()
+                        .get(index)
+                        .is_some_and(|row| row.clip.is_none())
+                    {
                         self.activate(state);
                     }
                 }
@@ -1179,13 +1208,20 @@ impl Component for Panel {
             return EventOutcome::Consumed;
         }
         let last = self.visible().len().saturating_sub(1);
-        let page = usize::from(list_area(self.view, areas(state.dims)[2]).height.max(1));
+        let body = areas(state.dims)[2];
+        let page = usize::from(if self.view.network() {
+            self.network_page_height(body)
+        } else {
+            content(self.view, body).0.height.max(1)
+        });
         match event {
             Event::Key(key) => match key.code {
                 _ if self.clipboard_tab(&key.code)
                     || self.clip_key(key.code.clone())
                     || self.service_key(&key.code)
-                    || self.adjust_level(&key.code) => {}
+                    || self.adjust_level(&key.code)
+                    || self.device_action(&key.code, state) => {}
+                Key::Tab | Key::BackTab if self.view.network() => self.move_device_group(),
                 Key::Left if self.view == View::Power => {
                     self.selected = self.selected.saturating_sub(1)
                 }
@@ -1269,6 +1305,7 @@ pub fn run(view: &str) -> io::Result<()> {
         palette: Palette::load(),
         drag: None,
         pending_view: None,
+        device_details: network::Details::default(),
     };
     panel.load(None);
     app.add_component(Box::new(panel));

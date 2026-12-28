@@ -224,13 +224,13 @@ pub(super) fn rows(view: View) -> PanelResult {
                 let preview: String = row.get(1)?;
                 let pinned: bool = row.get(2)?;
                 let deleted: Option<i64> = row.get(3)?;
-                let (verb, operation) = match view {
-                    View::ClipboardDelete => ("Move to Trash", Operation::Trash(id)),
-                    View::ClipboardTrash => ("Restore", Operation::Restore(id)),
-                    _ => ("Copy", Operation::Copy(id)),
+                let operation = match view {
+                    View::ClipboardDelete => Operation::Trash(id),
+                    View::ClipboardTrash => Operation::Restore(id),
+                    _ => Operation::Copy(id),
                 };
                 let mut item = Row::new(
-                    format!("{verb} {}{preview}", if pinned { "★  " } else { "" }),
+                    format!("{}{preview}", if pinned { "★  " } else { "" }),
                     Action::Clip(operation),
                 );
                 item.clip = Some(ClipRow {

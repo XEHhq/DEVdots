@@ -70,12 +70,22 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 | `spotlight` | Search installed apps and home-directory files or submit the query as a web search |
 | `menu` | Open DEVdots apps and system panels from one place |
 
-Use the arrow keys to move and Enter to activate, or click a row. Type to filter when the view shows a filter field. F5 refreshes and Escape cancels a prompt, returns to the controls menu, or closes the panel.
+Wi-Fi separates saved networks from available networks. Bluetooth shows
+paired and nearby devices. Each appears once in its list. Click a row or
+use the arrow keys to inspect it, and use **Tab** to jump between lists.
+**Enter** runs the primary action for the selection. The **Details** pane
+contains the relevant buttons for connecting, disconnecting, pairing, or
+forgetting. **Delete** removes a saved device or network after confirmation
+and **F3** opens the password prompt for a saved Wi-Fi network when available.
 
-Wi-Fi and Bluetooth keep the radio switch, scan, and refresh buttons in a
-**Radio controls** section above the searchable **Wi-Fi networks** or
-**Bluetooth devices** list. Use **F2**, **F4**, or **F5** to activate the
-controls while browsing devices.
+**F2** toggles the radio, **F4** scans, and **F5** refreshes. These controls
+live in the adapter pane below the device lists. The details pane moves
+below the lists in a narrow terminal.
+
+Sound separates volume and mute from device routing. Brightness separates
+the backlight slider from presets. Clipboard and Notifications each show
+a list, a details pane, and separate controls. The system monitor groups
+the live graphs separately from the process table.
 
 For audio and brightness, drag the slider and release to apply the value. With
 a slider selected, use **Left** or **Right** for five-point steps and **Home**

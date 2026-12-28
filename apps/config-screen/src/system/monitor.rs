@@ -1,5 +1,5 @@
 //! Live, read-only desktop system monitor.
-use super::{backend, input, Palette, PANEL_LAYOUT};
+use super::{backend, group_box, input, Palette, PANEL_LAYOUT};
 use quickshelf::{
     components::Input,
     event::{KeyEventCode as Key, MouseButton, MouseCodeEvent as Mouse},
@@ -301,16 +301,28 @@ fn chart(
     );
 }
 
-fn monitor_areas(area: Rect) -> std::rc::Rc<[Rect]> {
+fn monitor_areas(area: Rect) -> [Rect; 6] {
     let content = PANEL_LAYOUT.split(area).main_content;
-    Layout::vertical([
+    let rows = Layout::vertical([
         Constraint::Length(if content.height >= 17 { 5 } else { 3 }),
         Constraint::Length(2),
+        Constraint::Min(0),
+    ])
+    .split(content);
+    let processes = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Min(0),
     ])
-    .split(content)
+    .split(group_box().inner(rows[2]));
+    [
+        rows[0],
+        rows[1],
+        processes[0],
+        processes[1],
+        processes[2],
+        rows[2],
+    ]
 }
 
 fn sort_areas(area: Rect) -> std::rc::Rc<[Rect]> {
@@ -388,6 +400,10 @@ impl Component for Monitor {
             self.tx as f64 / 1024.0
         );
         frame.render_widget(Paragraph::new(summary).style(card), rows[1]);
+        frame.render_widget(
+            group_box().title(" Processes ").border_style(accent),
+            rows[5],
+        );
         for ((sort, label), rect) in SORTS.into_iter().zip(sort_areas(rows[2]).iter()) {
             frame.render_widget(
                 Paragraph::new(format!("  [ Sort · {label} ]")).style(if sort == self.sort {

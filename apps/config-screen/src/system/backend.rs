@@ -1,5 +1,6 @@
 use super::{
     clipboard,
+    network::{self, Device, DeviceAction},
     slider::{Level, Target},
     Action, Key, PanelResult, Row, Thumbnail, View,
 };
@@ -214,6 +215,14 @@ fn wifi() -> PanelResult {
         &["radio", "wifi", if enabled { "off" } else { "on" }],
     )
     .shortcut(Key::F(2))];
+    rows[0].detail = Some(
+        if enabled {
+            "Wi-Fi powered on"
+        } else {
+            "Wi-Fi powered off"
+        }
+        .into(),
+    );
     if !enabled {
         return Ok(rows);
     }
@@ -265,6 +274,10 @@ fn wifi() -> PanelResult {
     let mut entries: Vec<_> = networks.lines().map(nm_fields).collect();
     entries.sort_by_key(|fields| {
         (
+            fields.first().is_none_or(|active| active != "*")
+                && fields
+                    .get(1)
+                    .is_none_or(|ssid| !profiles.contains_key(ssid)),
             fields.first().is_none_or(|active| active != "*"),
             std::cmp::Reverse(fields.get(2).and_then(|signal| signal.parse::<u16>().ok())),
         )
@@ -277,100 +290,89 @@ fn wifi() -> PanelResult {
         if ssid.is_empty() || !seen.insert((ssid.clone(), security.clone())) {
             continue;
         }
-        let name = visible_text(ssid);
-        let strength = signal
-            .parse::<usize>()
-            .unwrap_or_default()
-            .min(100)
-            .div_ceil(25);
-        let meter = format!("{}{}", "▰".repeat(strength), "▱".repeat(4 - strength));
-        let details = format!(
-            "{meter} {signal}% · {}",
-            if security.is_empty() {
-                "Open"
-            } else {
-                security
-            }
-        );
-        let summary = format!(
-            "Signal {signal}%
-Security {}
-{}",
-            if security.is_empty() || security == "--" {
-                "Open"
-            } else {
-                security
-            },
-            if active == "*" {
-                "Connected"
-            } else if profiles.contains_key(ssid) {
-                "Saved network"
-            } else {
-                "Available network"
-            }
-        );
-        let start = rows.len();
-        if active == "*" {
-            rows.push(info(format!("{name}  ·  Connected  ·  {details}")));
-            if let Some(uuid) = profiles.get(ssid) {
-                rows.push(action(
-                    format!("Disconnect {name}"),
-                    "nmcli",
-                    &["--wait", "12", "connection", "down", "uuid", uuid],
-                ));
-            }
-            if let Some(uuid) = profiles.get(ssid) {
-                rows.push(confirm(
-                    &format!("Forget saved network {name}"),
-                    "nmcli",
-                    &["connection", "delete", "uuid", uuid],
-                ));
-            }
-            for row in &mut rows[start..] {
-                row.detail = Some(summary.clone());
-            }
-            continue;
-        }
+        let active = active == "*";
+        let profile = profiles.get(ssid);
         let personal = security
             .split_whitespace()
             .any(|word| matches!(word, "WPA1" | "WPA2" | "WPA3" | "WPA"))
             && !security.contains("802.1X");
-        let label = format!("{name}  ·  {details}");
-        if let Some(uuid) = profiles.get(ssid) {
-            rows.push(action(
+        let open = security.is_empty() || matches!(security.as_str(), "--" | "OWE");
+        let mut actions = Vec::new();
+        if let Some(uuid) = profile {
+            let (verb, label) = if active {
+                ("down", "Disconnect")
+            } else {
+                ("up", "Connect")
+            };
+            actions.push(DeviceAction::new(
+                Key::Enter,
                 label,
-                "nmcli",
-                &["--wait", "18", "connection", "up", "uuid", uuid],
+                Action::Command(command(
+                    "nmcli",
+                    [
+                        "--wait",
+                        if active { "12" } else { "18" },
+                        "connection",
+                        verb,
+                        "uuid",
+                        uuid,
+                    ],
+                )),
             ));
-            if personal {
-                rows.push(Row::new(
-                    format!("Connect to {name} with a password"),
+            if !active && personal {
+                actions.push(DeviceAction::new(
+                    Key::F(3),
+                    "Password",
                     Action::WifiPassword(ssid.clone()),
                 ));
             }
-        } else if personal {
-            rows.push(Row::new(label, Action::WifiPassword(ssid.clone())));
-        } else if security.is_empty() || matches!(security.as_str(), "--" | "OWE") {
-            rows.push(action(
-                label,
-                "nmcli",
-                &["--wait", "18", "device", "wifi", "connect", ssid],
+            actions.push(DeviceAction::new(
+                Key::Delete,
+                "Forget",
+                Action::Confirm(command("nmcli", ["connection", "delete", "uuid", uuid])),
             ));
+        } else if !active && personal {
+            actions.push(DeviceAction::new(
+                Key::Enter,
+                "Connect",
+                Action::WifiPassword(ssid.clone()),
+            ));
+        } else if !active && open {
+            actions.push(DeviceAction::new(
+                Key::Enter,
+                "Connect",
+                Action::Command(command(
+                    "nmcli",
+                    ["--wait", "18", "device", "wifi", "connect", ssid],
+                )),
+            ));
+        }
+        let status = if active {
+            "Connected"
+        } else if profile.is_some() {
+            "Saved"
         } else {
-            rows.push(info(format!(
-                "{label}  ·  configure a NetworkManager profile first"
-            )));
+            "Available"
+        };
+        let security_label = if security.is_empty() || security == "--" {
+            "Open"
+        } else {
+            security
+        };
+        let mut notes = format!("{status}\nSignal {signal}%\nSecurity {security_label}");
+        if actions.is_empty() && !active {
+            notes.push_str("\nUse a saved NetworkManager profile");
         }
-        if let Some(uuid) = profiles.get(ssid) {
-            rows.push(confirm(
-                &format!("Forget saved network {name}"),
-                "nmcli",
-                &["connection", "delete", "uuid", uuid],
-            ));
-        }
-        for row in &mut rows[start..] {
-            row.detail = Some(summary.clone());
-        }
+        let mut row = info(visible_text(ssid));
+        row.device = Some(Device {
+            id: format!("{ssid}\n{security}"),
+            known: active || profile.is_some(),
+            kind: format!("{signal}%"),
+            status,
+            notes,
+            actions,
+        });
+        rows.push(row);
     }
     if seen.is_empty() {
         rows.push(info("No networks found. Try a new scan."));
@@ -414,6 +416,7 @@ fn bluetooth() -> PanelResult {
         &["power", if powered { "off" } else { "on" }],
     )
     .shortcut(Key::F(2))];
+    rows[0].detail = network::adapter(&controller).map(|text| visible_text(&text));
     if !powered {
         return Ok(rows);
     }
@@ -439,47 +442,55 @@ fn bluetooth() -> PanelResult {
         )
     });
     for (mac, name) in devices {
-        let start = rows.len();
-        let name = visible_text(name);
-        let status = if connected.contains(mac) {
+        let is_connected = connected.contains(mac);
+        let known = is_connected || paired.contains(mac);
+        let status = if is_connected {
             "Connected"
-        } else if paired.contains(mac) {
+        } else if known {
             "Paired"
         } else {
-            "Available to pair"
+            "Nearby"
         };
-        if connected.contains(mac) {
-            rows.push(action(
-                format!("Disconnect {name}  ·  Connected"),
-                "bluetoothctl",
-                &["--timeout", "12", "disconnect", mac],
-            ));
-        } else if paired.contains(mac) {
-            rows.push(action(
-                format!("Connect {name}  ·  Paired"),
-                "bluetoothctl",
-                &["--timeout", "15", "connect", mac],
-            ));
+        let (label, primary) = if is_connected {
+            (
+                "Disconnect",
+                Action::Command(command(
+                    "bluetoothctl",
+                    ["--timeout", "12", "disconnect", mac],
+                )),
+            )
+        } else if known {
+            (
+                "Connect",
+                Action::Command(command("bluetoothctl", ["--timeout", "15", "connect", mac])),
+            )
         } else {
-            rows.push(confirm(
-                &format!("Pair {name}"),
-                "bluetoothctl",
-                &["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac],
+            (
+                "Pair",
+                Action::Confirm(command(
+                    "bluetoothctl",
+                    ["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac],
+                )),
+            )
+        };
+        let mut actions = vec![DeviceAction::new(Key::Enter, label, primary)];
+        if known {
+            actions.push(DeviceAction::new(
+                Key::Delete,
+                "Remove",
+                Action::Confirm(command("bluetoothctl", ["remove", mac])),
             ));
         }
-        if paired.contains(mac) {
-            rows.push(confirm(
-                &format!("Forget {name}"),
-                "bluetoothctl",
-                &["remove", mac],
-            ));
-        }
-        for row in &mut rows[start..] {
-            row.detail = Some(format!(
-                "{status}
-Device address {mac}"
-            ));
-        }
+        let mut row = info(visible_text(name));
+        row.device = Some(Device {
+            id: mac.into(),
+            known,
+            kind: "Bluetooth".into(),
+            status,
+            notes: format!("{status}\nAddress {mac}"),
+            actions,
+        });
+        rows.push(row);
     }
     if rows.len() == 2 {
         rows.push(info(
@@ -499,7 +510,7 @@ fn audio() -> PanelResult {
         let mute = format!("get-{kind}-mute");
         let status = output("pactl", &[&volume, key]);
         let Ok(status) = status else {
-            rows.push(info(format!("{name} · {}", status.unwrap_err())));
+            rows.push(info(format!("{name} · {}", status.unwrap_err())).control());
             continue;
         };
         let percent = status
@@ -508,23 +519,29 @@ fn audio() -> PanelResult {
             .unwrap_or("unknown");
         let muted = output("pactl", &[&mute, key])?.trim() == "Mute: yes";
         if let Some(value) = parse_percent(percent) {
-            rows.push(Row::new(
-                format!("{name} volume{}", if muted { " · Muted" } else { "" }),
-                Action::Level(Level {
-                    target,
-                    value,
-                    min: 0,
-                }),
-            ));
+            rows.push(
+                Row::new(
+                    format!("{name} volume{}", if muted { " · Muted" } else { "" }),
+                    Action::Level(Level {
+                        target,
+                        value,
+                        min: 0,
+                    }),
+                )
+                .control(),
+            );
         } else {
-            rows.push(info(format!("{name} volume unavailable")));
+            rows.push(info(format!("{name} volume unavailable")).control());
         }
         let set_mute = format!("set-{kind}-mute");
-        rows.push(action(
-            format!("{} {name}", if muted { "Unmute" } else { "Mute" }),
-            "pactl",
-            &[&set_mute, key, "toggle"],
-        ));
+        rows.push(
+            action(
+                format!("{} {name}", if muted { "Unmute" } else { "Mute" }),
+                "pactl",
+                &[&set_mute, key, "toggle"],
+            )
+            .control(),
+        );
         let devices = output("pactl", &["-f", "json", "list", &format!("{kind}s")])?;
         let devices: Vec<serde_json::Value> = serde_json::from_str(&devices)
             .map_err(|e| format!("Could not read audio devices: {e}"))?;
@@ -545,6 +562,7 @@ fn audio() -> PanelResult {
             }
         }
     }
+    rows.sort_by_key(|row| !row.control);
     Ok(rows)
 }
 
@@ -565,7 +583,7 @@ fn brightness() -> PanelResult {
         value,
         min: 1,
     };
-    let mut rows = vec![Row::new("Backlight", Action::Level(level))];
+    let mut rows = vec![Row::new("Backlight", Action::Level(level)).control()];
     for (label, value) in [
         ("Dim · 15%", 15),
         ("Comfortable · 40%", 40),

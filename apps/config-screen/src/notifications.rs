@@ -1,4 +1,5 @@
 //! QuickShelf frontend for SwayNC's received-notification hooks.
+use crate::system::group_box;
 use quickshelf::{
     components::List,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -230,7 +231,7 @@ fn drawer_rows(area: Rect) -> std::rc::Rc<[Rect]> {
         Constraint::Length(2),
         Constraint::Percentage(46),
         Constraint::Min(3),
-        Constraint::Length(2),
+        Constraint::Length(4),
     ])
     .split(inset(area))
 }
@@ -381,20 +382,30 @@ impl Component for Drawer {
             ),
             rows[0],
         );
-        let start = self.visible_start(rows[1].height);
+        let border = Style::default().fg(palette.accent);
+        frame.render_widget(group_box().title(" History ").border_style(border), rows[1]);
+        frame.render_widget(group_box().title(" Details ").border_style(border), rows[2]);
+        frame.render_widget(
+            group_box().title(" Controls ").border_style(border),
+            rows[3],
+        );
+        let history = group_box().inner(rows[1]);
+        let details = group_box().inner(rows[2]);
+        let controls = group_box().inner(rows[3]);
+        let start = self.visible_start(history.height);
         for (row, (index, item)) in self
             .list
             .items
             .iter()
             .enumerate()
             .skip(start)
-            .take(rows[1].height.into())
+            .take(history.height.into())
             .enumerate()
         {
             let line = Rect {
-                y: rows[1].y + row as u16,
+                y: history.y + row as u16,
                 height: 1,
-                ..rows[1]
+                ..history
             };
             let active = index == self.list.selected;
             frame.render_widget(
@@ -415,16 +426,16 @@ impl Component for Drawer {
             );
         }
         if let Some(notice) = self.history.entries.get(self.list.selected) {
-            draw_card(frame, rows[2], notice, false, palette);
+            draw_card(frame, details, notice, false, palette);
         } else {
             frame.render_widget(
                 Paragraph::new("No notifications").style(Style::default().fg(palette.muted)),
-                rows[2],
+                details,
             );
         }
         for (label, &button) in ["Dismiss (D)", "Clear all (C)", "Close (Esc)"]
             .iter()
-            .zip(toolbar(rows[3]).iter())
+            .zip(toolbar(controls).iter())
         {
             frame.render_widget(
                 Paragraph::new(*label)
@@ -436,9 +447,9 @@ impl Component for Drawer {
         state.render_notice(
             frame,
             Rect {
-                y: rows[3].y + 1,
-                height: rows[3].height.saturating_sub(1),
-                ..rows[3]
+                y: controls.y + 1,
+                height: controls.height.saturating_sub(1),
+                ..controls
             },
             "↑/↓ Browse   •   Click a notification to read",
         );
@@ -483,14 +494,18 @@ impl Component for Drawer {
             }
             let point = Position::new(*column, *row);
             let areas = drawer_rows(state.dims);
-            if areas[1].contains(point) {
-                let index = self.visible_start(areas[1].height) + usize::from(*row - areas[1].y);
+            let history = group_box().inner(areas[1]);
+            if history.contains(point) {
+                let index = self.visible_start(history.height) + usize::from(*row - history.y);
                 if index < self.list.items.len() {
                     self.list.selected = index;
                     return EventOutcome::Consumed;
                 }
             }
-            for (action, button) in ['d', 'c', 'q'].into_iter().zip(toolbar(areas[3]).iter()) {
+            for (action, button) in ['d', 'c', 'q']
+                .into_iter()
+                .zip(toolbar(group_box().inner(areas[3])).iter())
+            {
                 if button.contains(point) {
                     return self.act(action, state);
                 }
