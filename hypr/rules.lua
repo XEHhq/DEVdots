@@ -97,6 +97,16 @@ hl.window_rule({
     float   = true,
     center  = true,
     size    = { 800, 600 },
+    min_size = { 640, 420 },
+})
+
+hl.window_rule({
+    name     = "float-system-tui-compact",
+    match    = { class = "^system-tui-compact$" },
+    float    = true,
+    center   = true,
+    size     = { 680, 420 },
+    min_size = { 520, 350 },
 })
 
 hl.window_rule({
@@ -104,7 +114,8 @@ hl.window_rule({
     match  = { class = "^quick-shelf$" },
     float  = true,
     center = true,
-    size   = { 640, 640 },
+    size   = { 820, 520 },
+    min_size = { 600, 380 },
 })
 
 hl.window_rule({
@@ -113,6 +124,7 @@ hl.window_rule({
     float  = true,
     center = true,
     size   = { 800, 500 },
+    min_size = { 600, 400 },
 })
 
 hl.window_rule({
@@ -137,6 +149,7 @@ hl.window_rule({
     rounding = 12,
     opacity = "1 override 1 override",
     size = { 420, "monitor_h - 58" },
+    min_size = { 360, 300 },
     max_size = { "monitor_w - 24", "monitor_h - 58" },
     move = { "monitor_w - window_w - 12", "44" },
     animation = "slide right",
@@ -173,4 +186,5 @@ hl.window_rule({
     match = { class = "^quickshelf-flexible$" },
     float = true,
     center = true,
+    min_size = { 480, 120 },
 })

@@ -126,6 +126,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "devdots-desktop-panes"
+version = "0.1.0"
+dependencies = [
+ "ratatui",
+]
+
+[[package]]
 name = "dirs"
 version = "5.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -287,6 +294,7 @@ name = "image-shelf"
 version = "0.1.0"
 dependencies = [
  "devdots-desktop-apps",
+ "devdots-desktop-panes",
  "dirs",
  "image",
  "quickshelf",

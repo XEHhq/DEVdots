@@ -3,8 +3,9 @@
 mod launch_watch;
 mod launcher;
 
+use devdots_desktop_panes::pane;
 use quickshelf::{
-    components::{List, Panel},
+    components::List,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
     image::ImageItem,
     state::AppState,
@@ -12,7 +13,8 @@ use quickshelf::{
 };
 use ratatui::{
     layout::{Constraint, Direction, Layout, Position, Rect},
-    widgets::Paragraph,
+    style::{Color, Modifier, Style},
+    widgets::{List as RatList, ListItem, ListState, Paragraph},
     Frame,
 };
 use serde::{Deserialize, Serialize};
@@ -304,15 +306,36 @@ impl ImageShelf {
 }
 
 fn sections(area: Rect) -> (Rect, Rect, Rect) {
-    let rows = Layout::default()
+    let rows = Layout::vertical([Constraint::Min(0), Constraint::Length(4)])
         .margin(1)
-        .constraints([Constraint::Min(0), Constraint::Length(1)])
         .split(area);
-    let columns = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(40), Constraint::Percentage(60)])
-        .split(rows[0]);
-    (columns[0], columns[1], rows[1])
+    let panels = if area.width >= 68 {
+        Layout::new(
+            Direction::Horizontal,
+            [Constraint::Percentage(40), Constraint::Percentage(60)],
+        )
+    } else {
+        Layout::new(
+            Direction::Vertical,
+            [Constraint::Percentage(45), Constraint::Percentage(55)],
+        )
+    }
+    .split(rows[0]);
+    (panels[0], panels[1], rows[1])
+}
+
+const SHELF_ACTIONS: [(KeyEventCode, &str); 3] = [
+    (KeyEventCode::Enter, "[ Open ]"),
+    (KeyEventCode::Char('d'), "[ Remove ]"),
+    (KeyEventCode::Esc, "[ Close ]"),
+];
+
+fn shelf_buttons(controls: Rect) -> std::rc::Rc<[Rect]> {
+    let area = pane().inner(controls);
+    Layout::horizontal([Constraint::Fill(1); SHELF_ACTIONS.len()]).split(Rect {
+        height: area.height.min(1),
+        ..area
+    })
 }
 
 fn dropped_path(text: &str) -> io::Result<PathBuf> {
@@ -398,7 +421,7 @@ fn kitty_preview(preview: Option<&(PathBuf, Rect)>) -> io::Result<()> {
 
 fn preview_area(area: Rect) -> (Rect, Rect) {
     let (_, preview, _) = sections(area);
-    let inner = preview.inner(ratatui::layout::Margin::new(1, 1));
+    let inner = pane().inner(preview);
     let height = inner.height.min(1);
     (
         Rect { height, ..inner },
@@ -416,14 +439,27 @@ impl Component for ImageShelf {
     }
 
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
-        Panel::new("shelf")
-            .title(" DEVdots Image Shelf · Files & folders ")
-            .render(frame, area, state);
+        let accent = Style::default().fg(Color::Cyan);
+        frame.render_widget(pane().title(" DEVdots Image Shelf "), area);
         let (list, preview, status) = sections(area);
-        self.list.render(frame, list, state);
-        Panel::new("preview")
-            .title(" Preview ")
-            .render(frame, preview, state);
+        let items: Vec<_> = self
+            .list
+            .items
+            .iter()
+            .map(|item| ListItem::new(item.as_str()))
+            .collect();
+        let mut selection = ListState::default().with_selected(Some(self.list.selected));
+        frame.render_stateful_widget(
+            RatList::new(items)
+                .block(pane().title(" Collection ").border_style(accent))
+                .highlight_symbol(" › ")
+                .highlight_style(
+                    Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED),
+                ),
+            list,
+            &mut selection,
+        );
+        frame.render_widget(pane().title(" Preview ").border_style(accent), preview);
         let (caption, content) = preview_area(area);
         if let Some(path) = &self.shelf.selected {
             frame.render_widget(Paragraph::new(path.display().to_string()), caption);
@@ -445,12 +481,24 @@ impl Component for ImageShelf {
                 content,
             );
         }
+        frame.render_widget(pane().title(" Controls ").border_style(accent), status);
+        for ((_, label), button) in SHELF_ACTIONS.iter().zip(shelf_buttons(status).iter()) {
+            frame.render_widget(Paragraph::new(*label).style(accent), *button);
+        }
+        let inner = pane().inner(status);
         let text = if state.message.is_empty() {
-            "Paste files or folders   ↑↓ Select   Enter Open   d Remove   J/K Move   q Quit"
+            "Paste files or folders  ·  ↑↓ Select  ·  J/K Reorder"
         } else {
             &state.message
         };
-        frame.render_widget(Paragraph::new(text), status);
+        frame.render_widget(
+            Paragraph::new(text),
+            Rect {
+                y: inner.y.saturating_add(1),
+                height: inner.height.saturating_sub(1),
+                ..inner
+            },
+        );
     }
 
     fn after_render(&mut self, area: Rect, state: &mut AppState) {
@@ -498,8 +546,28 @@ impl Component for ImageShelf {
                 column,
                 row,
             }) => {
-                let (list, _, _) = sections(state.dims);
-                let contents = list.inner(ratatui::layout::Margin::new(1, 1));
+                let (list, _, controls) = sections(state.dims);
+                let point = Position::new(*column, *row);
+                if *button == MouseButton::Left {
+                    if let Some(((key, _), _)) = SHELF_ACTIONS
+                        .iter()
+                        .zip(shelf_buttons(controls).iter())
+                        .find(|(_, area)| area.contains(point))
+                    {
+                        if *key == KeyEventCode::Esc {
+                            state.running = false;
+                            return EventOutcome::Consumed;
+                        }
+                        return match self.act(key) {
+                            Ok(()) => EventOutcome::Consumed,
+                            Err(error) => {
+                                state.set_message(error.to_string());
+                                EventOutcome::Consumed
+                            }
+                        };
+                    }
+                }
+                let contents = pane().inner(list);
                 if !contents.contains(Position::new(*column, *row)) {
                     return EventOutcome::Ignored;
                 }

@@ -1,7 +1,8 @@
 //! DEVdots configuration screen and its headless command interface.
 
+use devdots_desktop_panes::pane;
 use quickshelf::{
-    components::{Input, Panel},
+    components::Input,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
     state::AppState,
     App, Component, ComponentId, Event, EventOutcome,
@@ -9,7 +10,7 @@ use quickshelf::{
 use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
     style::{Color, Modifier, Style},
-    widgets::{Block, Borders, Paragraph},
+    widgets::Paragraph,
     Frame,
 };
 use std::io;
@@ -422,9 +423,7 @@ impl Component for ConfigScreen {
             picker.render(frame, area);
             return;
         }
-        Panel::new("config")
-            .title(" DEVdots Configuration ")
-            .render(frame, area, state);
+        frame.render_widget(pane().title(" DEVdots Configuration "), area);
         let layout = sections(area);
         let tab_areas = tabs(layout[0]);
         for (section, &tab) in Section::ALL.iter().zip(tab_areas.iter()) {
@@ -459,19 +458,11 @@ impl Component for ConfigScreen {
             );
         }
 
-        let header = Rect {
-            y: layout[0].y + 2,
-            height: layout[0].height.saturating_sub(2),
-            ..layout[0]
-        };
         frame.render_widget(
-            Block::default()
-                .borders(Borders::BOTTOM)
-                .title(format!(" ▰  {} settings ", self.section.label()))
-                .title_style(Style::default().add_modifier(Modifier::BOLD)),
-            header,
+            pane().title(format!(" {} settings ", self.section.label())),
+            layout[1],
         );
-        let body = layout[1];
+        let body = pane().inner(layout[1]);
         for (index, label, area) in self.field_rows(body) {
             let label_area = Rect {
                 height: area.height.min(1),
@@ -660,7 +651,7 @@ impl Component for ConfigScreen {
             return EventOutcome::Consumed;
         }
 
-        let body = layout[1];
+        let body = pane().inner(layout[1]);
         if let Some(point) = click {
             let target = self
                 .field_rows(body)

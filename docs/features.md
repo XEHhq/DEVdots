@@ -111,6 +111,18 @@ Screen or run `devdots config set clipboard_trash_days DAYS`. The default is
 30 days. Use 0 to keep deleted entries until you empty Trash. The user timer
 checks daily and opening Clipboard also expires old Trash.
 
+### Menu sizes
+
+Hyprland uses minimum dimensions for DEVdots floating windows so the panes
+and action labels have room when you resize. Power, brightness, power
+profiles, and the system menu open in a shorter window. Wi-Fi, Bluetooth,
+sound, clipboard, and the monitor open with room for their lists and details.
+App Shelf still fits its height to the current page in Flexible mode.
+
+Settings, App Shelf, Image Shelf, and system panels use the same framed
+section style. Image Shelf stacks the preview under the collection in
+narrow terminals.
+
 ## 5. System Services
 
 QuickShelf panels run in floating Kitty windows on the desktop. NetworkManager manages Wi-Fi, BlueZ manages Bluetooth, and PipeWire handles audio. Clipboard captures text and images from Wayland and imports recent cliphist entries. Wi-Fi networks that require enterprise credentials use a saved NetworkManager profile. Bluetooth pairings that require a separate passkey agent depend on BlueZ's pairing support.

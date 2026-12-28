@@ -581,12 +581,7 @@ fn segments(area: Rect, count: usize) -> std::rc::Rc<[Rect]> {
     Layout::horizontal(vec![Constraint::Fill(1); count]).split(area)
 }
 
-pub(crate) fn group_box() -> Block<'static> {
-    Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .title_style(Style::default().add_modifier(Modifier::BOLD))
-}
+pub(crate) use devdots_desktop_panes::pane as group_box;
 
 fn item_panes(view: View, area: Rect) -> Vec<(Rect, bool, &'static str)> {
     if matches!(view, View::Audio | View::Brightness) {
@@ -671,7 +666,7 @@ fn power_cards(area: Rect) -> Vec<Rect> {
                 area.x + x,
                 area.y + y,
                 (area.width / columns as u16).saturating_sub(1),
-                if height == 1 { 1 } else { height - 1 },
+                if columns == 1 { height } else { height - 1 },
             )
             .intersection(area)
         })

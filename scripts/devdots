@@ -112,7 +112,19 @@ launch_app() {
                     return
                 fi
             fi
-            exec kitty --class "$window_class" -o remember_window_size=no                 -o initial_window_width=96c -o initial_window_height=30c "$app" "$@"
+            local columns=96 lines=30
+            local padding=()
+            case "$window_class" in
+                system-tui-compact)
+                    columns=76 lines=24
+                    padding=(-o window_padding_width=0)
+                    ;;
+                system-tui|devdots-config|quick-shelf)
+                    padding=(-o window_padding_width=0)
+                    ;;
+            esac
+            exec kitty --class "$window_class" -o remember_window_size=no "${padding[@]}" \
+                -o "initial_window_width=${columns}c" -o "initial_window_height=${lines}c" "$app" "$@"
         fi
         exec "$term" -e "$app" "$@"
     fi
@@ -199,15 +211,18 @@ watch_clipboard() {
 
 cmd_system() {
     local app="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
-    local panel="${1:-menu}"
+    local panel="${1:-menu}" window_class=system-tui
+    case "$panel" in
+        brightness|power|power-profile|menu) window_class=system-tui-compact ;;
+    esac
     if [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != --inline ]; }; then
         echo "Usage: devdots system PANEL [--inline]" >&2
         return 2
     fi
     if [ "${2:-}" = --inline ]; then
-        launch_app "$app" system-tui --inline system "$panel"
+        launch_app "$app" "$window_class" --inline system "$panel"
     else
-        launch_app "$app" system-tui --desktop-args system "$panel"
+        launch_app "$app" "$window_class" --desktop-args system "$panel"
     fi
 }
 

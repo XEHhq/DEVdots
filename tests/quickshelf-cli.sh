@@ -38,7 +38,17 @@ grep -Fxq -- "$HOME/.local/bin/devdots-config-screen" "$SHELF_TEST_LOG.kitty"
 [[ "$(DISPLAY=:fixture qs config get editor)" == nano ]]
 for panel in wifi bluetooth clipboard clipboard-pinned clipboard-trash audio brightness monitor power power-profile wallpaper spotlight menu; do
     DISPLAY=:fixture devdots system "$panel"
-    grep -Fxq -- system-tui "$SHELF_TEST_LOG.kitty"
+    case "$panel" in
+        brightness|power|power-profile|menu)
+            grep -Fxq -- system-tui-compact "$SHELF_TEST_LOG.kitty"
+            grep -Fxq -- initial_window_width=76c "$SHELF_TEST_LOG.kitty"
+            grep -Fxq -- initial_window_height=24c "$SHELF_TEST_LOG.kitty"
+            ;;
+        *)
+            grep -Fxq -- system-tui "$SHELF_TEST_LOG.kitty"
+            grep -Fxq -- initial_window_width=96c "$SHELF_TEST_LOG.kitty"
+            ;;
+    esac
     grep -Fxq -- system "$SHELF_TEST_LOG.kitty"
     grep -Fxq -- "$panel" "$SHELF_TEST_LOG.kitty"
 done

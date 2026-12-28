@@ -456,8 +456,13 @@ def main(config, shelf):
         env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
         image = root / "an image.png"
         image.touch()
+        shelf_panes = (b"Collection", b"Preview", b"Controls", b"[Open]", b"[Remove]", b"[Close]")
         run_tui(shelf, env, [
-            (b"", b"Dragafileorfolderhere"),
+            (b"", shelf_panes),
+            (b"\x1b[<0;45;21M", None),
+        ], terminal_rows=24, terminal_columns=55)
+        run_tui(shelf, env, [
+            (b"", (*shelf_panes, b"Dragafileorfolderhere")),
             (b"\x1b[200~" + image.as_uri().encode() + b"\x1b[201~", b"animage.png"),
             (b"q", None),
         ])

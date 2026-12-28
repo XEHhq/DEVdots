@@ -1,4 +1,5 @@
 use crate::launch_watch::LaunchWatch;
+use devdots_desktop_panes::pane;
 use quickshelf::{
     components::Input,
     event::{KeyEventCode, MouseButton, MouseCodeEvent},
@@ -328,13 +329,31 @@ impl Component for Launcher {
     }
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
         let areas = LAUNCHER_LAYOUT.split(area);
+        frame.render_widget(pane().title(" Applications "), areas.frame);
+        let search = pane()
+            .title(" Search ")
+            .border_style(Style::default().fg(Color::Cyan));
+        frame.render_widget(
+            Paragraph::new(if self.query.value().is_empty() {
+                "Search applications"
+            } else {
+                self.query.value()
+            })
+            .block(search),
+            areas.header,
+        );
+        let content = areas.main_content;
+        let outline = Rect {
+            x: content.x.saturating_sub(1),
+            width: content.width.saturating_add(2),
+            ..content
+        };
         frame.render_widget(
             Block::default()
-                .title(" Applications ")
-                .borders(Borders::ALL),
-            areas.frame,
+                .borders(Borders::LEFT | Borders::RIGHT)
+                .border_style(Style::default().fg(Color::Cyan)),
+            outline.intersection(areas.frame),
         );
-        self.query.render(frame, areas.header, state);
         let page = self.page(areas.main_content);
         let content = self.content_area(areas.main_content);
         let list = Self::list_area(content);
@@ -427,7 +446,7 @@ impl Component for Launcher {
                     self.matches.len()
                 )
             } else {
-                "Type to search · ↑/↓ Select · Enter or click Open · Esc Close".into()
+                "↑/↓ Select · [Enter] Open · [Esc] Close".into()
             };
             state.render_notice(frame, areas.footer, &hint);
         }
@@ -615,9 +634,9 @@ mod tests {
                     assert_eq!(buffer.get(x, y).symbol(), " ");
                 }
             }
-            assert_eq!(buffer.get(2, 1).symbol(), "┌");
-            assert_eq!(buffer.get(73, height - 2).symbol(), "┘");
-            assert_eq!(buffer.get(5, 3).symbol(), "┌");
+            assert_eq!(buffer.get(2, 1).symbol(), "╭");
+            assert_eq!(buffer.get(73, height - 2).symbol(), "╯");
+            assert_eq!(buffer.get(5, 3).symbol(), "╭");
             assert_eq!(buffer.get(5, 6).symbol(), "N");
         }
     }

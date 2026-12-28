@@ -6,6 +6,7 @@ description = "DEVdots Configuration Screen built on the QuickShelf TUI framewor
 
 [dependencies]
 devdots-desktop-apps = { path = "../desktop-apps" }
+devdots-desktop-panes = { path = "../desktop-panes" }
 quickshelf = { path = "../../quickShell" }
 dirs = "5.0"
 toml = "0.8"

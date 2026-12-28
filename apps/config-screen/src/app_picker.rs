@@ -1,5 +1,6 @@
 use crate::settings::validate;
 use devdots_desktop_apps::DesktopApp;
+use devdots_desktop_panes::pane;
 use quickshelf::{
     event::{KeyEventCode as Key, MouseButton, MouseCodeEvent as Mouse},
     AppState, Component, Event, Input,
@@ -7,7 +8,7 @@ use quickshelf::{
 use ratatui::{
     layout::{Constraint, Layout, Margin, Position, Rect},
     style::{Modifier, Style},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::{Clear, Paragraph},
     Frame,
 };
 use std::{env, os::unix::fs::PermissionsExt};
@@ -195,12 +196,7 @@ impl Picker {
         let (outer, rows) = layout(area);
         let title = Style::default().add_modifier(Modifier::BOLD);
         frame.render_widget(Clear, outer);
-        frame.render_widget(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Application picker "),
-            outer,
-        );
+        frame.render_widget(pane().title(" Application picker "), outer);
         frame.render_widget(
             Paragraph::new(format!("▰  {}", self.role.title())).style(title),
             rows[0],
