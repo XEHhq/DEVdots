@@ -134,8 +134,10 @@ narrow terminals.
 Text fields use a border and inherit the background of the surrounding panel.
 
 XEHfinder opens SSH locations with **s** or `xehfinder --ssh user@host`.
-Install `sshfs` on the desktop to use this feature. SSH connections use your
-existing OpenSSH configuration and require SFTP on the server.
+Choose **y** at the installer's optional `sshfs` prompt, or run
+`./install.sh --with-finder-ssh` to install the dependency without prompting.
+SSH connections use your existing OpenSSH configuration and require SFTP on
+the server.
 
 ## 5. System Services
 

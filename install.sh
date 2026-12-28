@@ -36,24 +36,35 @@ detect_distro() {
     echo "unsupported"
 }
 
-install_finder_tools() {
-    local choice="$1"
+install_finder_option() {
+    local choice="$1" prompt="$2" label="$3"
+    shift 3
     if [ "$choice" = ask ]; then
         local answer
         if [ -t 0 ] &&
-            read -r -p "Install XEHfinder file conversion tools (ImageMagick and Poppler)? [y/N] " answer; then
+            read -r -p "$prompt [y/N] " answer; then
             case "$answer" in
                 [yY]|[yY][eE][sS]) choice=yes ;;
             esac
         fi
     fi
     if [ "$choice" = yes ]; then
-        if sudo pacman -S --needed --noconfirm imagemagick poppler; then
-            ok "XEHfinder conversion tools installed"
+        if sudo pacman -S --needed --noconfirm "$@"; then
+            ok "$label installed"
         else
-            warn "Could not install XEHfinder conversion tools"
+            warn "Could not install $label"
         fi
     fi
+}
+
+install_finder_tools() {
+    install_finder_option "$1" "Install XEHfinder file conversion tools (ImageMagick and Poppler)?" \
+        "XEHfinder conversion tools" imagemagick poppler
+}
+
+install_finder_ssh() {
+    install_finder_option "$1" "Install sshfs for XEHfinder SSH access?" \
+        "XEHfinder SSH support" sshfs
 }
 
 install_deps() {
@@ -64,6 +75,7 @@ install_deps() {
     case "$distro" in
         arch)
             install_finder_tools "$FINDER_TOOLS"
+            install_finder_ssh "$FINDER_SSH"
             log "Installing packages (Arch)..."
 
             # Stage 1: guaranteed repo packages (core + extra) via pacman
@@ -660,6 +672,7 @@ echo ""
 
 SKIP_DEPS=false
 FINDER_TOOLS=ask
+FINDER_SSH=ask
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -675,6 +688,12 @@ while [[ $# -gt 0 ]]; do
         --without-finder-tools)
             FINDER_TOOLS=no
             ;;
+        --with-finder-ssh)
+            FINDER_SSH=yes
+            ;;
+        --without-finder-ssh)
+            FINDER_SSH=no
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
@@ -682,6 +701,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --with-deps    Accepted for compatibility (default)"
             echo "  --with-finder-tools     Install ImageMagick and Poppler for XEHfinder"
             echo "  --without-finder-tools Skip the Finder tools prompt and installation"
+            echo "  --with-finder-ssh      Install sshfs for XEHfinder SSH access"
+            echo "  --without-finder-ssh   Skip the Finder SSH prompt and installation"
             echo "  --help, -h     Show this help"
             exit 0
             ;;

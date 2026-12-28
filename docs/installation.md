@@ -30,6 +30,13 @@ XEHfinder is installed either way. The optional packages provide image
 conversion, compression, and PDF tools such as merge, split, and text export. An existing installation can
 add them with `sudo pacman -S --needed imagemagick poppler`.
 
+### Optional XEHfinder SSH access
+
+The installer also asks whether to install `sshfs`. Choose **y** to enable
+SSH browsing in XEHfinder. For unattended setups, use `--with-finder-ssh`
+to install it or `--without-finder-ssh` to skip the prompt. The default
+answer is No, and `--skip-deps` skips `sshfs` too.
+
 ## Running During Arch Install
 
 DEVdots is designed for the same one-shot flow whether the system is bare or already configured. The two supported entry points:
