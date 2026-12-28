@@ -131,6 +131,12 @@ Settings, App Shelf, Image Shelf, and system panels use the same framed
 section style. Image Shelf stacks the preview under the collection in
 narrow terminals.
 
+Text fields use a border and inherit the background of the surrounding panel.
+
+XEHfinder opens SSH locations with **s** or `xehfinder --ssh user@host`.
+Install `sshfs` on the desktop to use this feature. SSH connections use your
+existing OpenSSH configuration and require SFTP on the server.
+
 ## 5. System Services
 
 QuickShelf panels run in floating Kitty windows on the desktop. NetworkManager manages Wi-Fi, BlueZ manages Bluetooth, and PipeWire handles audio. Clipboard captures text and images from Wayland and imports recent cliphist entries. Wi-Fi networks that require enterprise credentials use a saved NetworkManager profile. Bluetooth pairings that require a separate passkey agent depend on BlueZ's pairing support.
