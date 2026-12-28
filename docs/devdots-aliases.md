@@ -156,12 +156,12 @@ The installed `qs shelf` and `qs config` wrappers accept the same subcommands. U
 
 ## Configuration screen
 
-Open `devdots config`. Use Left and Right to switch tabs, and Up and Down
-to highlight fields. Enter activates editing. In edit mode, Left and Right
-cycle fixed choices or move the text cursor, and Up and Down still move
-between fields. Enter previews a typed value and Esc returns to tab
-navigation. Clicking a field starts editing it. F1–F5 and mouse clicks can
-also select tabs.
+Open `devdots config`. Use Tab and Shift+Tab to switch sections, and Up and
+Down to highlight fields. Enter activates editing. In edit mode, Left and
+Right cycle fixed choices or move the text cursor, and Up and Down still
+move between fields. Enter previews a typed value and Esc exits editing.
+Clicking a field starts editing it. F1–F5 and mouse clicks can also select
+sections.
 
 Open **Defaults** and choose **Terminal**, **Editor**, **File manager**, or
 **Default browser**. Click **Choose app** or press **Enter** to open the
