@@ -44,7 +44,7 @@ pub const KEYS: [&str; 36] = [
     "clipboard_trash_days",
     "stt_corner",
     "stt_visualizer",
-    "stt_mode",
+    "popup_animation",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
     "JetBrainsMono Nerd Font",
@@ -81,8 +81,8 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "24",
     "30",
     "top-right",
-    "bars",
-    "batch",
+    "waveform",
+    "1",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
@@ -93,8 +93,7 @@ pub fn choices(index: usize) -> &'static [&'static str] {
         "notification_corner" | "stt_corner" => {
             &["top-right", "bottom-right", "bottom-left", "top-left"]
         }
-        "stt_visualizer" => &["bars", "waveform"],
-        "stt_mode" => &["batch", "live"],
+        "stt_visualizer" => &["waveform", "bars"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],
         "wallpaper_transition" => &["none", "grow", "fade", "wipe"],
         "wallpaper_position" => &[
@@ -109,7 +108,7 @@ pub fn choices(index: usize) -> &'static [&'static str] {
             "bottom-right",
         ],
         "animations" | "animate_windows" | "animate_borders" | "animate_workspaces"
-        | "natural_scroll" | "launcher_progress" => &["1", "0"],
+        | "natural_scroll" | "launcher_progress" | "popup_animation" => &["1", "0"],
         "animation_speed" => &["slow", "normal", "fast"],
         "window_animation" => &["slide", "popin"],
         "workspace_animation" => &["slidevert", "slide", "fade"],
@@ -227,8 +226,9 @@ impl UserConfig {
         match fs::read_to_string(directory.join("settings.env")) {
             Ok(text) => values.extend(text.lines().filter_map(|line| {
                 let (key, value) = line.split_once('=')?;
-                (key.starts_with("DEVDOTS_") && key != "DEVDOTS_THEME")
-                    .then(|| (key.into(), value.into()))
+                (key.starts_with("DEVDOTS_")
+                    && !matches!(key, "DEVDOTS_THEME" | "DEVDOTS_STT_MODE"))
+                .then(|| (key.into(), value.into()))
             })),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 let legacy: BTreeMap<String, toml::Value> =

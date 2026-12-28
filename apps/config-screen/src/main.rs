@@ -69,7 +69,6 @@ impl Section {
                 (30, "Launch progress style"),
                 (33, "Dictation popup corner"),
                 (34, "Dictation visualizer"),
-                (35, "Dictation transcription mode"),
                 (TRASH_DAYS, "Clipboard trash days (0 keeps forever)"),
                 (PAGE_LIMIT, "Apps per launcher page"),
             ],
@@ -94,6 +93,7 @@ impl Section {
                 (18, "Animate windows"),
                 (19, "Animate borders"),
                 (20, "Animate workspaces"),
+                (35, "CRT popup animation"),
             ],
             Self::Keybinds => &[],
         }

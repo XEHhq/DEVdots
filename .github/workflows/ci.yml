@@ -56,6 +56,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash tests/run-tests.sh
+      - name: Test Hyprland popup rules
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+          lua5.4 tests/popup-animation.lua
 
   security-scan:
     name: Security audit

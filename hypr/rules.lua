@@ -1,3 +1,16 @@
+local setting = require("settings")
+
+-- Hyprland's gnomed style slides both horizontal edges into the window's
+-- center line. Let the compositor animate the last frame on any close path.
+hl.window_rule({
+    name = "devdots-popup-animation",
+    match = {
+        class = "^(devdots-notifications|devdots-notification-popup-(top|bottom)-(left|right)|devdots-stt-(top|bottom)-(left|right)|system-tui(-compact)?|devdots-config|quick-shelf|quickshelf-flexible)$",
+    },
+    animation = "gnomed",
+    no_anim = setting("POPUP_ANIMATION", "1") == "0",
+})
+
 hl.window_rule({
     name  = "pip-float",
     match = { title = "^Picture-in-Picture$" },
@@ -152,7 +165,6 @@ hl.window_rule({
     min_size = { 360, 300 },
     max_size = { "monitor_w - 24", "monitor_h - 58" },
     move = { "monitor_w - window_w - 12", "44" },
-    animation = "slide right",
 })
 
 for _, vertical in ipairs({ "top", "bottom" }) do
@@ -175,7 +187,6 @@ for _, vertical in ipairs({ "top", "bottom" }) do
                 side == "right" and "monitor_w - window_w - 12" or "12",
                 vertical == "bottom" and "monitor_h - window_h - 14" or "44",
             },
-            animation = "slide " .. side,
         })
         hl.window_rule({
             name = "quickshelf-stt-" .. corner,
@@ -194,7 +205,6 @@ for _, vertical in ipairs({ "top", "bottom" }) do
                 side == "right" and "monitor_w - window_w - 12" or "12",
                 vertical == "bottom" and "monitor_h - window_h - 14" or "44",
             },
-            animation = "slide " .. side,
         })
     end
 end

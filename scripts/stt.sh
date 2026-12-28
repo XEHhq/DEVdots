@@ -58,7 +58,7 @@ install_stt() {
 }
 
 start_session() {
-    local corner mode popup=fallback
+    local corner popup=fallback
     if [[ ! -s "$model" ]] || ! command -v whisper-cli >/dev/null 2>&1 ||
         ! command -v pw-record >/dev/null 2>&1 || ! command -v wl-copy >/dev/null 2>&1 ||
         ! command -v python3 >/dev/null 2>&1; then
@@ -71,16 +71,13 @@ start_session() {
     fi
     app="${XDG_BIN_HOME:-$HOME/.local/bin}/devdots-config-screen"
     corner=top-right
-    mode=batch
     if [[ -x "$app" ]] && corner=$("$app" get stt_corner 2>/dev/null); then
-        mode=$("$app" get stt_mode 2>/dev/null) || mode=batch
         if command -v kitty >/dev/null 2>&1; then popup=overlay; fi
     fi
     case "$corner" in
         top-right|top-left|bottom-right|bottom-left) ;;
         *) corner=top-right ;;
     esac
-    [[ "$mode" = live ]] || mode=batch
 
     if [[ -n "$session" ]]; then rm -rf -- "$session"; fi
     session=$(mktemp -d "$runtime/session.XXXXXX")
@@ -88,7 +85,7 @@ start_session() {
     if ! systemd-run --user --quiet --collect --unit="$unit" \
         --property=Type=exec --property=UMask=0077 --property=PartOf=graphical-session.target \
         --setenv="PATH=$PATH" --setenv="XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" \
-        "$(command -v python3)" "$script_dir/stt-session.py" "$session" "$model" "$mode" "$popup"; then
+        "$(command -v python3)" "$script_dir/stt-session.py" "$session" "$model" "$popup"; then
         rm -rf -- "$session"
         rm -f -- "$runtime/current"
         notify 'Could not start recording from the microphone.'

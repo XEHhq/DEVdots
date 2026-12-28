@@ -771,10 +771,13 @@ def main(config, shelf):
                         "notification_corner", "bottom-left"], env=env, check=True)
         assert subprocess.check_output([config, "get", "battery_display"], env=env) == b"off\n"
         assert subprocess.check_output([config, "get", "notification_corner"], env=env) == b"bottom-left\n"
-        subprocess.run([config, "set", "stt_corner", "bottom-right",
-                        "stt_visualizer", "bars", "stt_mode", "live"], env=env, check=True)
+        assert subprocess.check_output([config, "get", "stt_visualizer"], env=env) == b"waveform\n"
+        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"1\n"
+        subprocess.run([config, "set", "stt_corner", "bottom-right", "popup_animation", "0"],
+                       env=env, check=True)
         assert subprocess.check_output([config, "get", "stt_corner"], env=env) == b"bottom-right\n"
-        assert subprocess.check_output([config, "get", "stt_mode"], env=env) == b"live\n"
+        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"0\n"
+        assert subprocess.run([config, "get", "stt_mode"], env=env, capture_output=True).returncode != 0
         session = root / "stt-preview"
         session.mkdir()
 
@@ -787,17 +790,19 @@ def main(config, shelf):
             (session / "state.json").unlink()
             session.rmdir()
 
-        dictation_snapshot("recording", elapsed=3, levels=[25, 50, 75, 100] * 5)
+        dictation_snapshot("recording", waveform=[.8, -.8] * 24)
         run_tui(config, env, [
-            (b"", (b"Dictation", b"Recording", "█".encode())),
+            (b"", (b"Dictation", b"Recording", b"\xe2\xa0")),
+            (lambda: dictation_snapshot("transcribing"), b"Preparingaudio"),
             (lambda: dictation_snapshot("transcribing", progress=10), b"10%"),
+            (lambda: dictation_snapshot("done", message="Copied to clipboard."), b"100%"),
             (end_dictation, None),
         ], args=["stt-overlay", str(session)], terminal_rows=8, terminal_columns=44)
-        subprocess.run([config, "set", "stt_visualizer", "waveform"], env=env, check=True)
+        subprocess.run([config, "set", "stt_visualizer", "bars"], env=env, check=True)
         session.mkdir()
-        dictation_snapshot("recording", waveform=[.8, -.8] * 24, message="Live dictation.")
+        dictation_snapshot("recording", elapsed=3, levels=[25, 50, 75, 100] * 5)
         run_tui(config, env, [
-            (b"", (b"Recording", b"Livedictation.", b"\xe2\xa0")),
+            (b"", (b"Recording", "█".encode())),
             (end_dictation, None),
         ], args=["stt-overlay", str(session)], terminal_rows=8, terminal_columns=44)
 

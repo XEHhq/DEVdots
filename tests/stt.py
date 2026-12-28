@@ -48,10 +48,10 @@ elif command == "systemctl":
 elif command == "systemd-run":
     assert "--unit=" + os.environ["STT_TEST_UNIT"] in args
     assert "--collect" in args and "--property=UMask=0077" in args
-    session = Path(args[-4])
+    session = Path(args[-3])
     active.write_text(str(session))
     with (root / "worker.log").open("ab") as log:
-        subprocess.Popen(args[-6:], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+        subprocess.Popen(args[-5:], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                          start_new_session=True, close_fds=True)
 elif command == "pw-record":
     assert args[:-1] == ["--rate=16000", "--channels=1", "--format=s16"]
@@ -64,13 +64,15 @@ elif command == "pw-record":
         except KeyboardInterrupt:
             pass
 elif command == "devdots-config-screen":
-    assert args[0] == "get"
-    print({"stt_corner": "bottom-left", "stt_mode": os.environ.get("STT_TEST_MODE", "batch")}[args[1]])
+    assert args == ["get", "stt_corner"]
+    print("bottom-left")
 elif command == "kitty":
     assert "devdots-stt-bottom-left" in args and "stt-overlay" in args
 elif command == "whisper-cli":
     assert "--print-progress" in args
-    with wave.open(args[args.index("--file") + 1], "rb") as audio:
+    source = Path(args[args.index("--file") + 1])
+    assert source.name == "recording.wav" and (source.parent / "stop").is_file()
+    with wave.open(str(source), "rb") as audio:
         assert audio.getframerate() == 16000 and audio.getnframes() > 0
     print("fixture_callback: progress = 10%", file=sys.stderr, flush=True)
     time.sleep(.45)
@@ -187,12 +189,14 @@ def main():
 
         for command in ("devdots-config-screen", "kitty"):
             (binaries / command).symlink_to(backend)
-        invoke("devdots", "stt", STT_TEST_MODE="live")
-        wait_for(lambda: snapshot().get("message") == "English dictation.")
+        invoke("devdots", "stt", DEVDOTS_STT_MODE="live")
+        wait_for(lambda: any(snapshot().get("waveform", [])))
+        wait_for(lambda: (session() / "recording.wav").stat().st_size > 16_000 * 2 * 8)
         assert snapshot()["phase"] == "recording"
         assert (session() / "overlay").is_file()
+        assert not (session() / "decode.log").exists()
         invoke("devdots", "stt")
-        assert clipboard.read_bytes().startswith(b"English dictation.")
+        assert clipboard.read_bytes() == b"English dictation."
         assert not session().exists()
 
 

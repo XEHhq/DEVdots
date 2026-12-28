@@ -3,7 +3,7 @@ use crate::{notifications::Palette, settings::UserConfig};
 use devdots_desktop_panes::pane;
 use quickshelf::{App, AppState, Component, ComponentId, Event, EventOutcome};
 use ratatui::{
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Modifier, Style},
     symbols::Marker,
     widgets::{
@@ -130,22 +130,38 @@ impl Component for Overlay {
                 );
                 "Super+Ctrl+T to stop"
             }
-            Phase::Transcribing => {
-                if let Some(progress) = self.snapshot.progress {
-                    let line = Rect {
-                        height: rows[1].height.min(1),
-                        ..rows[1]
-                    };
+            Phase::Transcribing | Phase::Done => {
+                let visualizer = rows[1];
+                let line = Rect {
+                    y: visualizer.y + visualizer.height.saturating_sub(1) / 2,
+                    height: visualizer.height.min(1),
+                    ..visualizer
+                };
+                let progress = if self.snapshot.phase == Phase::Done {
+                    Some(100)
+                } else {
+                    self.snapshot.progress
+                };
+                if let Some(progress) = progress {
                     frame.render_widget(
                         Gauge::default()
                             .percent(progress.min(100))
-                            .gauge_style(accent),
+                            .gauge_style(accent.add_modifier(Modifier::BOLD)),
                         line,
                     );
                 } else {
-                    frame.render_widget(Paragraph::new("Preparing audio…").style(base), rows[1]);
+                    frame.render_widget(
+                        Paragraph::new("Preparing audio…")
+                            .alignment(Alignment::Center)
+                            .style(base),
+                        line,
+                    );
                 }
-                "Working offline"
+                if self.snapshot.phase == Phase::Transcribing {
+                    "Working offline"
+                } else {
+                    ""
+                }
             }
             _ => "",
         };

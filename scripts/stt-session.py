@@ -8,11 +8,9 @@ import struct
 import subprocess
 import sys
 import time
-import wave
 
 RATE = 16000
 FRAME = 1024
-CHUNK = RATE * 2 * 8
 FREQUENCIES = [90 * (5400 / 90) ** (index / 19) for index in range(20)]
 COEFFICIENTS = [2 * math.cos(2 * math.pi * hz / RATE) for hz in FREQUENCIES]
 WINDOW = [0.5 - 0.5 * math.cos(2 * math.pi * index / (FRAME - 1)) for index in range(FRAME)]
@@ -72,8 +70,7 @@ def visualizer(payload):
 
 
 class Decoder:
-    def __init__(self, session, model, source, end):
-        self.end = end
+    def __init__(self, session, model, source):
         self.text = session / "decoded.txt"
         self.log = session / "decode.log"
         self.text.unlink(missing_ok=True)
@@ -106,13 +103,11 @@ def end_process(process, sig):
             process.wait()
 
 
-def transcribe(session, model, mode, has_overlay):
+def transcribe(session, model, has_overlay):
     audio = session / "recording.wav"
-    segment = session / "segment.wav"
     stop = session / "stop"
-    text_parts = []
     recorder = decoder = offset = None
-    processed = total = 0
+    total = 0
     started = time.monotonic()
 
     def state(phase, **fields):
@@ -120,19 +115,10 @@ def transcribe(session, model, mode, has_overlay):
             phase=phase, elapsed=int(time.monotonic() - started), **fields
         )))
 
-    def decode(start, end):
-        source = audio
-        if mode == "live":
-            with wave.open(str(segment), "wb") as target:
-                target.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-                target.writeframes(pcm_bytes(audio, offset + start, end - start))
-            source = segment
-        return Decoder(session, model, source, end)
-
     try:
         state("starting")
         recorder = subprocess.Popen(
-            ["pw-record", "--rate=16000", "--channels=1", "--format=s16", audio]
+            ["pw-record", f"--rate={RATE}", "--channels=1", "--format=s16", audio]
         )
         while not stop.exists():
             if recorder.poll() is not None:
@@ -142,39 +128,24 @@ def transcribe(session, model, mode, has_overlay):
                     offset = wav_data_offset(audio)
                 if offset is not None:
                     total = max(0, (audio.stat().st_size - offset) // 2 * 2)
-            if decoder is not None and decoder.process.poll() is not None:
-                text_parts.append(decoder.result())
-                processed = decoder.end
-                decoder = None
-            if mode == "live" and decoder is None and total - processed >= CHUNK:
-                decoder = decode(processed, processed + CHUNK)
             levels, waveform = visualizer(
                 pcm_bytes(audio, offset + max(0, total - 2 * FRAME), min(total, 2 * FRAME))
                 if offset is not None else b""
             )
-            preview = text_parts[-1][-72:] if text_parts else ""
-            state("recording", levels=levels, waveform=waveform, message=preview)
+            state("recording", levels=levels, waveform=waveform)
             time.sleep(0.09)
 
+        state("transcribing")
         end_process(recorder, signal.SIGINT)
         if audio.exists() and offset is None:
             offset = wav_data_offset(audio)
-        total = max(0, (audio.stat().st_size - offset) // 2 * 2) if offset is not None else 0
-        state("transcribing")
-        while decoder is not None or processed < total:
-            if decoder is None:
-                decoder = decode(processed, total)
+        result = ""
+        if offset is not None and audio.stat().st_size >= offset + 2:
+            decoder = Decoder(session, model, audio)
             while decoder.process.poll() is None:
-                fraction = decoder.progress()
-                if fraction is not None:
-                    fraction = min(99, (processed * 100 + (decoder.end - processed) * fraction) // max(total, 1))
-                state("transcribing", progress=fraction)
+                state("transcribing", progress=decoder.progress())
                 time.sleep(0.09)
-            text_parts.append(decoder.result())
-            processed = decoder.end
-            decoder = None
-
-        result = " ".join(part for part in text_parts if part)
+            result = decoder.result()
         if result:
             write_atomic(session / "transcript.txt", result)
         state("transcribing", progress=100)
@@ -196,7 +167,7 @@ def transcribe(session, model, mode, has_overlay):
         end_process(recorder, signal.SIGINT)
         if decoder:
             end_process(decoder.process, signal.SIGTERM)
-        for path in (audio, segment, session / "decoded.txt", session / "decode.log"):
+        for path in (audio, session / "decoded.txt", session / "decode.log"):
             path.unlink(missing_ok=True)
 
 
@@ -206,4 +177,4 @@ def cancel(signum, frame):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, cancel)
-    transcribe(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4] == "overlay")
+    transcribe(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] == "overlay")
