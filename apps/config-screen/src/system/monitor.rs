@@ -453,7 +453,7 @@ impl Component for Monitor {
             );
         }
         let status = self.error.as_deref().unwrap_or(
-            "Type to filter  ·  Tab or click to sort  ·  ↑/↓ or wheel to scroll  ·  Esc close",
+            "Type to filter  ·  ←/→ or click to sort  ·  ↑/↓ or wheel to scroll  ·  Esc close",
         );
         frame.render_widget(Paragraph::new(status).style(base), layout.footer);
     }
@@ -481,12 +481,12 @@ impl Component for Monitor {
         match event {
             Event::Key(key) => match key.code {
                 Key::Esc => state.running = false,
-                Key::Tab | Key::BackTab => {
+                Key::Left | Key::Right => {
                     let index = SORTS
                         .iter()
                         .position(|(sort, _)| *sort == self.sort)
                         .unwrap_or(0);
-                    let step = if key.code == Key::Tab {
+                    let step = if key.code == Key::Right {
                         1
                     } else {
                         SORTS.len() - 1

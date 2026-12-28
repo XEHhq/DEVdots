@@ -81,6 +81,13 @@ impl View {
         )
     }
 
+    fn clipboard_previews(self) -> bool {
+        matches!(
+            self,
+            Self::Clipboard | Self::ClipboardPinned | Self::ClipboardTrash
+        )
+    }
+
     fn subtitle(self) -> &'static str {
         match self {
             Self::Wifi => "NetworkManager  /  Available networks and saved connections",
@@ -203,7 +210,7 @@ const PREVIEW_HEIGHT: u16 = 12;
 #[derive(Clone, PartialEq, Eq)]
 enum PreviewSource {
     Wallpaper(PathBuf),
-    Clip(i64),
+    Clip { id: i64, trashed: bool },
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -241,7 +248,7 @@ impl Preview {
 
     fn render(&self, frame: &mut Frame<'_>, area: Rect, target: &PreviewTarget) {
         if self.target.as_ref() != Some(target) || self.pixels.is_empty() {
-            if matches!(target.source, PreviewSource::Clip(_)) {
+            if matches!(target.source, PreviewSource::Clip { .. }) {
                 let loading = self.target.as_ref() != Some(target) || self.worker.is_some();
                 let status = if loading {
                     Line::styled(
@@ -286,15 +293,27 @@ fn preview_target(view: View, row: &Row, area: Rect) -> Option<PreviewTarget> {
     if area.is_empty() {
         return None;
     }
-    let source = if view == View::Clipboard {
-        PreviewSource::Clip(row.clip.filter(|clip| clip.image)?.id)
+    let (source, width, height) = if view.clipboard_previews() {
+        let clip = row.clip.filter(|clip| clip.image)?;
+        (
+            PreviewSource::Clip {
+                id: clip.id,
+                trashed: clip.trashed,
+            },
+            area.width,
+            area.height,
+        )
     } else {
-        PreviewSource::Wallpaper(row.preview.clone()?)
+        (
+            PreviewSource::Wallpaper(row.preview.clone()?),
+            area.width.min(PREVIEW_WIDTH),
+            area.height.min(PREVIEW_HEIGHT),
+        )
     };
     Some(PreviewTarget {
         source,
-        width: area.width.min(PREVIEW_WIDTH),
-        height: area.height.min(PREVIEW_HEIGHT),
+        width,
+        height,
     })
 }
 
@@ -561,8 +580,6 @@ impl Panel {
         let next = match key {
             Key::Tab | Key::F(6) => (tab + 1) % CLIP_TABS.len(),
             Key::BackTab => (tab + CLIP_TABS.len() - 1) % CLIP_TABS.len(),
-            Key::Left if self.filter.value.is_empty() => tab.saturating_sub(1),
-            Key::Right if self.filter.value.is_empty() => (tab + 1).min(CLIP_TABS.len() - 1),
             _ => return false,
         };
         self.switch_view(CLIP_TABS[next].0);
@@ -702,9 +719,9 @@ fn item_panes(view: View, area: Rect) -> Vec<(Rect, bool, &'static str)> {
 
 fn content(view: View, area: Rect) -> (Rect, Rect) {
     if view.clipboard() && view != View::ClipboardWipe && area.width >= 64 {
-        let split = Layout::horizontal([Constraint::Min(1), Constraint::Length(32)]).split(area);
+        let split = Layout::horizontal([Constraint::Fill(1); 2]).split(area);
         (split[0], split[1])
-    } else if view == View::Clipboard && area.height >= 10 {
+    } else if view.clipboard_previews() && area.height >= 10 {
         let split = Layout::vertical([Constraint::Fill(1); 2]).split(area);
         (split[0], split[1])
     } else if matches!(view, View::Wallpaper | View::LiveWallpaper)
@@ -1145,7 +1162,7 @@ impl Component for Panel {
             None
         } else {
             let inner = group_box().inner(preview);
-            let image_area = if self.view == View::Clipboard {
+            let image_area = if self.view.clipboard_previews() {
                 clip_preview_area(inner)
             } else {
                 inner
@@ -1350,24 +1367,10 @@ impl Component for Panel {
                     || self.adjust_level(&key.code)
                     || self.device_action(&key.code, state) => {}
                 Key::Tab | Key::BackTab if self.view.network() => self.move_device_group(),
-                Key::Left if self.view == View::Power => {
-                    self.selected = self.selected.saturating_sub(1)
-                }
-                Key::Right if self.view == View::Power => {
-                    self.selected = (self.selected + 1).min(last)
-                }
-                Key::Up if self.view == View::Power => {
-                    self.selected = self
-                        .selected
-                        .saturating_sub(power_columns(areas(state.dims)[2]))
-                }
-                Key::Down if self.view == View::Power => {
-                    self.selected = (self.selected + power_columns(areas(state.dims)[2])).min(last)
-                }
                 Key::Enter => self.activate(state),
                 Key::F(5) => self.load(None),
-                Key::Up | Key::BackTab => self.selected = self.selected.saturating_sub(1),
-                Key::Down | Key::Tab => self.selected = (self.selected + 1).min(last),
+                Key::Up => self.selected = self.selected.saturating_sub(1),
+                Key::Down => self.selected = (self.selected + 1).min(last),
                 Key::PageUp => self.selected = self.selected.saturating_sub(page),
                 Key::PageDown => self.selected = (self.selected + page).min(last),
                 _ if self.view.filterable() => {

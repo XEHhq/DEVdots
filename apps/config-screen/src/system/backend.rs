@@ -707,19 +707,29 @@ fn wallpapers(live: bool) -> PanelResult {
 }
 
 pub(super) fn thumbnail(source: &super::PreviewSource, width: u16, height: u16) -> Thumbnail {
-    let height = height * 2;
-    let scale = format!("scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2");
+    let height = u32::from(height) * 2;
     let mut invocation = command("ffmpeg", ["-v", "error", "-nostdin"]);
-    match source {
+    let scale = match source {
         super::PreviewSource::Wallpaper(path) => {
             invocation
                 .args
                 .extend(["-i".into(), path.as_os_str().into()]);
+            format!("scale={width}:{height}:force_original_aspect_ratio=decrease")
         }
-        super::PreviewSource::Clip(id) => {
-            let Ok(payload) = clipboard::image_payload(*id) else {
+        super::PreviewSource::Clip { id, trashed } => {
+            let Ok(payload) = clipboard::image_payload(*id, *trashed) else {
                 return Vec::new();
             };
+            // Each half-block packs two samples into one terminal cell.
+            let sample_aspect = crossterm::terminal::window_size()
+                .ok()
+                .filter(|size| {
+                    size.width > 0 && size.height > 0 && size.rows > 0 && size.columns > 0
+                })
+                .map_or(1.0, |size| {
+                    2.0 * f64::from(size.width) * f64::from(size.rows)
+                        / (f64::from(size.height) * f64::from(size.columns))
+                });
             invocation.input = Some(payload);
             invocation.private = true;
             invocation.args.extend(
@@ -733,8 +743,13 @@ pub(super) fn thumbnail(source: &super::PreviewSource, width: u16, height: u16) 
                 ]
                 .map(OsString::from),
             );
+            format!(
+                "scale='clip(round({height}*dar/{sample_aspect}),1,{width})':\
+                 'clip(round({width}*{sample_aspect}/dar),1,{height})'"
+            )
         }
-    }
+    };
+    let scale = format!("{scale},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2");
     invocation.args.extend(
         [
             OsStr::new("-frames:v"),

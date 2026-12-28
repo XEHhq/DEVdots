@@ -60,7 +60,7 @@ Click a Waybar module or open the matching panel with `devdots system PANEL`. Ad
 | --- | --- |
 | `wifi` | Scan by signal strength, inspect connection details, connect, or forget a saved network. WPA Personal passwords are masked. |
 | `bluetooth` | Scan for nearby devices and manage pairing. Connected and paired devices appear first. |
-| `clipboard` | Search persistent history and select a copied image to preview it. Add text, pin clips, or move them to Trash. |
+| `clipboard` | Search persistent clipboard history, pin clips, and preview images in History, Pinned, or Trash. |
 | `audio` | Drag separate output and microphone sliders, mute either, or choose a default device |
 | `brightness` | Drag the backlight slider or choose a preset |
 | `monitor` | View live CPU and RAM charts, swap, root disk usage, network rates, uptime, and a searchable process list |
@@ -93,11 +93,15 @@ or **End** for the endpoints. The brightness slider preserves a visible minimum.
 
 Click the CPU or memory indicator to open the same system monitor. Type a
 process name or PID to filter, and click **CPU**, **Memory**, or **PID** to sort.
-Tab also cycles the sort order. CPU and memory charts show recent samples.
+Use **Left** and **Right** to change the sort order. CPU and memory charts show
+recent samples.
 
 ### Clipboard history
 
-Open Clipboard with **Super+V**. Click **History**, **Pinned**, or **Trash**. Use **Tab** and **Shift+Tab** to switch between them. **F6** also advances to the next tab. Type to search. Press **Enter** to copy
+Open Clipboard with **Super+V**. Click **History**, **Pinned**, or **Trash**, or
+use **Tab** and **Shift+Tab** to switch tabs. **F6** also advances to the next
+tab. Use **Up** and **Down** to select a clip in any tab. Image previews scale
+to fit the details pane and keep their proportions. Type to search. Press **Enter** to copy
 a clip, **F2** to add text, **F3** to pin or unpin the selection, and **Delete**
 to move a clip to Trash. In Trash, **Enter** restores the selection when you
 choose it. **Delete** permanently removes the selection after confirmation.
@@ -112,6 +116,10 @@ Screen or run `devdots config set clipboard_trash_days DAYS`. The default is
 checks daily and opening Clipboard also expires old Trash.
 
 ### Menu sizes
+
+In Settings, use **Tab** and **Shift+Tab** to change sections, **Up** and
+**Down** to select an option, and **Enter** to edit it. **Left** and **Right**
+change the selected value while editing.
 
 Hyprland uses minimum dimensions for DEVdots floating windows so the panes
 and action labels have room when you resize. Power, brightness, power

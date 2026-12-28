@@ -312,10 +312,8 @@ impl Picker {
                         return Outcome::Select(option.value.clone());
                     }
                 }
-                Key::Up | Key::BackTab => self.selected = self.selected.saturating_sub(1),
-                Key::Down | Key::Tab => {
-                    self.selected = (self.selected + 1).min(count.saturating_sub(1))
-                }
+                Key::Up => self.selected = self.selected.saturating_sub(1),
+                Key::Down => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
                 _ => {
                     if matches!(
                         self.search.handle_event(event, state),

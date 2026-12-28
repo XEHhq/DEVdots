@@ -525,7 +525,7 @@ impl Component for ConfigScreen {
         } else if self.editing {
             "↑/↓ Fields   ←/→ Choices   Enter Preview   Esc Back"
         } else {
-            "←/→ Tabs   ↑/↓ Options   Enter Choose or edit   Esc Close"
+            "Tab / Shift+Tab Tabs   ↑/↓ Options   Enter Edit   Esc Close"
         };
         frame.render_widget(
             Paragraph::new(if state.message.is_empty() {
@@ -643,6 +643,18 @@ impl Component for ConfigScreen {
         }
         let section = match code {
             Some(KeyEventCode::F(number @ 1..=5)) => Some(usize::from(*number - 1)),
+            Some(KeyEventCode::Tab | KeyEventCode::BackTab) => {
+                let current = Section::ALL
+                    .iter()
+                    .position(|section| *section == self.section)
+                    .unwrap();
+                let step = if code == Some(&KeyEventCode::BackTab) {
+                    Section::ALL.len() - 1
+                } else {
+                    1
+                };
+                Some((current + step) % Section::ALL.len())
+            }
             _ => tab,
         };
         if let Some(section) = section.and_then(|index| Section::ALL.get(index)) {
@@ -662,14 +674,8 @@ impl Component for ConfigScreen {
             };
             self.focus(index);
             self.edit_field();
-        } else if matches!(
-            code,
-            Some(KeyEventCode::Up | KeyEventCode::Down | KeyEventCode::Tab | KeyEventCode::BackTab)
-        ) {
-            self.move_field(matches!(
-                code,
-                Some(KeyEventCode::Up | KeyEventCode::BackTab)
-            ));
+        } else if matches!(code, Some(KeyEventCode::Up | KeyEventCode::Down)) {
+            self.move_field(code == Some(&KeyEventCode::Up));
         } else if code == Some(&KeyEventCode::Enter) {
             if self.editing && self.section == Section::Keybinds {
                 self.capturing = true;
@@ -686,20 +692,7 @@ impl Component for ConfigScreen {
             self.set_editing(true);
             self.capturing = true;
         } else if !self.editing {
-            if matches!(code, Some(KeyEventCode::Left | KeyEventCode::Right)) {
-                let at = Section::ALL
-                    .iter()
-                    .position(|section| *section == self.section)
-                    .unwrap();
-                let step = if code == Some(&KeyEventCode::Left) {
-                    Section::ALL.len() - 1
-                } else {
-                    1
-                };
-                self.switch_section(Section::ALL[(at + step) % Section::ALL.len()]);
-            } else {
-                return EventOutcome::Ignored;
-            }
+            return EventOutcome::Ignored;
         } else {
             let index = self.focus;
             let previous = self.fields[index].value.clone();

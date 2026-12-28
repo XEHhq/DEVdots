@@ -8,6 +8,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import signal
 import socket
 import sqlite3
 import struct
@@ -33,7 +34,10 @@ def run_tui(executable, env, actions, args=(), terminal_rows=30, terminal_column
     os.close(slave)
     try:
         for keys, expected in actions:
-            if keys:
+            if isinstance(keys, tuple):
+                fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", *keys))
+                process.send_signal(signal.SIGWINCH)
+            elif keys:
                 os.write(master, keys)
             if expected is None:
                 break
@@ -216,7 +220,7 @@ elif name == "ffmpeg":
         assert args[args.index("-protocol_whitelist") + 1] == "pipe"
         if sys.stdin.buffer.read() != b"\x89PNG\0fixture":
             sys.exit(1)
-    width, height = map(int, args[args.index("-vf") + 1].removeprefix("scale=").split(":")[:2])
+    width, height = map(int, args[args.index("-vf") + 1].rsplit("pad=", 1)[1].split(":")[:2])
     sys.stdout.buffer.write(bytes([120, 100, 80]) * width * height)
 """)
     backend.chmod(0o755)
@@ -299,8 +303,27 @@ elif name == "ffmpeg":
         (b"\r", None),
     ])
     assert payload.read_bytes() == b"\x89PNG\0fixture"
-    run_tui(config, fixture_env, [(b"", (b"Clipdetails", pixels)), close],
-            args=["system", "clipboard"], terminal_rows=28, terminal_columns=55)
+    copied_image = b"\x89PNG\0fixture"
+    panel("clipboard", [
+        (b"", (b"Clipdetails", pixels)),
+        (b"\x1bOR", clip_state(copied_image, pinned=True)),
+        (b"\t", (b"Pinnedclips", pixels)),
+        ((28, 55, 440, 560), (b"Pinnedclips", pixels)),
+        (b"\x1b[3~", clip_state(copied_image, trashed=True)),
+        (b"\t", (b"Deletedclips", pixels)),
+        (b"\r", clip_state(copied_image, trashed=False)),
+        (b"\x1b[Z", (b"Pinnedclips", pixels)),
+        (b"\x1bOR", clip_state(copied_image, pinned=False)),
+        close,
+    ])
+    preview_filters = [
+        argv[argv.index("-vf") + 1]
+        for line in actions.read_text().splitlines()
+        if (argv := json.loads(line))[0] == "ffmpeg" and "pipe:0" in argv
+    ]
+    preview_sizes = {tuple(scale.rsplit("pad=", 1)[1].split(":")[:2]) for scale in preview_filters}
+    assert len(preview_sizes) >= 2, preview_sizes
+    assert any("dar/0.8" in scale for scale in preview_filters), preview_filters
     damaged_env = dict(fixture_env, XDG_STATE_HOME=str(fixture / "damaged-state"))
     subprocess.run([config, "clipboard-capture", "image"], env=damaged_env,
                    input=b"damaged image", check=True)
@@ -399,7 +422,7 @@ elif name == "ffmpeg":
     ])
     panel("monitor", [
         (b"", (b"CPUload", b"Memory", b"Swap", b"Disk", b"Network", b"Processes", b"MEMORY-GOBBLER")),
-        (b"\t", b"MEMORY-GOBBLER"),
+        (b"\x1b[C", b"MEMORY-GOBBLER"),
         (b"123", b"123"),
         close,
     ])
@@ -447,7 +470,7 @@ def check_application_picker(config, root, env):
                        PATH=f"{bin_dir}:{env['PATH']}", DISPLAY=":fixture", APP_ACTION_LOG=str(log))
     run_tui(config, fixture_env, [
         (b"", b"Font"),
-        (b"\x1b[C", (b"Defaultbrowser", b"[Chooseapp")),
+        (b"\t", (b"Defaultbrowser", b"[Chooseapp")),
         (b"\r", (b"Chooseterminal", b"terminal-fixture.desktop")),
         (b"Terminal Fixture\r", b"Unsavedchanges"),
         (b"\x1b[B\r", (b"Chooseeditor", b"editor-fixture.desktop")),
@@ -669,12 +692,12 @@ def main(config, shelf):
 
         run_tui(config, env, [
             (b"", b"Font"),
-            # Browse with the arrows, then edit the highlighted field.
-            (b"\x1b[C", b"Defaultbrowser"),
+            # Switch tabs, then use the vertical arrows to choose a field.
+            (b"\t", b"Defaultbrowser"),
             (b"\x1b[B\r", b"Chooseeditor"),
             (b"\x1bOR", b"DesktopIDorexecutablecommand"),
             (b"\x7f\x7f\x7f\x7fmicro\r", b"micro"),
-            (b"\x1b[C", b"Wallpaperpath"),
+            (b"\t", b"Wallpaperpath"),
             (b"\x13\x1b", None),
         ])
         assert subprocess.check_output([config, "get", "editor"], env=env) == b"micro\n"
@@ -716,7 +739,7 @@ def main(config, shelf):
         declarations.write_text(source)
         run_tui(config, env, [
             (b"", b"Font"),
-            (b"\x1b[D", b"F8"),
+            (b"\x1b[Z", b"F8"),
             (b" ", b"Press"),
             (b"\x1b[20~", b"Unsavedchanges"),
             (b"\x13", b"gurationsaved"),

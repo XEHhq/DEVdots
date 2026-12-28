@@ -255,12 +255,12 @@ pub(super) struct ClipRow {
     pub image: bool,
 }
 
-pub(super) fn image_payload(id: i64) -> io::Result<Vec<u8>> {
+pub(super) fn image_payload(id: i64, trashed: bool) -> io::Result<Vec<u8>> {
     open()?
         .query_row(
-            "SELECT payload FROM clips WHERE id = ?1 AND deleted IS NULL AND kind = 'image'
-             AND length(payload) <= ?2",
-            params![id, MAX_BYTES as i64],
+            "SELECT payload FROM clips WHERE id = ?1 AND (deleted IS NOT NULL) = ?2
+             AND kind = 'image' AND length(payload) <= ?3",
+            params![id, trashed, MAX_BYTES as i64],
             |row| row.get(0),
         )
         .map_err(failure)
