@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 REPO = Path(__file__).resolve().parents[1]
 URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin"
@@ -17,6 +18,9 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
+import time
+import wave
 
 command = Path(sys.argv[0]).name
 args = sys.argv[1:]
@@ -38,22 +42,38 @@ elif command == "sha256sum":
 elif command == "systemctl":
     assert args[0] == "--user"
     assert args[-1] == os.environ["STT_TEST_UNIT"]
-    if args[1] == "is-active":
-        sys.exit(0 if active.exists() else 3)
-    assert args[1] == "stop" and active.exists()
-    active.unlink()
+    assert args[1] == "is-active"
+    directory = Path(active.read_text()) if active.exists() else None
+    sys.exit(0 if directory and directory.is_dir() and not (directory / "result").exists() else 3)
 elif command == "systemd-run":
     assert "--unit=" + os.environ["STT_TEST_UNIT"] in args
-    assert "--collect" in args and "--property=KillSignal=SIGINT" in args
-    assert args[-4:-1] == ["--rate=16000", "--channels=1", "--format=s16"]
-    assert Path(args[-5]).name == "pw-record"
-    audio = Path(args[-1])
-    assert not audio.exists()
-    audio.write_bytes(b"fixture recording")
-    active.touch()
+    assert "--collect" in args and "--property=UMask=0077" in args
+    session = Path(args[-4])
+    active.write_text(str(session))
+    with (root / "worker.log").open("ab") as log:
+        subprocess.Popen(args[-6:], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                         start_new_session=True, close_fds=True)
+elif command == "pw-record":
+    assert args[:-1] == ["--rate=16000", "--channels=1", "--format=s16"]
+    with wave.open(args[-1], "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        try:
+            while True:
+                wav.writeframesraw((b"\x00\x20" * 45 + b"\x00\xe0" * 45) * 24)
+                time.sleep(.02)
+        except KeyboardInterrupt:
+            pass
+elif command == "devdots-config-screen":
+    assert args[0] == "get"
+    print({"stt_corner": "bottom-left", "stt_mode": os.environ.get("STT_TEST_MODE", "batch")}[args[1]])
+elif command == "kitty":
+    assert "devdots-stt-bottom-left" in args and "stt-overlay" in args
 elif command == "whisper-cli":
-    assert not active.exists()
-    assert Path(args[args.index("--file") + 1]).read_bytes() == b"fixture recording"
+    assert "--print-progress" in args
+    with wave.open(args[args.index("--file") + 1], "rb") as audio:
+        assert audio.getframerate() == 16000 and audio.getnframes() > 0
+    print("fixture_callback: progress = 10%", file=sys.stderr, flush=True)
+    time.sleep(.45)
     assert Path(args[args.index("--model") + 1]) == (
         Path(os.environ["HOME"]) / ".local/share/whisper/ggml-base.en.bin")
     assert args[args.index("--language") + 1] == "en"
@@ -86,7 +106,7 @@ def main():
             (binaries / command).symlink_to(backend)
         (binaries / "devdots").symlink_to(REPO / "scripts/devdots")
         env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(root / "other-data"),
-                   XDG_RUNTIME_DIR=str(runtime), WAYLAND_DISPLAY="wayland-test",
+                   XDG_RUNTIME_DIR=str(runtime), WAYLAND_DISPLAY="wayland-test", XDG_BIN_HOME=str(binaries),
                    STT_TEST_ROOT=str(root), STT_TEST_SHA=SHA, STT_TEST_URL=URL,
                    STT_TEST_UNIT=UNIT, PATH=f"{binaries}:{os.environ['PATH']}")
         model = home / ".local/share/whisper/ggml-base.en.bin"
@@ -116,25 +136,64 @@ def main():
         assert sum(json.loads(line)[0] == "curl" for line in (root / "calls").read_text().splitlines()) == 2
         assert any(json.loads(line)[0] == "sudo" for line in (root / "calls").read_text().splitlines())
 
+        def wait_for(check):
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                try:
+                    if check():
+                        return
+                except (FileNotFoundError, json.JSONDecodeError):
+                    pass
+                time.sleep(.04)
+            raise AssertionError((check, (root / "worker.log").read_text()))
+
+        def session():
+            return Path((root / "active").read_text())
+
+        def snapshot():
+            return json.loads((session() / "state.json").read_text())
+
         assert "Wayland" in invoke("devdots", "stt", ok=False, WAYLAND_DISPLAY="")
         assert "Recording." in invoke("devdots", "stt")
-        assert (recordings / "recording.wav").is_file() and not clipboard.exists()
+        wait_for(lambda: any(snapshot().get("levels", [])))
+        assert (session() / "recording.wav").is_file() and not clipboard.exists()
         with (recordings / "toggle.lock").open("r") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             assert "busy" in invoke("devdots", "stt")
-            assert (root / "active").is_file()
+            assert not (session() / "stop").exists()
 
-        assert "copied to the clipboard" in invoke("devdots", "stt")
-        assert clipboard.read_bytes() == b"English dictation."
-        assert not (recordings / "recording.wav").exists()
-        assert not (recordings / "transcript.txt").exists()
+        batch = subprocess.Popen(["devdots", "stt"], env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            wait_for(lambda: snapshot().get("progress") == 10)
+            stdout, stderr = batch.communicate(timeout=8)
+            assert batch.returncode == 0 and "copied to the clipboard" in stdout + stderr
+        finally:
+            if batch.poll() is None:
+                batch.kill()
+                batch.communicate()
 
-        invoke("devdots", "stt")
-        assert "No speech" in invoke("devdots", "stt", STT_TEST_NO_TEXT="1")
         assert clipboard.read_bytes() == b"English dictation."
+        assert not session().exists()
+
+        invoke("devdots", "stt", STT_TEST_NO_TEXT="1")
+        wait_for(lambda: any(snapshot().get("levels", [])))
+        assert "No speech" in invoke("devdots", "stt")
+        assert clipboard.read_bytes() == b"English dictation."
+        invoke("devdots", "stt", STT_TEST_WHISPER_FAILED="1")
+        wait_for(lambda: any(snapshot().get("levels", [])))
+        assert "could not transcribe" in invoke("devdots", "stt", ok=False)
+        assert not session().exists()
+
+        for command in ("devdots-config-screen", "kitty"):
+            (binaries / command).symlink_to(backend)
+        invoke("devdots", "stt", STT_TEST_MODE="live")
+        wait_for(lambda: snapshot().get("message") == "English dictation.")
+        assert snapshot()["phase"] == "recording"
+        assert (session() / "overlay").is_file()
         invoke("devdots", "stt")
-        assert "could not transcribe" in invoke("devdots", "stt", ok=False, STT_TEST_WHISPER_FAILED="1")
-        assert not (recordings / "recording.wav").exists()
+        assert clipboard.read_bytes().startswith(b"English dictation.")
+        assert not session().exists()
 
 
 if __name__ == "__main__":

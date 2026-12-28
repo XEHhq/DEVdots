@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub const KEYS: [&str; 33] = [
+pub const KEYS: [&str; 36] = [
     "font",
     "terminal",
     "editor",
@@ -42,6 +42,9 @@ pub const KEYS: [&str; 33] = [
     "launcher_progress_style",
     "launcher_apps_per_page",
     "clipboard_trash_days",
+    "stt_corner",
+    "stt_visualizer",
+    "stt_mode",
 ];
 const DEFAULTS: [&str; KEYS.len()] = [
     "JetBrainsMono Nerd Font",
@@ -77,6 +80,9 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "bar",
     "24",
     "30",
+    "top-right",
+    "bars",
+    "batch",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
@@ -84,7 +90,11 @@ pub fn choices(index: usize) -> &'static [&'static str] {
         "launcher_window_mode" => &["flexible", "solid"],
         "launcher_progress_style" => &["bar", "spinner"],
         "battery_display" => &["auto", "on", "off"],
-        "notification_corner" => &["top-right", "bottom-right", "bottom-left", "top-left"],
+        "notification_corner" | "stt_corner" => {
+            &["top-right", "bottom-right", "bottom-left", "top-left"]
+        }
+        "stt_visualizer" => &["bars", "waveform"],
+        "stt_mode" => &["batch", "live"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],
         "wallpaper_transition" => &["none", "grow", "fade", "wipe"],
         "wallpaper_position" => &[

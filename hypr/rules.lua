@@ -177,6 +177,25 @@ for _, vertical in ipairs({ "top", "bottom" }) do
             },
             animation = "slide " .. side,
         })
+        hl.window_rule({
+            name = "quickshelf-stt-" .. corner,
+            match = { class = "^devdots-stt-" .. corner .. "$" },
+            float = true,
+            pin = true,
+            no_initial_focus = true,
+            no_follow_mouse = true,
+            decorate = false,
+            border_size = 0,
+            rounding = 0,
+            opacity = "1 override 1 override",
+            size = { 404, 154 },
+            max_size = { "monitor_w - 24", "monitor_h - 24" },
+            move = {
+                side == "right" and "monitor_w - window_w - 12" or "12",
+                vertical == "bottom" and "monitor_h - window_h - 14" or "44",
+            },
+            animation = "slide " .. side,
+        })
     end
 end
 

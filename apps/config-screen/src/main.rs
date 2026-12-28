@@ -18,6 +18,7 @@ mod app_picker;
 mod bindings;
 mod notifications;
 mod settings;
+mod stt_overlay;
 mod system;
 use app_picker::{Outcome as PickerOutcome, Picker, Role};
 use settings::{
@@ -66,6 +67,9 @@ impl Section {
                 (28, "Launcher window mode"),
                 (29, "Show launch progress"),
                 (30, "Launch progress style"),
+                (33, "Dictation popup corner"),
+                (34, "Dictation visualizer"),
+                (35, "Dictation transcription mode"),
                 (TRASH_DAYS, "Clipboard trash days (0 keeps forever)"),
                 (PAGE_LIMIT, "Apps per launcher page"),
             ],
@@ -761,6 +765,7 @@ fn run_cli(args: &[String]) -> io::Result<()> {
         [command] if command == "clipboard-cleanup" => system::cleanup()?,
         [command] if command == "notification-receive" => notifications::receive()?,
         [command, view] if command == "system" => system::run(view)?,
+        [command, session] if command == "stt-overlay" => stt_overlay::run(session.into())?,
         [command] if command == "notifications" => notifications::run(None)?,
         [command, id] if command == "notification-popup" => notifications::run(Some(
             id.parse().map_err(|_| invalid("Invalid notification ID"))?,

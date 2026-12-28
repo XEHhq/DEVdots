@@ -34,7 +34,9 @@ def run_tui(executable, env, actions, args=(), terminal_rows=30, terminal_column
     os.close(slave)
     try:
         for keys, expected in actions:
-            if isinstance(keys, tuple):
+            if callable(keys):
+                keys()
+            elif isinstance(keys, tuple):
                 fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", *keys))
                 process.send_signal(signal.SIGWINCH)
             elif keys:
@@ -769,6 +771,35 @@ def main(config, shelf):
                         "notification_corner", "bottom-left"], env=env, check=True)
         assert subprocess.check_output([config, "get", "battery_display"], env=env) == b"off\n"
         assert subprocess.check_output([config, "get", "notification_corner"], env=env) == b"bottom-left\n"
+        subprocess.run([config, "set", "stt_corner", "bottom-right",
+                        "stt_visualizer", "bars", "stt_mode", "live"], env=env, check=True)
+        assert subprocess.check_output([config, "get", "stt_corner"], env=env) == b"bottom-right\n"
+        assert subprocess.check_output([config, "get", "stt_mode"], env=env) == b"live\n"
+        session = root / "stt-preview"
+        session.mkdir()
+
+        def dictation_snapshot(phase, **values):
+            temporary = session / "state.next"
+            temporary.write_text(json.dumps(dict(phase=phase, **values)))
+            temporary.replace(session / "state.json")
+
+        def end_dictation():
+            (session / "state.json").unlink()
+            session.rmdir()
+
+        dictation_snapshot("recording", elapsed=3, levels=[25, 50, 75, 100] * 5)
+        run_tui(config, env, [
+            (b"", (b"Dictation", b"Recording", "█".encode())),
+            (lambda: dictation_snapshot("transcribing", progress=10), b"10%"),
+            (end_dictation, None),
+        ], args=["stt-overlay", str(session)], terminal_rows=8, terminal_columns=44)
+        subprocess.run([config, "set", "stt_visualizer", "waveform"], env=env, check=True)
+        session.mkdir()
+        dictation_snapshot("recording", waveform=[.8, -.8] * 24, message="Live dictation.")
+        run_tui(config, env, [
+            (b"", (b"Recording", b"Livedictation.", b"\xe2\xa0")),
+            (end_dictation, None),
+        ], args=["stt-overlay", str(session)], terminal_rows=8, terminal_columns=44)
 
 
 

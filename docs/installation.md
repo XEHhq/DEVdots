@@ -47,6 +47,12 @@ Press **Super+Ctrl+T** to start recording from the default microphone and again
 to stop and transcribe. Paste the result from your clipboard. Transcription
 runs locally after the model download.
 
+The dictation popup shows microphone activity while recording and Whisper's
+progress after you stop. Under **GUI** in DEVdots Settings, choose its corner,
+**bars** or **waveform**, and **batch** or **live** transcription. Batch starts
+transcribing after you stop recording. Live displays completed chunks while
+you speak, then copies the full transcription to the clipboard when you stop.
+
 ## Running During Arch Install
 
 DEVdots is designed for the same one-shot flow whether the system is bare or already configured. The two supported entry points:
