@@ -2,6 +2,7 @@
 package.path = "hypr/?.lua;" .. package.path
 local rules, events, timers, actions, windows, preferences = {}, {}, {}, {}, {}, {}
 local active
+local animations, curves = {}, {}
 
 local function capture(method)
     return function(args) return { method = method, args = args } end
@@ -9,6 +10,9 @@ end
 
 hl = {
     window_rule = function(rule) rules[rule.name] = rule end,
+    config = function() end,
+    animation = function(anim) animations[anim.leaf] = anim end,
+    curve = function(name, curve) curves[name] = curve end,
     on = function(event, handler) events[event] = handler end,
     timer = function(handler, options)
         assert(options.type == "oneshot" and options.timeout > 0)
@@ -26,7 +30,17 @@ package.loaded.settings = function(key, default)
     return preferences[key] or default
 end
 dofile("hypr/rules.lua")
-local close = require("popup-close")
+local function reload()
+    package.loaded["animation-settings"] = nil
+    package.loaded["popup-close"] = nil
+    dofile("hypr/animations.lua")
+    return require("popup-close")
+end
+local close = reload()
+assert(animations.windows.style == "slide")
+assert(animations.windowsOut.style == "gnomed" and animations.windowsOut.bezier == "crtSnap")
+assert(curves.crtSnap.points[1][1] > curves.crtSnap.points[2][1])
+assert(animations.workspaces.style == "slidevert")
 
 local function run_timers()
     local frames = 0
@@ -93,6 +107,38 @@ for _, option in ipairs({ "stepped", "smooth" }) do
     events["window.close"](active)
 end
 
+-- The same global choice supplies the native window close and the staged popup close.
+for _, variant in ipairs({ "stepped", "smooth" }) do
+    preferences.WINDOW_ANIMATION = "crt-" .. variant
+    preferences.POPUP_ANIMATION = "inherit"
+    close = reload()
+    assert(animations.windows.style == "slide" and animations.windowsOut.style == "gnomed")
+    assert(animations.windowsOut.bezier == (variant == "smooth" and "smooth" or "crtSnap"))
+
+    reset("devdots-notification-popup-bottom-right")
+    close.active()
+    assert(run_timers() == (variant == "smooth" and 20 or 9))
+    events["window.close"](active)
+
+    reset("ordinary-app")
+    active.floating = false
+    close.active()
+    events["window.close"](active)
+    assert(#actions == 1 and count("close") == 1 and #timers == 0)
+end
+
+for _, native in ipairs({ "slide", "popin" }) do
+    preferences.WINDOW_ANIMATION = native
+    close = reload()
+    assert(animations.windows.style == native and animations.windowsOut.style == native)
+    reset("devdots-notifications")
+    close.active()
+    events["window.close"](active)
+    assert(#actions == 1 and count("close") == 1 and #timers == 0)
+end
+
+preferences.WINDOW_ANIMATION = "crt-stepped"
+close = reload()
 reset("devdots-stt-bottom-right")
 local duration = close.for_pid(42)
 assert(duration > 0 and close.for_pid(42) == duration)
@@ -119,3 +165,10 @@ assert(#actions == 1 and count("close") == 1)
 reset("system-tui")
 windows[2] = active
 assert(close.for_pid(42) == 0 and #actions == 0)
+
+preferences.ANIMATE_WINDOWS = "0"
+close = reload()
+assert(animations.windows.enabled == false and animations.windowsOut.enabled == false)
+reset("system-tui")
+close.active()
+assert(run_timers() == 0)

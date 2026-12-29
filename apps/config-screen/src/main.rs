@@ -93,7 +93,7 @@ impl Section {
                 (18, "Animate windows"),
                 (19, "Animate borders"),
                 (20, "Animate workspaces"),
-                (35, "Popup close animation"),
+                (35, "Popup close override"),
             ],
             Self::Keybinds => &[],
         }

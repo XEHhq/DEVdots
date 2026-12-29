@@ -52,12 +52,13 @@ choose its corner or switch to spectrum bars. When you stop recording, the
 visualizer becomes a progress bar driven by Whisper. The popup closes after
 showing the clipboard result.
 
-On Hyprland, DEVdots popups keep their slide-in. When dismissed, the popup
-collapses vertically into a thin center line, pauses, and slides away.
-In **Animations → Popup close animation**, choose **stepped** (the default),
-**smooth**, or **off**. Off closes the popup immediately and leaves its opening
-animation alone. The closing effect follows the global window animation and
-speed preferences.
+In DEVdots Settings, **Animations → Window style** defaults to **crt-stepped**.
+Choose **crt-smooth** for a smoother collapse or select **slide** or **popin**.
+Both CRT styles keep the slide-in and collapse regular windows toward their
+horizontal center line on close. DEVdots popups add a pause and slide-away
+after the collapse. By default they follow the window style. Use
+**Popup close override** to choose a different CRT variant for popups or turn
+off popup dismissal animations while keeping their opening slides.
 
 ## Running During Arch Install
 

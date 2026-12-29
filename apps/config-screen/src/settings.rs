@@ -58,7 +58,7 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "1",
     "1",
     "normal",
-    "slide",
+    "crt-stepped",
     "slidevert",
     "SUPER + T",
     "SUPER + W",
@@ -82,7 +82,7 @@ const DEFAULTS: [&str; KEYS.len()] = [
     "30",
     "top-right",
     "waveform",
-    "stepped",
+    "inherit",
 ];
 
 pub fn choices(index: usize) -> &'static [&'static str] {
@@ -94,7 +94,7 @@ pub fn choices(index: usize) -> &'static [&'static str] {
             &["top-right", "bottom-right", "bottom-left", "top-left"]
         }
         "stt_visualizer" => &["waveform", "bars"],
-        "popup_animation" => &["stepped", "smooth", "off"],
+        "popup_animation" => &["inherit", "stepped", "smooth", "off"],
         "wallpaper_mode" => &["auto", "fill", "fit", "stretch", "center"],
         "wallpaper_transition" => &["none", "grow", "fade", "wipe"],
         "wallpaper_position" => &[
@@ -111,7 +111,7 @@ pub fn choices(index: usize) -> &'static [&'static str] {
         "animations" | "animate_windows" | "animate_borders" | "animate_workspaces"
         | "natural_scroll" | "launcher_progress" => &["1", "0"],
         "animation_speed" => &["slow", "normal", "fast"],
-        "window_animation" => &["slide", "popin"],
+        "window_animation" => &["crt-stepped", "crt-smooth", "slide", "popin"],
         "workspace_animation" => &["slidevert", "slide", "fade"],
         _ => &[],
     }

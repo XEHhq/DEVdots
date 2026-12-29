@@ -1,8 +1,11 @@
 local setting = require("settings")
-local speed = ({ fast = 0.65, normal = 1, slow = 1.5 })[setting("ANIMATION_SPEED", "normal")] or 1
-local window_style = setting("WINDOW_ANIMATION", "slide")
+local animation = require("animation-settings")
+local speed = animation.speed
+local window_style = animation.opening
 local workspace_style = setting("WORKSPACE_ANIMATION", "slidevert")
-local animate_windows = setting("ANIMATE_WINDOWS", "1") == "1"
+local animate_windows = animation.animate_windows
+local crt = animation.crt_style
+local close_curve = crt == "stepped" and "crtSnap" or crt == "smooth" and "smooth" or "snappy"
 
 hl.config({
     animations = {
@@ -13,10 +16,11 @@ hl.config({
 hl.curve("overshot", { type = "bezier", points = { { 0.13, 0.99 }, { 0.29, 1.1 } } })
 hl.curve("smooth",   { type = "bezier", points = { { 0.25, 0.1 },  { 0.25, 1 }  } })
 hl.curve("snappy",   { type = "bezier", points = { { 0.2, 0.8 },   { 0.2, 1 }   } })
+hl.curve("crtSnap",  { type = "bezier", points = { { 0.97, 0 },   { 0.03, 1 } } })
 hl.curve("linear",   { type = "bezier", points = { { 0, 0 },       { 1, 1 }     } })
 
 hl.animation({ leaf = "windows",    enabled = animate_windows, speed = 7 * speed, bezier = "overshot", style = window_style })
-hl.animation({ leaf = "windowsOut", enabled = animate_windows, speed = 5 * speed, bezier = "snappy",   style = window_style })
+hl.animation({ leaf = "windowsOut", enabled = animate_windows, speed = (crt and 3.3 or 5) * speed, bezier = close_curve, style = crt and "gnomed" or window_style })
 hl.animation({ leaf = "windowsMove", enabled = animate_windows, speed = 5 * speed, bezier = "smooth",  style = window_style })
 hl.animation({ leaf = "fade",        enabled = false })
 hl.animation({ leaf = "fadeSwitch",  enabled = false })

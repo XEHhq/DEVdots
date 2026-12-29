@@ -1,5 +1,5 @@
 -- Close only DEVdots desktop popups. Their opening styles live in rules.lua.
-local setting = require("settings")
+local animation_settings = require("animation-settings")
 local M = {}
 local closing = {}
 
@@ -17,15 +17,6 @@ local function side(class)
     end
 end
 
-local function mode()
-    if setting("ANIMATIONS", "1") == "0" or setting("ANIMATE_WINDOWS", "1") == "0" then
-        return "off"
-    end
-    local style = setting("POPUP_ANIMATION", "stepped")
-    if style == "0" or style == "off" then return "off" end
-    return style == "smooth" and "smooth" or "stepped"
-end
-
 local function set_prop(window, prop, value)
     hl.dispatch(hl.dsp.window.set_prop({ window = window, prop = prop, value = value }))
 end
@@ -39,8 +30,8 @@ end
 local function animate(window, close_at_end)
     if not window or not window.mapped or not window.floating or window.fullscreen ~= 0 then return 0 end
     local direction = side(window.class)
-    local style = mode()
-    if not direction or style == "off" then return 0 end
+    local style = animation_settings.popup_style()
+    if not direction or not style or style == "off" then return 0 end
 
     local address = window.address
     if closing[address] then return closing[address].duration end
@@ -51,7 +42,7 @@ local function animate(window, close_at_end)
     local distance = math.min(250, math.max(64, width * 0.48))
     local smooth = style == "smooth"
     local collapse, hold, slide = smooth and 10 or 4, smooth and 2 or 1, smooth and 8 or 4
-    local speed = ({ fast = 0.65, normal = 1, slow = 1.5 })[setting("ANIMATION_SPEED", "normal")] or 1
+    local speed = animation_settings.speed
     local interval = math.floor((smooth and 16 or 36) * speed + 0.5)
     local steps, frame = collapse + hold + slide, 0
     local animation = { duration = interval * steps }
@@ -113,9 +104,12 @@ hl.on("window.close", function(window)
     if not side(window.class) then return end
     if closing[window.address] then
         closing[window.address] = nil
-    elseif mode() == "off" then
+        return
+    end
+    local style = animation_settings.popup_style()
+    if style == "off" then
         set_prop(window, "no_anim", "1")
-    else
+    elseif style then
         -- External termination skips the app's close hook. Collapse the last
         -- frame using Hyprland's native close animation in that case.
         set_prop(window, "animation", "gnomed")

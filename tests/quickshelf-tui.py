@@ -806,11 +806,14 @@ def main(config, shelf):
         assert subprocess.check_output([config, "get", "battery_display"], env=env) == b"off\n"
         assert subprocess.check_output([config, "get", "notification_corner"], env=env) == b"bottom-left\n"
         assert subprocess.check_output([config, "get", "stt_visualizer"], env=env) == b"waveform\n"
-        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"stepped\n"
-        subprocess.run([config, "set", "stt_corner", "bottom-right", "popup_animation", "off"],
+        assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"inherit\n"
+        assert subprocess.check_output([config, "get", "window_animation"], env=env) == b"crt-stepped\n"
+        subprocess.run([config, "set", "stt_corner", "bottom-right", "popup_animation", "off",
+                        "window_animation", "crt-smooth"],
                        env=env, check=True)
         assert subprocess.check_output([config, "get", "stt_corner"], env=env) == b"bottom-right\n"
         assert subprocess.check_output([config, "get", "popup_animation"], env=env) == b"off\n"
+        assert subprocess.check_output([config, "get", "window_animation"], env=env) == b"crt-smooth\n"
         popup_env = dict(env, DEVDOTS_POPUP_ANIMATION="0",
                          XDG_CONFIG_HOME=str(root / "legacy-popup"))
         assert subprocess.check_output([config, "get", "popup_animation"], env=popup_env) == b"off\n"
