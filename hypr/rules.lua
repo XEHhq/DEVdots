@@ -1,3 +1,12 @@
+-- The DEVdots menus previously inherited the desktop's slide-in.
+if require("animation-settings").crt_style then
+    hl.window_rule({
+        name = "devdots-menu-slide",
+        match = { class = "^(system-tui(-compact)?|quick-shelf|quickshelf-flexible|devdots-config)$" },
+        animation = "slide",
+    })
+end
+
 hl.window_rule({
     name  = "pip-float",
     match = { title = "^Picture-in-Picture$" },

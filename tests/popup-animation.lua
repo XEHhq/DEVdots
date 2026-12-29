@@ -29,15 +29,16 @@ hl = {
 package.loaded.settings = function(key, default)
     return preferences[key] or default
 end
-dofile("hypr/rules.lua")
 local function reload()
     package.loaded["animation-settings"] = nil
     package.loaded["popup-close"] = nil
     dofile("hypr/animations.lua")
+    rules = {}
+    dofile("hypr/rules.lua")
     return require("popup-close")
 end
 local close = reload()
-assert(animations.windows.style == "slide")
+assert(animations.windowsIn.style == "gnomed" and animations.windowsIn.bezier == "crtSnap")
 assert(animations.windowsOut.style == "gnomed" and animations.windowsOut.bezier == "crtSnap")
 assert(curves.crtSnap.points[1][1] > curves.crtSnap.points[2][1])
 assert(animations.workspaces.style == "slidevert")
@@ -81,6 +82,7 @@ for _, option in ipairs({ "stepped", "smooth", "off", "0", "1" }) do
         end
     end
     assert(rules["quickshelf-notification-drawer"].animation == "slide right")
+    assert(rules["devdots-menu-slide"].animation == "slide")
 end
 
 for _, option in ipairs({ "stepped", "smooth" }) do
@@ -107,13 +109,16 @@ for _, option in ipairs({ "stepped", "smooth" }) do
     events["window.close"](active)
 end
 
--- The same global choice supplies the native window close and the staged popup close.
+-- Both CRT styles expand and collapse windows around the center line.
 for _, variant in ipairs({ "stepped", "smooth" }) do
     preferences.WINDOW_ANIMATION = "crt-" .. variant
     preferences.POPUP_ANIMATION = "inherit"
     close = reload()
-    assert(animations.windows.style == "slide" and animations.windowsOut.style == "gnomed")
-    assert(animations.windowsOut.bezier == (variant == "smooth" and "smooth" or "crtSnap"))
+    for _, leaf in ipairs({ "windowsIn", "windowsOut" }) do
+        assert(animations[leaf].style == "gnomed")
+        assert(animations[leaf].bezier == (variant == "smooth" and "smooth" or "crtSnap"))
+    end
+    assert(animations.windowsMove.style == "slide")
 
     reset("devdots-notification-popup-bottom-right")
     close.active()
@@ -130,7 +135,8 @@ end
 for _, native in ipairs({ "slide", "popin" }) do
     preferences.WINDOW_ANIMATION = native
     close = reload()
-    assert(animations.windows.style == native and animations.windowsOut.style == native)
+    assert(animations.windowsIn.style == native and animations.windowsOut.style == native)
+    assert(rules["devdots-menu-slide"] == nil)
     reset("devdots-notifications")
     close.active()
     events["window.close"](active)
@@ -168,7 +174,7 @@ assert(close.for_pid(42) == 0 and #actions == 0)
 
 preferences.ANIMATE_WINDOWS = "0"
 close = reload()
-assert(animations.windows.enabled == false and animations.windowsOut.enabled == false)
+assert(animations.windowsIn.enabled == false and animations.windowsOut.enabled == false)
 reset("system-tui")
 close.active()
 assert(run_timers() == 0)

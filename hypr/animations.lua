@@ -5,7 +5,8 @@ local window_style = animation.opening
 local workspace_style = setting("WORKSPACE_ANIMATION", "slidevert")
 local animate_windows = animation.animate_windows
 local crt = animation.crt_style
-local close_curve = crt == "stepped" and "crtSnap" or crt == "smooth" and "smooth" or "snappy"
+local crt_curve = crt == "stepped" and "crtSnap" or "smooth"
+local transition_style = crt and "gnomed" or window_style
 
 hl.config({
     animations = {
@@ -20,7 +21,8 @@ hl.curve("crtSnap",  { type = "bezier", points = { { 0.97, 0 },   { 0.03, 1 } } 
 hl.curve("linear",   { type = "bezier", points = { { 0, 0 },       { 1, 1 }     } })
 
 hl.animation({ leaf = "windows",    enabled = animate_windows, speed = 7 * speed, bezier = "overshot", style = window_style })
-hl.animation({ leaf = "windowsOut", enabled = animate_windows, speed = (crt and 3.3 or 5) * speed, bezier = close_curve, style = crt and "gnomed" or window_style })
+hl.animation({ leaf = "windowsIn",  enabled = animate_windows, speed = (crt and 3.3 or 7) * speed, bezier = crt and crt_curve or "overshot", style = transition_style })
+hl.animation({ leaf = "windowsOut", enabled = animate_windows, speed = (crt and 3.3 or 5) * speed, bezier = crt and crt_curve or "snappy",   style = transition_style })
 hl.animation({ leaf = "windowsMove", enabled = animate_windows, speed = 5 * speed, bezier = "smooth",  style = window_style })
 hl.animation({ leaf = "fade",        enabled = false })
 hl.animation({ leaf = "fadeSwitch",  enabled = false })

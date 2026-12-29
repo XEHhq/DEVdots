@@ -53,12 +53,12 @@ visualizer becomes a progress bar driven by Whisper. The popup closes after
 showing the clipboard result.
 
 In DEVdots Settings, **Animations → Window style** defaults to **crt-stepped**.
-Choose **crt-smooth** for a smoother collapse or select **slide** or **popin**.
-Both CRT styles keep the slide-in and collapse regular windows toward their
-horizontal center line on close. DEVdots popups add a pause and slide-away
-after the collapse. By default they follow the window style. Use
-**Popup close override** to choose a different CRT variant for popups or turn
-off popup dismissal animations while keeping their opening slides.
+Choose **crt-smooth** for smoother motion or select **slide** or **popin**.
+With either CRT style, regular windows expand from a horizontal center line
+on launch and collapse back into it on close. DEVdots popups slide in. They
+inherit the CRT close style and add a pause and slide-away after the collapse.
+Use **Popup close override** to choose a different variant for popups or turn
+off their dismissal animation.
 
 ## Running During Arch Install
 
